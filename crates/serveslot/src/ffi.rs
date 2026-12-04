@@ -1,29 +1,107 @@
-//! C ABI draft for embedding from other languages (`include/serveslot.h`).
+//! C ABI for embedding from other languages (`include/serveslot.h`), ABI
+//! version 1.
 //!
 //! Handles are opaque pointers owned by the caller until the matching
 //! `*_close` / `serveslot_stop`. Functions return 0 (or a length) on success
-//! and -1 on error; no error strings yet (draft).
+//! and -1 (or NULL) on error; `serveslot_last_error` then describes the
+//! error of the calling thread.
 #![allow(unsafe_code)] // FFI boundary: raw pointers from C, checked for null.
 
-use std::ffi::{c_char, c_int, CStr};
+use std::cell::RefCell;
+use std::ffi::{c_char, c_int, CStr, CString};
 use std::time::Duration;
 
-use crate::{Event, Host, Publisher, Subscriber};
+use crate::{Event, Exit, Host, Publisher, Subscriber};
 
-/// Event kinds of `serveslot_next_event`.
+/// Raised on any incompatible change of the functions or `serveslot_event`.
+pub const SERVESLOT_ABI_VERSION: u32 = 1;
+
+/// Event kinds (`serveslot_event.kind`).
 pub const SERVESLOT_STARTED: c_int = 1;
 pub const SERVESLOT_EXITED: c_int = 2;
 pub const SERVESLOT_FAILED: c_int = 3;
 pub const SERVESLOT_DONE: c_int = 4;
 
+/// Bytes of `serveslot_event.name` / `.reason`, NUL included.
+pub const SERVESLOT_NAME_MAX: usize = 128;
+pub const SERVESLOT_REASON_MAX: usize = 256;
+
+/// One plugin event. Fields that do not apply to `kind` are 0 (`exit_code`
+/// is -1 when the process did not exit with a code).
+#[repr(C)]
+#[allow(non_camel_case_types)]
+pub struct serveslot_event {
+    pub kind: c_int,
+    /// Restarts so far (STARTED, EXITED).
+    pub restarts: c_int,
+    /// Process id (STARTED).
+    pub pid: c_int,
+    /// Exit code (EXITED with a code), else -1.
+    pub exit_code: c_int,
+    /// Signal that ended the process (EXITED), else 0.
+    pub signal: c_int,
+    /// 1 when the kernel killed it for its memory limit (EXITED).
+    pub oom: c_int,
+    pub name: [c_char; SERVESLOT_NAME_MAX],
+    /// Why it was left stopped (FAILED), else empty.
+    pub reason: [c_char; SERVESLOT_REASON_MAX],
+}
+
+thread_local! {
+    static LAST_ERROR: RefCell<CString> = RefCell::new(CString::default());
+}
+
+fn set_error(msg: impl std::fmt::Display) {
+    let s = msg.to_string().replace('\0', " ");
+    LAST_ERROR.with(|e| *e.borrow_mut() = CString::new(s).unwrap_or_default());
+}
+
+/// Message of the calling thread's last error ("" if none). Valid until the
+/// next Serveslot call on this thread.
+#[no_mangle]
+pub extern "C" fn serveslot_last_error() -> *const c_char {
+    LAST_ERROR.with(|e| e.borrow().as_ptr())
+}
+
+/// `SERVESLOT_ABI_VERSION` of the library (compare with the header's).
+#[no_mangle]
+pub extern "C" fn serveslot_abi_version() -> u32 {
+    SERVESLOT_ABI_VERSION
+}
+
+/// Library version, e.g. "0.1.0" (static string).
+#[no_mangle]
+pub extern "C" fn serveslot_version() -> *const c_char {
+    concat!(env!("CARGO_PKG_VERSION"), "\0").as_ptr().cast()
+}
+
 /// # Safety
 /// `p` is null or a NUL-terminated string valid for this call.
-unsafe fn str_arg<'a>(p: *const c_char) -> Option<&'a str> {
+unsafe fn str_arg<'a>(p: *const c_char, what: &str) -> Option<&'a str> {
     if p.is_null() {
+        set_error(format!("{what} is NULL"));
         return None;
     }
     // SAFETY: non-null and NUL-terminated per the C contract above.
-    unsafe { CStr::from_ptr(p) }.to_str().ok()
+    let s = unsafe { CStr::from_ptr(p) }.to_str().ok();
+    if s.is_none() {
+        set_error(format!("{what} is not UTF-8"));
+    }
+    s
+}
+
+fn null_handle<T>(what: &str) -> Option<T> {
+    set_error(format!("{what} is NULL"));
+    None
+}
+
+/// Copies `s` (truncated) into `dst` with a NUL.
+fn put_str(dst: &mut [c_char], s: &str) {
+    let n = s.len().min(dst.len() - 1);
+    for (d, &b) in dst.iter_mut().zip(&s.as_bytes()[..n]) {
+        *d = b as c_char;
+    }
+    dst[n] = 0;
 }
 
 /// Starts the plugins under `slots_dir`; state under `state_dir` (may be
@@ -37,17 +115,23 @@ pub unsafe extern "C" fn serveslot_start(
     state_dir: *const c_char,
 ) -> *mut Host {
     // SAFETY: forwarded C contract.
-    let Some(slots) = (unsafe { str_arg(slots_dir) }) else {
+    let Some(slots) = (unsafe { str_arg(slots_dir, "slots_dir") }) else {
         return std::ptr::null_mut();
     };
     let mut b = Host::builder(slots);
-    // SAFETY: forwarded C contract.
-    if let Some(s) = unsafe { str_arg(state_dir) } {
+    if !state_dir.is_null() {
+        // SAFETY: forwarded C contract.
+        let Some(s) = (unsafe { str_arg(state_dir, "state_dir") }) else {
+            return std::ptr::null_mut();
+        };
         b = b.state_dir(s);
     }
     match b.start() {
         Ok(h) => Box::into_raw(Box::new(h)),
-        Err(_) => std::ptr::null_mut(),
+        Err(e) => {
+            set_error(e);
+            std::ptr::null_mut()
+        }
     }
 }
 
@@ -66,40 +150,56 @@ pub unsafe extern "C" fn serveslot_stop(host: *mut Host) {
 /// Opens the application's publisher of `topic`; NULL on error.
 ///
 /// # Safety
-/// `host` is a live handle; `topic` is NUL-terminated.
+/// `host` is NULL or a live handle; `topic` is NULL or NUL-terminated.
 #[no_mangle]
 pub unsafe extern "C" fn serveslot_publisher_open(
     host: *const Host,
     topic: *const c_char,
 ) -> *mut Publisher {
-    // SAFETY: caller passes a live handle and a C string.
-    let (Some(h), Some(t)) = (unsafe { host.as_ref() }, unsafe { str_arg(topic) }) else {
+    // SAFETY: caller passes a live handle (or NULL).
+    let Some(h) = (unsafe { host.as_ref() }).or_else(|| null_handle("host")) else {
         return std::ptr::null_mut();
     };
-    h.publisher(t)
-        .map_or(std::ptr::null_mut(), |p| Box::into_raw(Box::new(p)))
+    // SAFETY: forwarded C contract.
+    let Some(t) = (unsafe { str_arg(topic, "topic") }) else {
+        return std::ptr::null_mut();
+    };
+    match h.publisher(t) {
+        Ok(p) => Box::into_raw(Box::new(p)),
+        Err(e) => {
+            set_error(e);
+            std::ptr::null_mut()
+        }
+    }
 }
 
 /// Publishes `len` bytes; 0 or -1.
 ///
 /// # Safety
-/// `p` is a live publisher; `data` points to `len` readable bytes.
+/// `p` is NULL or a live publisher; `data` points to `len` readable bytes.
 #[no_mangle]
 pub unsafe extern "C" fn serveslot_publish(
     p: *mut Publisher,
     data: *const u8,
     len: usize,
 ) -> c_int {
-    // SAFETY: live handle from serveslot_publisher_open.
-    let Some(p) = (unsafe { p.as_mut() }) else {
+    // SAFETY: live handle from serveslot_publisher_open (or NULL).
+    let Some(p) = (unsafe { p.as_mut() }).or_else(|| null_handle("publisher")) else {
         return -1;
     };
     if data.is_null() {
+        set_error("data is NULL");
         return -1;
     }
     // SAFETY: `data` is valid for `len` bytes per the contract.
     let buf = unsafe { std::slice::from_raw_parts(data, len) };
-    p.send(buf).map_or(-1, |_| 0)
+    match p.send(buf) {
+        Ok(_) => 0,
+        Err(e) => {
+            set_error(e);
+            -1
+        }
+    }
 }
 
 /// # Safety
@@ -115,25 +215,34 @@ pub unsafe extern "C" fn serveslot_publisher_close(p: *mut Publisher) {
 /// Opens a subscriber of `topic`; NULL on error.
 ///
 /// # Safety
-/// `host` is a live handle; `topic` is NUL-terminated.
+/// `host` is NULL or a live handle; `topic` is NULL or NUL-terminated.
 #[no_mangle]
 pub unsafe extern "C" fn serveslot_subscriber_open(
     host: *const Host,
     topic: *const c_char,
 ) -> *mut Subscriber {
-    // SAFETY: caller passes a live handle and a C string.
-    let (Some(h), Some(t)) = (unsafe { host.as_ref() }, unsafe { str_arg(topic) }) else {
+    // SAFETY: caller passes a live handle (or NULL).
+    let Some(h) = (unsafe { host.as_ref() }).or_else(|| null_handle("host")) else {
         return std::ptr::null_mut();
     };
-    h.subscriber(t)
-        .map_or(std::ptr::null_mut(), |s| Box::into_raw(Box::new(s)))
+    // SAFETY: forwarded C contract.
+    let Some(t) = (unsafe { str_arg(topic, "topic") }) else {
+        return std::ptr::null_mut();
+    };
+    match h.subscriber(t) {
+        Ok(s) => Box::into_raw(Box::new(s)),
+        Err(e) => {
+            set_error(e);
+            std::ptr::null_mut()
+        }
+    }
 }
 
 /// Copies the next record into `buf` (at most `cap` bytes). Returns its
 /// length, 0 after `timeout_ms` without a record, -1 on error.
 ///
 /// # Safety
-/// `s` is a live subscriber; `buf` points to `cap` writable bytes.
+/// `s` is NULL or a live subscriber; `buf` points to `cap` writable bytes.
 #[no_mangle]
 pub unsafe extern "C" fn serveslot_recv(
     s: *mut Subscriber,
@@ -141,11 +250,12 @@ pub unsafe extern "C" fn serveslot_recv(
     cap: usize,
     timeout_ms: u32,
 ) -> isize {
-    // SAFETY: live handle from serveslot_subscriber_open.
-    let Some(s) = (unsafe { s.as_mut() }) else {
+    // SAFETY: live handle from serveslot_subscriber_open (or NULL).
+    let Some(s) = (unsafe { s.as_mut() }).or_else(|| null_handle("subscriber")) else {
         return -1;
     };
     if buf.is_null() {
+        set_error("buf is NULL");
         return -1;
     }
     // SAFETY: `buf` is valid for `cap` bytes per the contract.
@@ -154,6 +264,16 @@ pub unsafe extern "C" fn serveslot_recv(
         Some(n) => n as isize,
         None => 0,
     }
+}
+
+/// Records of this subscriber overwritten before it read them.
+///
+/// # Safety
+/// `s` is NULL or a live subscriber.
+#[no_mangle]
+pub unsafe extern "C" fn serveslot_lost(s: *const Subscriber) -> u64 {
+    // SAFETY: live handle from serveslot_subscriber_open (or NULL).
+    unsafe { s.as_ref() }.map_or(0, Subscriber::lost)
 }
 
 /// # Safety
@@ -166,45 +286,78 @@ pub unsafe extern "C" fn serveslot_subscriber_close(s: *mut Subscriber) {
     }
 }
 
-/// Takes the next plugin event without waiting. Returns 1 and fills
-/// `kind` (SERVESLOT_*), `restarts` and the NUL-terminated plugin name
-/// (truncated to `name_cap`), or 0 when there is none.
+/// Takes the next plugin event, waiting up to `timeout_ms` (0: no wait).
+/// Returns 1 and fills `ev`, 0 when there is none, -1 on error.
 ///
 /// # Safety
-/// `host` is live; `name` points to `name_cap` bytes; `kind`, `restarts`
-/// are writable.
+/// `host` is NULL or live; `ev` is NULL or writable.
 #[no_mangle]
 pub unsafe extern "C" fn serveslot_next_event(
     host: *const Host,
-    name: *mut c_char,
-    name_cap: usize,
-    kind: *mut c_int,
-    restarts: *mut c_int,
+    ev: *mut serveslot_event,
+    timeout_ms: u32,
 ) -> c_int {
-    // SAFETY: live handle.
-    let Some(h) = (unsafe { host.as_ref() }) else {
+    // SAFETY: live handle (or NULL).
+    let Some(h) = (unsafe { host.as_ref() }).or_else(|| null_handle("host")) else {
         return -1;
     };
-    if name.is_null() || name_cap == 0 || kind.is_null() || restarts.is_null() {
+    // SAFETY: writable per the contract (or NULL).
+    let Some(out) = (unsafe { ev.as_mut() }).or_else(|| null_handle("ev")) else {
         return -1;
-    }
-    let Ok(ev) = h.events().try_recv() else {
+    };
+    let got = if timeout_ms == 0 {
+        h.events().try_recv().ok()
+    } else {
+        h.events()
+            .recv_timeout(Duration::from_millis(u64::from(timeout_ms)))
+            .ok()
+    };
+    let Some(e) = got else {
         return 0;
     };
-    let (k, n, r) = match &ev {
-        Event::Started { name, restarts, .. } => (SERVESLOT_STARTED, name, *restarts),
-        Event::Exited { name, restarts, .. } => (SERVESLOT_EXITED, name, *restarts),
-        Event::Failed { name, .. } => (SERVESLOT_FAILED, name, 0),
-        Event::Done { name } => (SERVESLOT_DONE, name, 0),
+    out.restarts = 0;
+    out.pid = 0;
+    out.exit_code = -1;
+    out.signal = 0;
+    out.oom = 0;
+    out.reason[0] = 0;
+    let name = match &e {
+        Event::Started {
+            name,
+            pid,
+            restarts,
+        } => {
+            out.kind = SERVESLOT_STARTED;
+            out.pid = *pid as c_int;
+            out.restarts = *restarts as c_int;
+            name
+        }
+        Event::Exited {
+            name,
+            exit,
+            restarts,
+        } => {
+            out.kind = SERVESLOT_EXITED;
+            out.restarts = *restarts as c_int;
+            match exit {
+                Some(Exit::Code(c)) => out.exit_code = *c,
+                Some(Exit::Signal(s)) => out.signal = *s,
+                Some(Exit::OutOfMemory) => out.oom = 1,
+                None => {}
+            }
+            name
+        }
+        Event::Failed { name, reason } => {
+            out.kind = SERVESLOT_FAILED;
+            put_str(&mut out.reason, reason);
+            name
+        }
+        Event::Done { name } => {
+            out.kind = SERVESLOT_DONE;
+            out.exit_code = 0;
+            name
+        }
     };
-    let bytes = n.as_bytes();
-    let len = bytes.len().min(name_cap - 1);
-    // SAFETY: `name` has `name_cap` bytes; we write `len + 1 <= name_cap`.
-    unsafe {
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), name.cast::<u8>(), len);
-        *name.add(len) = 0;
-        *kind = k;
-        *restarts = r as c_int;
-    }
+    put_str(&mut out.name, name);
     1
 }

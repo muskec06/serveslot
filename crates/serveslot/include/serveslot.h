@@ -1,11 +1,27 @@
-/* Serveslot embedded mode: C ABI draft (crates/serveslot/src/ffi.rs).
+/* Serveslot embedded mode: C ABI, version 1 (crates/serveslot/src/ffi.rs).
  * Link with libserveslot (cdylib or staticlib). Linux x86_64 only for now.
- * Returns: 0 or a length on success, -1 on error; NULL handles on error. */
+ *
+ * Returns: 0 or a length on success, -1 (or NULL) on error; then
+ * serveslot_last_error() describes the error of the calling thread.
+ * Check serveslot_abi_version() == SERVESLOT_ABI_VERSION at start-up.
+ *
+ *   serveslot_host *h = serveslot_start("slots", NULL);
+ *   if (!h) fprintf(stderr, "%s\n", serveslot_last_error());
+ *   serveslot_publisher *p = serveslot_publisher_open(h, "app/frames");
+ *   serveslot_publish(p, frame, sizeof frame);
+ *   serveslot_event ev;
+ *   while (serveslot_next_event(h, &ev, 0) == 1) ...  // plugin restarts
+ *   serveslot_stop(h);
+ */
 #ifndef SERVESLOT_H
 #define SERVESLOT_H
 #include <stddef.h>
 #include <stdint.h>
 #include <sys/types.h>
+
+#define SERVESLOT_ABI_VERSION 1u
+#define SERVESLOT_NAME_MAX 128
+#define SERVESLOT_REASON_MAX 256
 
 typedef struct Host serveslot_host;
 typedef struct Publisher serveslot_publisher;
@@ -13,17 +29,41 @@ typedef struct Subscriber serveslot_subscriber;
 
 enum { SERVESLOT_STARTED = 1, SERVESLOT_EXITED = 2, SERVESLOT_FAILED = 3, SERVESLOT_DONE = 4 };
 
+/* Fields that do not apply to kind are 0; exit_code is -1 unless the
+ * process exited with a code. */
+typedef struct {
+    int kind;
+    int restarts;   /* STARTED, EXITED */
+    int pid;        /* STARTED */
+    int exit_code;  /* EXITED with a code, DONE (0) */
+    int signal;     /* EXITED by a signal */
+    int oom;        /* EXITED: killed for its memory limit */
+    char name[SERVESLOT_NAME_MAX];
+    char reason[SERVESLOT_REASON_MAX]; /* FAILED */
+} serveslot_event;
+
+uint32_t serveslot_abi_version(void);
+const char *serveslot_version(void);
+/* Valid until the next Serveslot call on this thread; "" if none. */
+const char *serveslot_last_error(void);
+
+/* state_dir may be NULL (a temp folder). */
 serveslot_host *serveslot_start(const char *slots_dir, const char *state_dir);
 void serveslot_stop(serveslot_host *host);
 
+/* One publisher per topic: refused if a plugin or an earlier call publishes it. */
 serveslot_publisher *serveslot_publisher_open(const serveslot_host *host, const char *topic);
 int serveslot_publish(serveslot_publisher *p, const uint8_t *data, size_t len);
 void serveslot_publisher_close(serveslot_publisher *p);
 
 serveslot_subscriber *serveslot_subscriber_open(const serveslot_host *host, const char *topic);
+/* Record length, 0 after timeout_ms without a record, -1 on error. */
 ssize_t serveslot_recv(serveslot_subscriber *s, uint8_t *buf, size_t cap, uint32_t timeout_ms);
+/* Records overwritten before this subscriber read them. */
+uint64_t serveslot_lost(const serveslot_subscriber *s);
 void serveslot_subscriber_close(serveslot_subscriber *s);
 
-int serveslot_next_event(const serveslot_host *host, char *name, size_t name_cap, int *kind, int *restarts);
+/* Waits up to timeout_ms (0: no wait); 1 with ev filled, 0 none, -1 error. */
+int serveslot_next_event(const serveslot_host *host, serveslot_event *ev, uint32_t timeout_ms);
 
 #endif

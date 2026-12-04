@@ -38,12 +38,22 @@ serveslotd run <slots-folder> [--state-dir <dir>]   # default state: /var/lib/se
 
 Server install and the systemd unit: `docs/SERVER.md`.
 
+## Plugins in any language
+
+A plugin is any executable that speaks the Edgeslot protocol over its Unix
+socket. Rust uses the `edgeslot-sdk` crate; C and Python use the single-file
+SDKs of the pinned Edgeslot rev (`bash scripts/sdk_path.sh` prints their
+folder; `edgeslot.py` goes into the plugin's slot folder). Example relays:
+`examples/polyglot/relay.c`, `examples/polyglot/relay.py`; the test
+`crates/serveslot-stage/tests/polyglot.rs` runs Rust -> C -> Python -> Rust.
+
 ## Embedding
 
 The `serveslot` crate runs the plugin host inside an application: plugins
 stay separate, sandboxed processes; the application publishes to topics its
 plugins subscribe to, reads what they publish, and gets crash/restart events.
-A C ABI draft is in `crates/serveslot/include/serveslot.h`.
+The C ABI (version 1: error text, event details, version check) is in
+`crates/serveslot/include/serveslot.h`; `crates/serveslot/tests/c/abi.c` uses it.
 
 ```sh
 bash scripts/embedded_demo.sh          # frames through a crashing plugin -> results/<date>-x86-gomulu.json

@@ -7,9 +7,12 @@
 //! `serveslot-stage ticker <interval_ms>` prints `tick N` lines (log checks)
 //! `serveslot-stage crash <after_ms>` prints a line and exits 3 (restart checks)
 //!
-//! Record: `seq: u64 | realtime_ns: u64 | body`. The sink writes, after `n`
-//! records: first-record time (Unix ms) and latency percentiles, then keeps
-//! running until killed (memory is measured while everything runs).
+//! Record: `seq: u64 | realtime_ns: u64 | tags: [u8; 8] | body`; the source
+//! fills tags and body with `seq as u8`, relays in other languages may write
+//! the tags (faz-1/05). The sink writes, after `n` records: first-record time
+//! (Unix ms), latency percentiles, records whose body is not the expected fill
+//! (`bad`) and the last record's tags (hex), then keeps running until killed
+//! (memory is measured while everything runs).
 
 use std::io::{self, Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -90,6 +93,8 @@ fn sink(size: usize, n: usize, result: &str, socket: Option<&str>, topic: &str) 
     let mut lat = Vec::with_capacity(n);
     let mut first_ms = 0.0;
     let mut sum = 0u64;
+    let mut bad = 0u64;
+    let mut tags = String::new();
     while lat.len() < n {
         match &mut input {
             In::Bus(s) => {
@@ -101,6 +106,11 @@ fn sink(size: usize, n: usize, result: &str, socket: Option<&str>, topic: &str) 
         let stamp = u64::from_le_bytes(buf[8..16].try_into().unwrap());
         // Read every byte, as a real consumer would.
         sum = buf.iter().fold(sum, |a, &b| a.wrapping_add(u64::from(b)));
+        if size >= 24 {
+            let fill = buf[0];
+            bad += u64::from(buf[24..].iter().any(|&b| b != fill));
+            tags = buf[16..24].iter().map(|b| format!("{b:02x}")).collect();
+        }
         if lat.is_empty() {
             first_ms = now as f64 / 1e6;
         }
@@ -113,7 +123,7 @@ fn sink(size: usize, n: usize, result: &str, socket: Option<&str>, topic: &str) 
     lat.sort_unstable();
     let p = |q: f64| lat[((lat.len() - 1) as f64 * q).round() as usize];
     let json = format!(
-        "{{\"first_unix_ms\": {first_ms:.1}, \"records\": {n}, \"lost\": {lost}, \"p50_us\": {}, \"p99_us\": {}, \"max_us\": {}, \"checksum\": {sum}}}\n",
+        "{{\"first_unix_ms\": {first_ms:.1}, \"records\": {n}, \"lost\": {lost}, \"p50_us\": {}, \"p99_us\": {}, \"max_us\": {}, \"checksum\": {sum}, \"bad\": {bad}, \"tags\": \"{tags}\"}}\n",
         p(0.5),
         p(0.99),
         lat[lat.len() - 1]

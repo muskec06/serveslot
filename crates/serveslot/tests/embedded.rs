@@ -145,26 +145,89 @@ fn c_abi_round_trip() {
         };
         assert_eq!(n, 64);
         assert_eq!(buf[20], 150, "gain applied by the plugin");
-        let mut name = [0 as std::ffi::c_char; 32];
-        let (mut kind, mut restarts) = (0, 0);
+        let mut ev: serveslot_event = std::mem::zeroed();
+        assert_eq!(serveslot_next_event(host, &mut ev, 1000), 1);
+        assert_eq!(ev.kind, SERVESLOT_STARTED);
+        assert!(ev.pid > 0);
         assert_eq!(
-            serveslot_next_event(
-                host,
-                name.as_mut_ptr(),
-                name.len(),
-                &mut kind,
-                &mut restarts
-            ),
-            1
-        );
-        assert_eq!(kind, SERVESLOT_STARTED);
-        assert_eq!(
-            std::ffi::CStr::from_ptr(name.as_ptr()).to_str().unwrap(),
+            std::ffi::CStr::from_ptr(ev.name.as_ptr()).to_str().unwrap(),
             "relay"
         );
+        assert_eq!(serveslot_abi_version(), SERVESLOT_ABI_VERSION);
+        assert!(serveslot_subscriber_open(host, c"no/such".as_ptr()).is_null());
+        let err = std::ffi::CStr::from_ptr(serveslot_last_error())
+            .to_str()
+            .unwrap();
+        assert!(err.contains("no/such"), "{err}");
         serveslot_publisher_close(p);
         serveslot_subscriber_close(s);
         serveslot_stop(host);
     }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// The same ABI from a C program linked against libserveslot.so (needs `cc`;
+/// skipped with a message otherwise). The C side also sees a plugin crash,
+/// the restart and the exit code through `serveslot_next_event`.
+#[test]
+fn c_program_uses_the_abi() {
+    if !Command::new("sh")
+        .args(["-c", "command -v cc"])
+        .output()
+        .is_ok_and(|o| o.status.success())
+    {
+        eprintln!("skipped: needs cc");
+        return;
+    }
+    // target/<profile>/deps/<test> -> target/<profile>, where libserveslot.so is.
+    let lib_dir = std::env::current_exe()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    // `cargo test` does not always rebuild the cdylib: build it now (the
+    // build lock is free while tests run).
+    let mut build = Command::new(env!("CARGO"));
+    build.args(["build", "-q", "-p", "serveslot", "--lib"]);
+    if lib_dir.ends_with("release") {
+        build.arg("--release");
+    }
+    assert!(build.status().unwrap().success(), "cargo build --lib");
+    assert!(lib_dir.join("libserveslot.so").exists(), "{lib_dir:?}");
+    let d = tmp("cabi");
+    relay_slot(&d, 50);
+    let man = env!("CARGO_MANIFEST_DIR");
+    let exe = d.join("abi");
+    let ok = Command::new("cc")
+        .args([
+            "-O2",
+            "-Wall",
+            "-Werror",
+            "-I",
+            &format!("{man}/include"),
+            "-o",
+        ])
+        .arg(&exe)
+        .arg(format!("{man}/tests/c/abi.c"))
+        .arg("-L")
+        .arg(&lib_dir)
+        .arg(format!("-Wl,-rpath,{}", lib_dir.display()))
+        .arg("-lserveslot")
+        .status()
+        .unwrap();
+    assert!(ok.success(), "cc abi.c");
+    let out = Command::new(&exe)
+        .arg(d.join("slots"))
+        .arg(d.join("state"))
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success() && text.starts_with("abi ok"),
+        "{text}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let _ = std::fs::remove_dir_all(&d);
 }

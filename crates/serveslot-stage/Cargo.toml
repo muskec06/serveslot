@@ -11,3 +11,7 @@ workspace = true
 
 [dependencies]
 edgeslot-sdk.workspace = true
+
+[dev-dependencies]
+serveslotd = { path = "../serveslotd" }
+edgeslotd.workspace = true
