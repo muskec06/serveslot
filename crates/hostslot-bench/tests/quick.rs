@@ -32,3 +32,30 @@ fn all_paths_deliver_small_records() {
     // 1 MiB does not fit one seqpacket message with default socket buffers.
     assert!(json.contains("\"status\": \"unsupported\""));
 }
+
+#[test]
+fn grpc_paths_deliver_records() {
+    let out = Command::new(env!("CARGO_BIN_EXE_hostslot-bench"))
+        .args([
+            "--quick",
+            "--reps",
+            "1",
+            "--sizes",
+            "64k",
+            "--paths",
+            "grpc-unary,grpc-stream",
+        ])
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{text}\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        text.lines().filter(|l| l.starts_with("grpc-")).count(),
+        4,
+        "{text}"
+    );
+}

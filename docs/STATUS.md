@@ -4,7 +4,7 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-0/03-kiyas-rakipler
+**Sıradaki adım:** faz-0/03a-kiyas-grpc
 **Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** yok
 **Tamamlanan fazlar:** yok
@@ -13,7 +13,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 | Faz | Ad | Adım | Durum |
 | --- | --- | --- | --- |
-| 0 | Kanıt (Linux x86_64) | 6 | aktif |
+| 0 | Kanıt (Linux x86_64) | 8 | aktif |
 | 1 | Linux sunucu ve masaüstü ürünü | — | bekliyor |
 | 2 | macOS | — | bekliyor |
 | 3 | Windows | — | bekliyor |
@@ -24,7 +24,9 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | --- | --- | --- |
 | [01-iskelet](steps/faz-0/01-iskelet.md) | tamam | ba08387 |
 | [02-kiyas-duzenegi](steps/faz-0/02-kiyas-duzenegi.md) | tamam | 0036f81 |
-| [03-kiyas-rakipler](steps/faz-0/03-kiyas-rakipler.md) | bekliyor | |
+| [03a-kiyas-grpc](steps/faz-0/03a-kiyas-grpc.md) | bekliyor | |
+| [03b-kiyas-wasm](steps/faz-0/03b-kiyas-wasm.md) | bekliyor | |
+| [03c-kiyas-docker](steps/faz-0/03c-kiyas-docker.md) | bekliyor | |
 | [04-sunucu-kipi](steps/faz-0/04-sunucu-kipi.md) | bekliyor | |
 | [05-gomulu-kip](steps/faz-0/05-gomulu-kip.md) | bekliyor | |
 | [06-faz0-kapisi](steps/faz-0/06-faz0-kapisi.md) | bekliyor | |

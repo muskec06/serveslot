@@ -38,6 +38,10 @@ pub enum Path {
     /// (0 copies). Not in the SDK: the upper bound a zero-copy read API
     /// would give.
     ShmInplace,
+    /// gRPC, one unary call per record (go-plugin's usual call).
+    GrpcUnary,
+    /// gRPC client-streaming call (best case for gRPC).
+    GrpcStream,
 }
 
 pub const ALL: [Path; 6] = [
@@ -49,6 +53,9 @@ pub const ALL: [Path; 6] = [
     Path::ShmInplace,
 ];
 
+/// Competitor paths (faz-0/03a): run with `--paths`.
+pub const GRPC: [Path; 2] = [Path::GrpcUnary, Path::GrpcStream];
+
 impl Path {
     pub fn name(self) -> &'static str {
         match self {
@@ -58,11 +65,13 @@ impl Path {
             Path::RingCopy => "edgeslot-ring-copy",
             Path::Ring => "edgeslot-ring",
             Path::ShmInplace => "shm-inplace",
+            Path::GrpcUnary => "grpc-unary",
+            Path::GrpcStream => "grpc-stream",
         }
     }
 
     pub fn from_name(s: &str) -> Option<Path> {
-        ALL.into_iter().find(|p| p.name() == s)
+        ALL.into_iter().chain(GRPC).find(|p| p.name() == s)
     }
 
     /// Copies of the record body between producer fill and consumer read.
@@ -72,6 +81,9 @@ impl Path {
             Path::RingCopy => "2 (buf->shm->buf)",
             Path::Ring => "1 (shm->buf)",
             Path::ShmInplace => "0",
+            Path::GrpcUnary | Path::GrpcStream => {
+                ">=4 (buf->message, encode->frame, user->kernel->user, decode)"
+            }
         }
     }
 }
@@ -145,7 +157,7 @@ pub fn setup(path: Path, size: usize) -> io::Result<Setup> {
         Ok((a, b))
     };
     let (mine, child) = match path {
-        Path::UnixStream => {
+        Path::UnixStream | Path::GrpcUnary | Path::GrpcStream => {
             let (a, b) = pair(SocketType::STREAM)?;
             (vec![a], vec![b])
         }
@@ -195,6 +207,7 @@ pub enum Producer {
         cap: u64,
         size: usize,
     },
+    Grpc(crate::grpc::GrpcClient, Vec<u8>),
 }
 
 /// Error kind a transport uses for "record too large for this path".
@@ -207,6 +220,10 @@ impl Producer {
         let buf = vec![0u8; size];
         Ok(match path {
             Path::UnixStream => Producer::Stream(UnixStream::from(fds.remove(0)), buf),
+            Path::GrpcUnary | Path::GrpcStream => Producer::Grpc(
+                crate::grpc::GrpcClient::connect(fds.remove(0), path == Path::GrpcStream)?,
+                buf,
+            ),
             Path::UnixSeqpacket => Producer::Seqpacket(fds.remove(0), buf),
             Path::Pipe => Producer::Pipe(File::from(fds.remove(0)), buf),
             Path::RingCopy | Path::Ring => {
@@ -233,6 +250,14 @@ impl Producer {
         })
     }
 
+    /// Called once after the last send (flushes streaming transports).
+    pub fn finish(&mut self) -> io::Result<()> {
+        match self {
+            Producer::Grpc(c, _) => c.finish(),
+            _ => Ok(()),
+        }
+    }
+
     pub fn send(&mut self, seq: u64) -> io::Result<()> {
         match self {
             Producer::Stream(s, buf) => {
@@ -242,6 +267,10 @@ impl Producer {
             Producer::Pipe(f, buf) => {
                 fill(buf, seq);
                 f.write_all(buf)
+            }
+            Producer::Grpc(c, buf) => {
+                fill(buf, seq);
+                c.send(buf)
             }
             Producer::Seqpacket(fd, buf) => {
                 fill(buf, seq);
@@ -301,6 +330,7 @@ pub enum Consumer {
         size: usize,
         next: u64,
     },
+    Grpc(crate::grpc::GrpcServer, usize),
 }
 
 impl Consumer {
@@ -308,6 +338,9 @@ impl Consumer {
         let buf = vec![0u8; size];
         Ok(match path {
             Path::UnixStream => Consumer::Stream(UnixStream::from(fds.remove(0)), buf),
+            Path::GrpcUnary | Path::GrpcStream => {
+                Consumer::Grpc(crate::grpc::GrpcServer::start(fds.remove(0))?, size)
+            }
             Path::UnixSeqpacket => Consumer::Seqpacket(fds.remove(0), buf),
             Path::Pipe => Consumer::Pipe(File::from(fds.remove(0)), buf),
             Path::RingCopy | Path::Ring => {
@@ -349,6 +382,14 @@ impl Consumer {
                 Ok(()) => Ok(Some(f(buf, sys::now_ns()))),
                 Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => Ok(None),
                 Err(e) => Err(e),
+            },
+            Consumer::Grpc(srv, size) => match srv.recv() {
+                Some(b) if b.len() == *size => Ok(Some(f(&b, sys::now_ns()))),
+                Some(b) => Err(io::Error::other(format!(
+                    "grpc record of {} bytes",
+                    b.len()
+                ))),
+                None => Ok(None),
             },
             Consumer::Seqpacket(fd, buf) => {
                 let r = rustix::net::recv(&*fd, &mut buf[..], RecvFlags::empty())?;

@@ -6,6 +6,7 @@
 //! Each measurement runs in a fresh consumer process that spawns its own
 //! producer, so CPU time and peak RSS belong to that run alone.
 
+mod grpc;
 mod paths;
 mod sys;
 
@@ -182,6 +183,7 @@ fn produce(args: &[String]) -> Result<(), String> {
             return Err(format!("send {seq}: {e}"));
         }
     }
+    p.finish().map_err(|e| format!("finish: {e}"))?;
     let u = sys::usage().since(&u0);
     println!("usage {} {} {}", u.user_s, u.sys_s, u.maxrss_kb);
     Ok(())
@@ -235,8 +237,10 @@ fn consume(args: &[String]) -> Result<(), String> {
         }
     }
     let cons = sys::usage().since(&u0);
-    drop(c);
+    // Keep our end open until the producer is done (a gRPC stream ends with
+    // the server's reply).
     let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    drop(c);
     let text = String::from_utf8_lossy(&out.stdout);
     if let Some(why) = text.lines().find_map(|l| l.strip_prefix("unsupported ")) {
         println!("unsupported {why}");
@@ -423,7 +427,7 @@ fn main() -> ExitCode {
             _ => {
                 eprintln!(
                     "usage: hostslot-bench [--quick] [--reps N] [--paths a,b] [--sizes 4k,1m] [--out f.json]\npaths: {}",
-                    paths::ALL.map(Path::name).join(",")
+                    paths::ALL.into_iter().chain(paths::GRPC).map(Path::name).collect::<Vec<_>>().join(",")
                 );
                 return ExitCode::from(2);
             }
