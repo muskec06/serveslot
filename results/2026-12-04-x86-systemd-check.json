@@ -1,0 +1,38 @@
+{
+ "check": "systemd",
+ "machine": {
+  "arch": "x86_64",
+  "kernel": "6.18.44-fc-v1252"
+ },
+ "unit": "packaging/hostslotd.service",
+ "checks": {
+  "start (Type=notify READY=1)": true,
+  "status text": true,
+  "watchdog pings": true,
+  "journal: ticker lines under its name": true,
+  "journal + restart: crasher restarted": true,
+  "runtime log: restarts reported": true,
+  "data through the bus (src -> sink)": true,
+  "stop leaves no plugin process": true,
+  "stopped cleanly": true
+ },
+ "info": {
+  "systemd": "systemd 255 (255.4-1ubuntu8.19)",
+  "cgroup": "tmpfs",
+  "start_to_ready_ms": 53.6,
+  "status_text": "4/4 plugins running",
+  "crasher_journal_lines": 5,
+  "sink_result": {
+   "first_unix_ms": 1796422239981.0,
+   "records": 500,
+   "lost": 0,
+   "p50_us": 20,
+   "p99_us": 87,
+   "max_us": 181,
+   "checksum": 254655943
+  },
+  "cgroup_of_service": "21:net_cls,net_prio:/\n20:hugetlb:/\n19:perf_event:/",
+  "stop_ms": 89.2
+ },
+ "all_ok": true
+}

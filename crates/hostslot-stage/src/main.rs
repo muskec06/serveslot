@@ -4,6 +4,8 @@
 //!
 //! `hostslot-stage src <size> <interval_us> [--socket <path>]`
 //! `hostslot-stage sink <size> <n> <result.json> [--socket <path>]`
+//! `hostslot-stage ticker <interval_ms>` prints `tick N` lines (log checks)
+//! `hostslot-stage crash <after_ms>` prints a line and exits 3 (restart checks)
 //!
 //! Record: `seq: u64 | realtime_ns: u64 | body`. The sink writes, after `n`
 //! records: first-record time (Unix ms) and latency percentiles, then keeps
@@ -136,6 +138,19 @@ fn main() {
     };
     let r = match args.first().map(String::as_str) {
         Some("src") => src(num(1) as usize, Duration::from_micros(num(2)), socket),
+        Some("ticker") => {
+            let every = Duration::from_millis(num(1));
+            for n in 0u64.. {
+                println!("tick {n}");
+                std::thread::sleep(every);
+            }
+            Ok(())
+        }
+        Some("crash") => {
+            println!("crash in {} ms", num(1));
+            std::thread::sleep(Duration::from_millis(num(1)));
+            std::process::exit(3)
+        }
         Some("sink") => match args.get(3) {
             Some(res) => sink(num(1) as usize, num(2) as usize, res, socket),
             None => usage(),

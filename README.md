@@ -36,6 +36,8 @@ hostslotd check <slots-folder>        # validate every slot.toml
 hostslotd run <slots-folder> [--state-dir <dir>]   # default state: /var/lib/hostslot
 ```
 
+Server install and the systemd unit: `docs/SERVER.md`.
+
 ## Benchmarks
 
 ```sh
