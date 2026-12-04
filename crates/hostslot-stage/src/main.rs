@@ -1,0 +1,154 @@
+//! Chain stage for the Docker comparison (faz-0/03c). The same static binary
+//! runs as a Hostslot plugin (shared-memory bus) or in a container (Unix
+//! stream socket on a shared volume).
+//!
+//! `hostslot-stage src <size> <interval_us> [--socket <path>]`
+//! `hostslot-stage sink <size> <n> <result.json> [--socket <path>]`
+//!
+//! Record: `seq: u64 | realtime_ns: u64 | body`. The sink writes, after `n`
+//! records: first-record time (Unix ms) and latency percentiles, then keeps
+//! running until killed (memory is measured while everything runs).
+
+use std::io::{self, Read, Write};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+const TOPIC: &str = "chain/data";
+
+fn now_ns() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos() as u64
+}
+
+enum Out {
+    Bus(edgeslot_sdk::Publisher),
+    Sock(UnixStream),
+}
+
+enum In {
+    Bus(edgeslot_sdk::Subscriber),
+    Sock(UnixStream),
+}
+
+fn src(size: usize, interval: Duration, socket: Option<&str>) -> io::Result<()> {
+    let mut out = match socket {
+        Some(p) => {
+            // The sink container may start later: retry for 60 s.
+            let end = Instant::now() + Duration::from_secs(60);
+            loop {
+                match UnixStream::connect(p) {
+                    Ok(s) => break Out::Sock(s),
+                    Err(e) if Instant::now() > end => return Err(e),
+                    Err(_) => std::thread::sleep(Duration::from_millis(5)),
+                }
+            }
+        }
+        None => Out::Bus(edgeslot_sdk::Client::from_env()?.publisher(TOPIC)?),
+    };
+    let mut buf = vec![0u8; size];
+    let start = Instant::now();
+    for seq in 0u64.. {
+        let target = start + interval * seq as u32;
+        if let Some(d) = target.checked_duration_since(Instant::now()) {
+            std::thread::sleep(d);
+        }
+        buf.fill(seq as u8);
+        buf[..8].copy_from_slice(&seq.to_le_bytes());
+        buf[8..16].copy_from_slice(&now_ns().to_le_bytes());
+        match &mut out {
+            Out::Bus(p) => {
+                p.send(&buf)?;
+            }
+            Out::Sock(s) => s.write_all(&buf)?,
+        }
+    }
+    Ok(())
+}
+
+fn sink(size: usize, n: usize, result: &str, socket: Option<&str>) -> io::Result<()> {
+    let mut input = match socket {
+        Some(p) => {
+            let _ = std::fs::remove_file(p);
+            let l = UnixListener::bind(p)?;
+            In::Sock(l.accept()?.0)
+        }
+        None => In::Bus(edgeslot_sdk::Client::from_env()?.subscriber(TOPIC)?),
+    };
+    let mut buf = vec![0u8; size];
+    let mut lat = Vec::with_capacity(n);
+    let mut first_ms = 0.0;
+    let mut sum = 0u64;
+    while lat.len() < n {
+        match &mut input {
+            In::Bus(s) => {
+                s.recv(&mut buf);
+            }
+            In::Sock(s) => s.read_exact(&mut buf)?,
+        }
+        let now = now_ns();
+        let stamp = u64::from_le_bytes(buf[8..16].try_into().unwrap());
+        // Read every byte, as a real consumer would.
+        sum = buf.iter().fold(sum, |a, &b| a.wrapping_add(u64::from(b)));
+        if lat.is_empty() {
+            first_ms = now as f64 / 1e6;
+        }
+        lat.push(now.saturating_sub(stamp) / 1000);
+    }
+    let lost = match &input {
+        In::Bus(s) => s.lost(),
+        In::Sock(_) => 0,
+    };
+    lat.sort_unstable();
+    let p = |q: f64| lat[((lat.len() - 1) as f64 * q).round() as usize];
+    let json = format!(
+        "{{\"first_unix_ms\": {first_ms:.1}, \"records\": {n}, \"lost\": {lost}, \"p50_us\": {}, \"p99_us\": {}, \"max_us\": {}, \"checksum\": {sum}}}\n",
+        p(0.5),
+        p(0.99),
+        lat[lat.len() - 1]
+    );
+    let tmp = format!("{result}.tmp");
+    std::fs::write(&tmp, json)?;
+    std::fs::rename(&tmp, result)?;
+    loop {
+        // Keep draining so the source never blocks; memory stays as in steady state.
+        match &mut input {
+            In::Bus(s) => {
+                s.recv(&mut buf);
+            }
+            In::Sock(s) => s.read_exact(&mut buf)?,
+        }
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let socket = args
+        .iter()
+        .position(|a| a == "--socket")
+        .and_then(|i| args.get(i + 1))
+        .map(String::as_str);
+    let num = |i: usize| -> u64 {
+        args.get(i)
+            .and_then(|v| v.parse().ok())
+            .unwrap_or_else(|| usage())
+    };
+    let r = match args.first().map(String::as_str) {
+        Some("src") => src(num(1) as usize, Duration::from_micros(num(2)), socket),
+        Some("sink") => match args.get(3) {
+            Some(res) => sink(num(1) as usize, num(2) as usize, res, socket),
+            None => usage(),
+        },
+        _ => usage(),
+    };
+    if let Err(e) = r {
+        eprintln!("hostslot-stage: {e}");
+        std::process::exit(1);
+    }
+}
+
+fn usage() -> ! {
+    eprintln!("usage: hostslot-stage src <size> <interval_us> [--socket p] | sink <size> <n> <result> [--socket p]");
+    std::process::exit(2)
+}

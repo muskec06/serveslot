@@ -1,0 +1,13 @@
+[package]
+name = "hostslot-stage"
+description = "Two-stage chain plugin for the Docker comparison (faz-0/03c): shared-memory bus or Unix socket"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+edgeslot-sdk.workspace = true

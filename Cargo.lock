@@ -864,6 +864,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hostslot-stage"
+version = "0.0.1"
+dependencies = [
+ "edgeslot-sdk",
+]
+
+[[package]]
 name = "hostslotd"
 version = "0.0.1"
 dependencies = [

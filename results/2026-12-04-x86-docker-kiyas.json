@@ -1,0 +1,185 @@
+{
+ "bench": "docker",
+ "machine": {
+  "arch": "x86_64",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "cpus": 4,
+  "kernel": "6.18.44-fc-v1252",
+  "cgroup": "v1"
+ },
+ "workload": "src -> sink, 65536 B records every 1000 us, sink reads every byte; first 3000 records timed",
+ "settings": "same static hostslot-stage binary; Hostslot: shared-memory bus, plugins as nobody with default sandbox; containers: scratch image, --network none, Unix stream socket on a bind-mounted volume; memory = RSS/PSS of the whole process tree while running",
+ "binaries_bytes": {
+  "hostslotd": 2390792,
+  "hostslot-stage": 1430096
+ },
+ "reps": 3,
+ "hostslot": {
+  "median": {
+   "start_to_first_record_ms": 5.7,
+   "memory.rss_kb": 5648,
+   "memory.pss_kb": 4056,
+   "cpu_s_per_s": 0.05,
+   "latency_us.p50_us": 45,
+   "latency_us.p99_us": 128
+  },
+  "runs": [
+   {
+    "memory": {
+     "rss_kb": 5648,
+     "pss_kb": 4052,
+     "processes": 3
+    },
+    "cpu_s_per_s": 0.045,
+    "start_to_first_record_ms": 5.6,
+    "latency_us": {
+     "p50_us": 45,
+     "p99_us": 96,
+     "max_us": 469
+    },
+    "lost": 0,
+    "daemon_log_tail": [
+     "hostslotd: sink Running { pid: 18509 } (restarts 0)",
+     "hostslotd: src Running { pid: 18512 } (restarts 0)",
+     "hostslotd: stopping"
+    ]
+   },
+   {
+    "memory": {
+     "rss_kb": 5588,
+     "pss_kb": 4056,
+     "processes": 3
+    },
+    "cpu_s_per_s": 0.07,
+    "start_to_first_record_ms": 5.7,
+    "latency_us": {
+     "p50_us": 42,
+     "p99_us": 135,
+     "max_us": 1441
+    },
+    "lost": 0,
+    "daemon_log_tail": [
+     "hostslotd: sink Running { pid: 18520 } (restarts 0)",
+     "hostslotd: src Running { pid: 18523 } (restarts 0)",
+     "hostslotd: stopping"
+    ]
+   },
+   {
+    "memory": {
+     "rss_kb": 5708,
+     "pss_kb": 4112,
+     "processes": 3
+    },
+    "cpu_s_per_s": 0.05,
+    "start_to_first_record_ms": 7.9,
+    "latency_us": {
+     "p50_us": 47,
+     "p99_us": 128,
+     "max_us": 639
+    },
+    "lost": 0,
+    "daemon_log_tail": [
+     "hostslotd: sink Running { pid: 18534 } (restarts 0)",
+     "hostslotd: src Running { pid: 18537 } (restarts 0)",
+     "hostslotd: stopping"
+    ]
+   }
+  ]
+ },
+ "docker": {
+  "median": {
+   "memory_without_daemons.rss_kb": 24724,
+   "start_to_first_record_ms": 297.3,
+   "memory.rss_kb": 190272,
+   "memory.pss_kb": 179196,
+   "cpu_s_per_s": 0.065,
+   "latency_us.p50_us": 47,
+   "latency_us.p99_us": 145
+  },
+  "runs": [
+   {
+    "memory": {
+     "rss_kb": 185376,
+     "pss_kb": 174384,
+     "processes": 6
+    },
+    "memory_without_daemons": {
+     "rss_kb": 24852,
+     "pss_kb": 16672,
+     "processes": 4
+    },
+    "cpu_s_per_s": 0.075,
+    "daemons_idle_memory": {
+     "rss_kb": 157028,
+     "pss_kb": 154216,
+     "processes": 2
+    },
+    "start_to_first_record_ms": 297.3,
+    "latency_us": {
+     "p50_us": 47,
+     "p99_us": 145,
+     "max_us": 741
+    },
+    "image_bytes": 2073375,
+    "version": "29.9.3"
+   },
+   {
+    "memory": {
+     "rss_kb": 190272,
+     "pss_kb": 179196,
+     "processes": 6
+    },
+    "memory_without_daemons": {
+     "rss_kb": 24724,
+     "pss_kb": 16460,
+     "processes": 4
+    },
+    "cpu_s_per_s": 0.065,
+    "daemons_idle_memory": {
+     "rss_kb": 164340,
+     "pss_kb": 161528,
+     "processes": 4
+    },
+    "start_to_first_record_ms": 286.8,
+    "latency_us": {
+     "p50_us": 69,
+     "p99_us": 141,
+     "max_us": 678
+    },
+    "image_bytes": 2073375,
+    "version": "29.9.3"
+   },
+   {
+    "memory": {
+     "rss_kb": 191768,
+     "pss_kb": 180772,
+     "processes": 6
+    },
+    "memory_without_daemons": {
+     "rss_kb": 24484,
+     "pss_kb": 16300,
+     "processes": 4
+    },
+    "cpu_s_per_s": 0.065,
+    "daemons_idle_memory": {
+     "rss_kb": 167164,
+     "pss_kb": 164352,
+     "processes": 4
+    },
+    "start_to_first_record_ms": 305.3,
+    "latency_us": {
+     "p50_us": 46,
+     "p99_us": 156,
+     "max_us": 1872
+    },
+    "image_bytes": 2073375,
+    "version": "29.9.3"
+   }
+  ],
+  "note": "daemon already running"
+ },
+ "podman": {
+  "status": "not measured",
+  "why": "podman not installed on this machine"
+ }
+}
