@@ -523,6 +523,7 @@ fn main() -> ExitCode {
     }
 
     let mut quick = false;
+    let mut max_only = false;
     let mut reps = 5;
     let mut out = None;
     let mut paths: Vec<Path> = paths::ALL.to_vec();
@@ -531,6 +532,7 @@ fn main() -> ExitCode {
     while let Some(a) = it.next() {
         match a.as_str() {
             "--quick" => quick = true,
+            "--max-only" => max_only = true,
             "--reps" => reps = it.next().and_then(|v| v.parse().ok()).unwrap_or(reps),
             "--out" => out = it.next().cloned(),
             "--paths" => {
@@ -547,7 +549,7 @@ fn main() -> ExitCode {
             }
             _ => {
                 eprintln!(
-                    "usage: hostslot-bench [--quick] [--reps N] [--paths a,b] [--sizes 4k,1m] [--out f.json]\npaths: {}",
+                    "usage: hostslot-bench [--quick] [--max-only] [--reps N] [--paths a,b] [--sizes 4k,1m] [--out f.json]\npaths: {}",
                     paths::ALL.into_iter().chain(paths::GRPC).map(Path::name).collect::<Vec<_>>().join(",")
                 );
                 return ExitCode::from(2);
@@ -574,7 +576,12 @@ fn main() -> ExitCode {
     let mut points = Vec::new();
     let mut failed = false;
     for &size in &sizes {
-        for mode in [Mode::Max, Mode::Fixed] {
+        let modes: &[Mode] = if max_only {
+            &[Mode::Max]
+        } else {
+            &[Mode::Max, Mode::Fixed]
+        };
+        for &mode in modes {
             for &path in &paths {
                 let o = run_point(path, size, mode, reps, quick);
                 let head = format!(
