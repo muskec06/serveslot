@@ -41,6 +41,7 @@ hostslotd run <slots-folder> [--state-dir <dir>]   # default state: /var/lib/hos
 ```sh
 bash scripts/bench_ipc.sh             # IPC comparison -> results/<date>-x86-ipc-kiyas.json
 bash scripts/bench_rakip.sh           # vs gRPC (go-plugin style) -> results/<date>-x86-rakip-kiyas.json
+bash scripts/bench_wasm.sh            # same filter native vs wasmtime/Extism -> results/<date>-x86-wasm-kiyas*.json
 ```
 
 Manifests use the Edgeslot `slot.toml` format. Each plugin runs as its own

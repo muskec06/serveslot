@@ -24,6 +24,9 @@ tonic = { version = "0.14", default-features = false, features = ["transport", "
 tonic-prost = "0.14"
 tokio-stream = { version = "0.1", default-features = false }
 tower = { version = "0.5", features = ["util"] }
+# WASM competitor (faz-0/03b, D-010): wasmtime directly and Extism (same wasmtime major).
+extism = { version = "1.41", default-features = false }
+wasmtime = { version = "49", default-features = false, features = ["cranelift", "runtime", "wat", "std"] }
 
 [build-dependencies]
 tonic-build = "0.14"

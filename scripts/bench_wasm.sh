@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Phase 0 WASM comparison (faz-0/03b): one command, writes
+# results/<date>-<arch>-wasm-kiyas.json (+ -cpu-native.json: native rows built
+# with -C target-cpu=native). Needs the wasm32-unknown-unknown target.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+rustup target add wasm32-unknown-unknown >/dev/null 2>&1 || true
+(cd crates/hostslot-bench/guest &&
+    RUSTFLAGS="-C target-feature=+simd128" cargo build --release -q --target wasm32-unknown-unknown)
+guests=crates/hostslot-bench/guest/target/wasm32-unknown-unknown/release
+cargo build --release -q -p hostslot-bench
+RUSTFLAGS="-C target-cpu=native" cargo build --release -q -p hostslot-bench --target-dir target/cpu-native
+arch=$(uname -m); [ "$arch" = x86_64 ] && arch=x86
+base="results/$(date +%F)-${arch}-wasm-kiyas"
+mkdir -p results
+./target/release/hostslot-bench wasm --guests "$guests" --out "$base.json" "$@"
+./target/cpu-native/release/hostslot-bench wasm --native-only --out "$base-cpu-native.json" "$@"

@@ -1,0 +1,21 @@
+{
+"bench": "wasm",
+"version": "0.0.1",
+"quick": false,
+"reps": 5,
+"warmup_reps": 1,
+"guest": "hand-written WAT (test only)",
+"work": "out[i] = min(255, in[i]*3/2) over the record (src/filter_fn.rs, same source native and wasm)",
+"settings": "wasmtime 49 default config (Cranelift); Extism 1.41 (wasmtime 49) without WASI; native built for x86_64 baseline (SSE2), wasm with simd128",
+"machine": {"arch": "x86_64", "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz", "cpus": 4, "mem": "MemTotal:       16473424 kB", "kernel": "6.18.44-fc-v1252", "virtualized": true, "rustc": "rustc 1.97.0 (2d8144b78 2026-07-07)", "wmem_default": "212992", "wmem_max": "4194304", "pipe_max_size": "1048576"},
+"rows": [
+{"variant": "native-inproc-cpu-native", "size": 4096, "ns_per_record": 107, "ns_min": 106, "ns_max": 109, "mb_s": 38371.7, "note": "in-process, one thread, wall time per call"},
+{"variant": "native-inproc-inplace-cpu-native", "size": 4096, "ns_per_record": 102, "ns_min": 100, "ns_max": 103, "mb_s": 40312.3, "note": "in-process, one thread, wall time per call"},
+{"variant": "native-inproc-cpu-native", "size": 65536, "ns_per_record": 1704, "ns_min": 1700, "ns_max": 1710, "mb_s": 38451.4, "note": "in-process, one thread, wall time per call"},
+{"variant": "native-inproc-inplace-cpu-native", "size": 65536, "ns_per_record": 1703, "ns_min": 1698, "ns_max": 1707, "mb_s": 38472.2, "note": "in-process, one thread, wall time per call"},
+{"variant": "native-inproc-cpu-native", "size": 1048576, "ns_per_record": 49486, "ns_min": 49243, "ns_max": 49715, "mb_s": 21189.4, "note": "in-process, one thread, wall time per call"},
+{"variant": "native-inproc-inplace-cpu-native", "size": 1048576, "ns_per_record": 27490, "ns_min": 27378, "ns_max": 27581, "mb_s": 38143.7, "note": "in-process, one thread, wall time per call"},
+{"variant": "native-inproc-cpu-native", "size": 4194304, "ns_per_record": 339860, "ns_min": 338313, "ns_max": 341957, "mb_s": 12341.3, "note": "in-process, one thread, wall time per call"},
+{"variant": "native-inproc-inplace-cpu-native", "size": 4194304, "ns_per_record": 204600, "ns_min": 203915, "ns_max": 207428, "mb_s": 20500.1, "note": "in-process, one thread, wall time per call"}
+]
+}

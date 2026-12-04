@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
 members = ["crates/hostslotd", "crates/hostslot-bench"]
+# WASM guests build for wasm32 separately (scripts/bench_wasm.sh).
+exclude = ["crates/hostslot-bench/guest"]
 
 [workspace.package]
 version = "0.0.1"

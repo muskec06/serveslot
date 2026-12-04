@@ -1,0 +1,11 @@
+[package]
+name = "bench-guest-extism"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+extism-pdk = "1.4"

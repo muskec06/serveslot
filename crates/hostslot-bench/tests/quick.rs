@@ -59,3 +59,26 @@ fn grpc_paths_deliver_records() {
         "{text}"
     );
 }
+
+#[test]
+fn wasm_plumbing_runs() {
+    // Without --guests: hand-written WAT module, Extism skipped.
+    let out = Command::new(env!("CARGO_BIN_EXE_hostslot-bench"))
+        .args(["wasm", "--quick", "--reps", "1", "--sizes", "64k"])
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{text}\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    for v in [
+        "native-inproc",
+        "wasmtime-full",
+        "wasmtime-compute",
+        "hostslot-process-shm-inplace",
+    ] {
+        assert!(text.contains(v), "{v} missing:\n{text}");
+    }
+}

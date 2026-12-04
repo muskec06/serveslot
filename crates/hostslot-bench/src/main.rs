@@ -6,9 +6,11 @@
 //! Each measurement runs in a fresh consumer process that spawns its own
 //! producer, so CPU time and peak RSS belong to that run alone.
 
+mod filter_fn;
 mod grpc;
 mod paths;
 mod sys;
+mod wasm;
 
 use std::fmt::Write as _;
 use std::process::{Command, ExitCode, Stdio};
@@ -209,13 +211,23 @@ fn consume(args: &[String]) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     drop(setup.child_fds);
 
+    // HOSTSLOT_BENCH_WORK=filter: the consumer also runs the WASM comparison's
+    // filter on every record (a native plugin stage, faz-0/03b).
+    let work_filter = std::env::var("HOSTSLOT_BENCH_WORK").as_deref() == Ok("filter");
+    let mut filtered = vec![0u8; if work_filter { size } else { 0 }];
     let u0 = sys::usage();
     let mut lat = Vec::with_capacity(n as usize);
     let (mut first, mut last, mut sum) = (0u64, 0u64, 0u64);
     let mut got = 0u64;
     let mut err = None;
     while got < n {
-        match c.recv(|b, t| (paths::inspect(b), t)) {
+        match c.recv(|b, t| {
+            let seen = paths::inspect(b);
+            if work_filter {
+                filter_fn::filter(b, &mut filtered);
+            }
+            (seen, t)
+        }) {
             Ok(Some((s, t))) => {
                 if s.seq != got || !s.ok {
                     err = Some(format!("record {got}: seq {} ok {}", s.seq, s.ok));
@@ -384,11 +396,120 @@ fn machine_json() -> String {
     )
 }
 
+/// `wasm [--guests DIR] [--native-only] [--quick] [--reps N] [--sizes ..] [--out f.json]`.
+fn wasm_cmd(args: &[String]) -> Result<(), String> {
+    let mut guests = None;
+    let mut native_only = false;
+    let mut quick = false;
+    let mut reps = 5;
+    let mut out = None;
+    let mut sizes: Vec<usize> = SIZES.to_vec();
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--guests" => guests = it.next().cloned(),
+            "--native-only" => native_only = true,
+            "--quick" => quick = true,
+            "--reps" => reps = it.next().and_then(|v| v.parse().ok()).unwrap_or(reps),
+            "--out" => out = it.next().cloned(),
+            "--sizes" => {
+                sizes = it
+                    .next()
+                    .map(|v| v.split(',').filter_map(parse_size).collect())
+                    .unwrap_or(sizes)
+            }
+            _ => return Err(format!("wasm: unknown argument {a}")),
+        }
+    }
+    if quick {
+        reps = reps.min(2);
+    }
+    let (g, source) = match guests {
+        Some(d) => (
+            wasm::Guests::load(std::path::Path::new(&d))?,
+            "rust guests (wasm32, simd128)",
+        ),
+        None => {
+            // wasmtime's `wat` feature accepts the text format directly.
+            let wat = wasm::TEST_WAT.as_bytes().to_vec();
+            // Without --guests only the plumbing is checked: Extism gets the
+            // raw module too and its calls are skipped.
+            (
+                wasm::Guests {
+                    raw: wat,
+                    extism: Vec::new(),
+                },
+                "hand-written WAT (test only)",
+            )
+        }
+    };
+    std::env::set_var("HOSTSLOT_BENCH_WORK", "filter");
+    println!(
+        "{:<24} {:>4} {:>12} {:>9}",
+        "variant", "size", "ns/record", "MB/s"
+    );
+    let mut rows = Vec::new();
+    for &size in &sizes {
+        let n = wasm::calls(size, quick);
+        let mut res = wasm::in_process(&g, size, n, reps, native_only)?;
+        let procs: &[Path] = if native_only {
+            &[]
+        } else {
+            &[Path::ShmInplace, Path::Ring]
+        };
+        for &path in procs {
+            let name = if path == Path::ShmInplace {
+                "hostslot-process-shm-inplace"
+            } else {
+                "hostslot-process-edgeslot-ring"
+            };
+            match run_point(path, size, Mode::Max, reps, quick) {
+                Outcome::Samples(s) => {
+                    let ns: Vec<f64> = s.iter().map(|x| 1e9 / x.rec_s()).collect();
+                    let lo = ns.iter().cloned().fold(f64::MAX, f64::min);
+                    let hi = ns.iter().cloned().fold(0.0, f64::max);
+                    res.push((name, (median(ns), lo, hi)));
+                }
+                Outcome::Unsupported(w) | Outcome::Failed(w) => return Err(format!("{name}: {w}")),
+            }
+        }
+        for (name, ns) in res {
+            println!(
+                "{name:<24} {:>4} {:>12.0} {:>9.0}",
+                size_name(size),
+                ns.0,
+                size as f64 / ns.0 * 1e3
+            );
+            let note = if name.starts_with("hostslot-process") {
+                "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+            } else {
+                "in-process, one thread, wall time per call"
+            };
+            rows.push(wasm::row_json(size, name, ns, note));
+        }
+    }
+    if let Some(file) = out {
+        let json = format!(
+            "{{\n\"bench\": \"wasm\",\n\"version\": \"{}\",\n\"quick\": {quick},\n\"reps\": {reps},\n\"warmup_reps\": 1,\n\
+             \"guest\": \"{source}\",\n\"work\": \"out[i] = min(255, in[i]*3/2) over the record (src/filter_fn.rs, same source native and wasm)\",\n\
+             \"settings\": \"wasmtime 49 default config (Cranelift); Extism 1.41 (wasmtime 49) without WASI; native built for x86_64 baseline (SSE2), wasm with simd128\",\n\
+             \"machine\": {},\n\"rows\": [\n{}\n]\n}}\n",
+            env!("CARGO_PKG_VERSION"),
+            machine_json(),
+            rows.join(",\n")
+        );
+        std::fs::write(&file, json).map_err(|e| format!("write {file}: {e}"))?;
+        println!("wrote {file}");
+    }
+    Ok(())
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let internal = match args.first().map(String::as_str) {
         Some("produce") => Some(produce(&args[1..])),
         Some("consume") => Some(consume(&args[1..])),
+        Some("wasm") => Some(wasm_cmd(&args[1..])),
         _ => None,
     };
     if let Some(r) = internal {
