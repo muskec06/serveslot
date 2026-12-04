@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-1/01-yeni-ad
-**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-1/02-edgeslot-buyuk-kayit
+**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-04 faz-0 faz sonu](reports/2026-12-04-faz-0-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013)
 
@@ -22,7 +22,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 | Adım | Durum | Commit |
 | --- | --- | --- |
-| [01-yeni-ad](steps/faz-1/01-yeni-ad.md) | bekliyor | |
+| [01-yeni-ad](steps/faz-1/01-yeni-ad.md) | tamam | 283d92d |
 | [02-edgeslot-buyuk-kayit](steps/faz-1/02-edgeslot-buyuk-kayit.md) | bekliyor | |
 | [03-edgeslot-kopyasiz-okuma](steps/faz-1/03-edgeslot-kopyasiz-okuma.md) | bekliyor | |
 | [04-edgeslot-gunluk-kancasi](steps/faz-1/04-edgeslot-gunluk-kancasi.md) | bekliyor | |
@@ -36,7 +36,8 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Kullanıcıdan beklenen
-- Yok. Kullanıcı kararları devretti (2026-12-04). Lisans/yayın sonra (D-001); yeni ad Faz 1/01'de (D-009, D-013).
+- GitHub repo adını `hostslot` → `serveslot` yapmak (Settings → General → Repository name); oturum proxy'si repo ayarı yazamıyor (D-014). Eski adres yönlendirir.
+- Kararlar devredildi (2026-12-04). Lisans/yayın sonra (D-001); marka tescili araştırması kullanıcıda.
 
 ## Denenip alınmayanlar (en fazla 5 satır; eskiler history'ye)
 
@@ -48,3 +49,9 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm (results/2026-12-04-x86-gate-faz0.json): ≥64 KB halka std IPC'den 1.8–6.9, gRPC'den 3.7–21 kat hızlı, CPU/GB 2–6 kat az; native AVX wasmtime'dan 1.1–1.8 kat (temel derleme 0.8–0.9); 100 eklenti READY 161 ms; systemd 9/9; gömülü kip 4 çöküşte ayakta.
 - Karar: D-013 devam. Faz 0 tablosu ve notları docs/history/faz-0.md'de.
 - Açık: kapı betiği WASM sonuç dosyalarını eziyordu, düzeltildi (yayımlanmış dosyalar git'ten geri alındı).
+
+### faz-1/01-yeni-ad — tamam (283d92d)
+- Ne var: crates/serveslotd, crates/serveslot, crates/serveslot-bench, crates/serveslot-stage; packaging/serveslotd.service; /var/lib/serveslot; SERVESLOT_STATE_DIR, SERVESLOT_BENCH_WORK; include/serveslot.h; demo ikilileri serveslot-demo-*
+- Çalıştır: `bash scripts/check.sh` (12 test), `sudo python3 scripts/systemd_check.py` (9/9)
+- Karar: D-014 Serveslot (Plugslot: .com kumar sitesine yönleniyor). Tarihî rapor/sonuçlar eski adla.
+- Açık: GitHub repo adı değişmedi (proxy 403) → kullanıcıdan beklenen; yerel dizin /home/user/hostslot.
