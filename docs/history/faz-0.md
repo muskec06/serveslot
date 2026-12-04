@@ -31,3 +31,11 @@
 - Üstün olmayan: x86-64 temel native, wasmtime simd128'den hızlı değil; 4K–64K'da süreç içi WASM çağrısı süreç dışı eklentiden ucuz. Süreç yolu üretici doldurma+checksum da içeriyor (bire bir aynı iş değil, notta yazılı).
 - Karar: D-009 (ad), D-010. Ara rapor yazıldı. Eski devir notu docs/history/faz-0.md'ye taşındı.
 
+### faz-0/03c-kiyas-docker — tamam (abfe1ad)
+- Ne var: crates/hostslot-stage (src/sink; bus veya `--socket`), scripts/docker_compare.py (statik derleme, scratch imaj, dockerd'yi gerekirse başlatır)
+- Sonraki adımın kullanacağı: `hostslot-stage` iki aşamalı zincir; statik ikililer target/static/
+- Çalıştır: `sudo python3 scripts/docker_compare.py --out results/<tarih>-x86-docker-kiyas.json` (~40 sn)
+- Ölçüm (results/2026-12-04-x86-docker-kiyas.json, aynı VM, 64 KB × 1000/s, 3 tekrar medyan): ilk kayda 5.7 vs 297 ms; toplam RSS 5.6 vs 190 MB (daemon'sız konteynerler 24.7 MB; daemon'lar boşta 153 MB); CPU 0.050 vs 0.065 s/s.
+- Üstün olmayan: bu yükte gecikme eşit (p50 45 vs 47 µs, p99 128 vs 145). Docker tarafı soket kullanıyor (konteynerlerde shm denenmedi). Podman yok: ölçülmedi.
+- Açık: dockerd bu makinede cgroup v1 ile elle başlıyor; betik kendisi başlatıyor.
+
