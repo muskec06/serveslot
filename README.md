@@ -18,11 +18,26 @@ the usual choices (Unix sockets, gRPC plugins, WebAssembly, containers) for
 large records. Until those numbers are in `results/`, this README makes no
 performance claims.
 
-Build and check (once the workspace exists, see docs/STATUS.md):
+## Build
+
+Needs stable Rust (1.80+) and git access to the Edgeslot repository: the core
+crates are a git dependency pinned to one revision in `Cargo.toml`, fetched with
+the git CLI (`.cargo/config.toml`).
 
 ```sh
-bash scripts/check.sh
+cargo build --release                 # target/release/hostslotd
+bash scripts/check.sh                 # fmt, clippy -D warnings, tests, release build
 ```
+
+## Run
+
+```sh
+hostslotd check <slots-folder>        # validate every slot.toml
+hostslotd run <slots-folder> [--state-dir <dir>]   # default state: /var/lib/hostslot
+```
+
+Manifests use the Edgeslot `slot.toml` format. Each plugin runs as its own
+process; a plugin that dies is restarted alone. Stop with SIGTERM or SIGINT.
 
 Project plan and decisions (Turkish): `docs/PROJECT.md`, `docs/STATUS.md`,
 `docs/DECISIONS.md`.

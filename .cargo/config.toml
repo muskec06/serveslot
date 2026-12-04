@@ -1,0 +1,3 @@
+[net]
+# Use the git CLI (and its credentials) to fetch the Edgeslot git dependency.
+git-fetch-with-cli = true

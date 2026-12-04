@@ -1,0 +1,12 @@
+[package]
+name = "hostslot-bench"
+description = "Benchmarks Hostslot against competing IPC/plugin stacks (competitor deps live only here, D-005)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
