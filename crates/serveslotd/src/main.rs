@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
-const USAGE: &str = "usage: serveslotd [--version | --help]\n       serveslotd check <folder>\n       serveslotd run <folder> [--state-dir <dir>]";
+const USAGE: &str = "usage: serveslotd [--version | --help]\n       serveslotd check <folder>\n       serveslotd run <folder> [--state-dir <dir>]   (folder: /var/lib/serveslot/slots for installed packages)";
 
 fn run(args: &[String]) -> ExitCode {
     let mut dir = None;
@@ -42,7 +42,7 @@ fn run(args: &[String]) -> ExitCode {
 }
 
 fn usage() -> ExitCode {
-    eprintln!("{USAGE}");
+    eprintln!("{USAGE}\n{}", serveslotd::package::USAGE);
     ExitCode::from(2)
 }
 
@@ -54,7 +54,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Some("--help") => {
-            println!("{USAGE}");
+            println!("{USAGE}\n{}", serveslotd::package::USAGE);
             ExitCode::SUCCESS
         }
         Some("check") if args.len() == 2 => {
@@ -69,6 +69,19 @@ fn main() -> ExitCode {
             }
         }
         Some("run") => run(&args[1..]),
+        Some("keygen" | "pack" | "inspect" | "unpack" | "install") => {
+            match serveslotd::package::command(&args) {
+                None => usage(),
+                Some(Ok(text)) => {
+                    println!("{}", text.trim_end());
+                    ExitCode::SUCCESS
+                }
+                Some(Err(e)) => {
+                    eprintln!("serveslotd {}: {e}", args[0]);
+                    ExitCode::FAILURE
+                }
+            }
+        }
         _ => usage(),
     }
 }

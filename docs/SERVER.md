@@ -43,9 +43,30 @@ A plugin that exits non-zero is restarted alone with backoff; after 5
 consecutive quick failures it is left stopped (`Failed`) and the others keep
 running. Restart counts appear in the runtime log.
 
+## Packages and rollback
+
+Plugins can be shipped as signed `.slot` packages (format and guarantees:
+Edgeslot docs/PACKAGE.md). The service watches `/var/lib/serveslot/slots`,
+where `install` puts them:
+
+```sh
+serveslotd keygen release                      # release.key (private), release.pub
+sudo cp release.pub /etc/serveslot/trusted/    # on every server
+serveslotd pack meter/ -o meter.slot --bin target/release/meter --sign release.key
+sudo serveslotd install meter.slot             # verified, unpacked, current -> new version
+```
+
+The running daemon switches only that plugin to the new version within a
+second. A version that crashes during probation (`[health] stable_seconds`,
+default 30) is rolled back to the previous one; the outcome is in
+`/var/lib/serveslot/slots/<name>/update.json`. Packages signed by an
+untrusted key are refused. Updating serveslotd itself through a package is
+not available yet (needs Edgeslot request E-5, docs/plans/edgeslot-istekleri.md).
+
 ## Checked
 
 `sudo python3 scripts/systemd_check.py` boots systemd 255 in a container and
-checks readiness, watchdog, journald names, restarts, data flow and clean
-stop (results/2026-12-04-x86-systemd-check.json). cgroup v2 delegation is not
+checks readiness, watchdog, journald names, restarts, data flow, signed
+install, rollback of a crashing version and clean stop
+(results/2026-12-04-x86-systemd-paket.json). cgroup v2 delegation is not
 yet checked there (the test machine runs cgroup v1).

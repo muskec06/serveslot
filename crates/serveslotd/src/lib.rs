@@ -2,6 +2,7 @@
 //! (`edgeslotd` crate, pinned git rev; D-003). Everything `serveslotd run` does is
 //! here so it can be tested in-process.
 
+pub mod package;
 pub mod systemd;
 
 use std::path::{Path, PathBuf};

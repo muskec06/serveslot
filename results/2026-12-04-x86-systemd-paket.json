@@ -1,0 +1,46 @@
+{
+ "check": "systemd",
+ "machine": {
+  "arch": "x86_64",
+  "kernel": "6.18.44-fc-v1252"
+ },
+ "unit": "packaging/serveslotd.service",
+ "checks": {
+  "start (Type=notify READY=1)": true,
+  "status text": true,
+  "watchdog pings": true,
+  "journal: ticker lines under its name": true,
+  "journal + restart: crasher restarted": true,
+  "runtime log: restarts reported": true,
+  "data through the bus (src -> sink)": true,
+  "package: signed v1 installed and running": true,
+  "package: crashing v2 rolled back to v1": true,
+  "package: untrusted signer refused": true,
+  "stop leaves no plugin process": true,
+  "stopped cleanly": true
+ },
+ "info": {
+  "systemd": "systemd 255 (255.4-1ubuntu8.19)",
+  "cgroup": "tmpfs",
+  "start_to_ready_ms": 57.3,
+  "status_text": "3/4 plugins running",
+  "crasher_journal_lines": 5,
+  "sink_result": {
+   "first_unix_ms": 1796427748265.3,
+   "records": 500,
+   "lost": 0,
+   "p50_us": 21,
+   "p99_us": 170,
+   "max_us": 240,
+   "checksum": 254699034,
+   "bad": 0,
+   "tags": "f3f3f3f3f3f3f3f3"
+  },
+  "cgroup_of_service": "37:net_cls,net_prio:/\n36:hugetlb:/\n34:perf_event:/",
+  "install_1": "pkg 1 installed into /var/lib/serveslot/slots (x86_64, signed: be717cbac85285ab)",
+  "install_2": "pkg 2 installed into /var/lib/serveslot/slots (x86_64, signed: be717cbac85285ab); previous 1",
+  "update_json": "{\"event\": \"rolled_back\", \"tried\": \"2\", \"running\": \"1\", \"reason\": \"crashed (Some(Code(3)))\", \"unix_time\": 1796427755}",
+  "stop_ms": 107.4
+ },
+ "all_ok": true
+}

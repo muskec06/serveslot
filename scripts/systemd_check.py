@@ -6,7 +6,9 @@ the static serveslotd and serveslot-stage, packaging/serveslotd.service and four
 plugins (ticker, crasher, src, sink), then checks:
 readiness (Type=notify), status text, watchdog pings, plugin lines in the
 journal under each plugin's name, crash restarts, data through the bus,
-clean stop (no plugin process left).
+clean stop (no plugin process left); then a signed package installed with
+`serveslotd install` while the service runs, and a crashing second version
+rolled back to the first (faz-1/06a).
 
 usage: sudo python3 scripts/systemd_check.py [--out results/<date>-x86-systemd-check.json]
 Needs root and docker (starts dockerd when installed but not running).
@@ -17,6 +19,7 @@ import json
 import platform
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -53,6 +56,22 @@ def ex(*cmd, check=True):
     return run("docker", "exec", NAME, *cmd, check=check)
 
 
+def packages(bins, tmp):
+    """Key pair and two signed versions of plugin "pkg" (2 crashes at start)."""
+    sd = str(bins / "serveslotd")
+    run(sd, "keygen", str(tmp / "release"))
+    out = []
+    for version, args in (("1", '["ticker", "300"]'), ("2", '["crash", "100"]')):
+        d = tmp / f"pkg-{version}"
+        d.mkdir(exist_ok=True)
+        (d / "slot.toml").write_text(f'name = "pkg"\nversion = "{version}"\nexec = "serveslot-stage"\n'
+                                     f"args = {args}\n")
+        run(sd, "pack", str(d), "-o", str(tmp / f"pkg-{version}.slot"), "--bin",
+            str(bins / "serveslot-stage"), "--sign", str(tmp / "release.key"))
+        out.append(tmp / f"pkg-{version}.slot")
+    return out
+
+
 def show(prop):
     return ex("systemctl", "show", "-p", prop, "--value", "serveslotd")
 
@@ -68,7 +87,9 @@ def main():
     ctx = Path("/tmp/serveslot-sd-image")
     ctx.mkdir(exist_ok=True)
     (ctx / "Dockerfile").write_text(DOCKERFILE)
-    run("docker", "build", "-q", "-t", IMAGE, str(ctx))
+    # Reuse a built image: the registry may rate-limit metadata lookups.
+    if subprocess.run(["docker", "image", "inspect", IMAGE], capture_output=True).returncode != 0:
+        run("docker", "build", "-q", "-t", IMAGE, str(ctx))
     run("docker", "rm", "-f", NAME, check=False)
     run("docker", "run", "-d", "--name", NAME, "--privileged", "--cgroupns=host",
         "-v", "/sys/fs/cgroup:/sys/fs/cgroup:rw", "--tmpfs", "/run", "--tmpfs", "/run/lock", IMAGE)
@@ -113,10 +134,33 @@ def main():
         info["sink_result"] = json.loads(res) if res.startswith("{") else res
         checks["data through the bus (src -> sink)"] = isinstance(info["sink_result"], dict)
         info["cgroup_of_service"] = ex("sh", "-c", "cat /proc/$(systemctl show -p MainPID --value serveslotd)/cgroup | head -3")
+        ptmp = Path(tempfile.mkdtemp(prefix="serveslot-pkg-"))
+        pkgs = packages(bins, ptmp)
+        ex("mkdir", "-p", "/etc/serveslot/trusted")
+        run("docker", "cp", str(ptmp / "release.pub"), f"{NAME}:/etc/serveslot/trusted/release.pub")
+        for p in pkgs:
+            run("docker", "cp", str(p), f"{NAME}:/tmp/{p.name}")
+        r1 = ex("serveslotd", "install", "/tmp/pkg-1.slot", check=False)
+        info["install_1"] = r1
+        time.sleep(2)
+        pkg1 = ex("journalctl", "-t", "pkg", "--no-pager", "-o", "cat", check=False)
+        checks["package: signed v1 installed and running"] = "installed" in r1 and "tick 1" in pkg1
+        info["install_2"] = ex("serveslotd", "install", "/tmp/pkg-2.slot", check=False)
+        upd = ""
+        for _ in range(100):
+            upd = ex("cat", "/var/lib/serveslot/slots/pkg/update.json", check=False)
+            if "rolled_back" in upd:
+                break
+            time.sleep(0.2)
+        info["update_json"] = upd
+        cur = ex("readlink", "/var/lib/serveslot/slots/pkg/current", check=False)
+        checks["package: crashing v2 rolled back to v1"] = "rolled_back" in upd and cur == "1"
         t1 = time.time()
         ex("systemctl", "stop", "serveslotd")
         info["stop_ms"] = round((time.time() - t1) * 1000, 1)
         left = ex("sh", "-c", "pgrep -c serveslot-stage || true")
+        unsigned = ex("sh", "-c", "serveslotd install /tmp/pkg-1.slot --trust /tmp 2>&1; echo rc=$?", check=False)
+        checks["package: untrusted signer refused"] = "rc=1" in unsigned
         checks["stop leaves no plugin process"] = left.strip() in ("", "0")
         checks["stopped cleanly"] = show("Result") == "success"
     finally:
