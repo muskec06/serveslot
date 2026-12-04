@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""hostslotd as a systemd service, checked end to end (faz-0/04a).
+"""serveslotd as a systemd service, checked end to end (faz-0/04a).
 
 Boots systemd in a privileged container (ubuntu:24.04 + systemd), installs
-the static hostslotd and hostslot-stage, packaging/hostslotd.service and four
+the static serveslotd and serveslot-stage, packaging/serveslotd.service and four
 plugins (ticker, crasher, src, sink), then checks:
 readiness (Type=notify), status text, watchdog pings, plugin lines in the
 journal under each plugin's name, crash restarts, data through the bus,
@@ -24,8 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import docker_compare as dc  # noqa: E402  (build(), ensure_docker())
 
 ROOT = Path(__file__).resolve().parent.parent
-IMAGE = "hostslot-systemd:24.04"
-NAME = "hostslot-sd-check"
+IMAGE = "serveslot-systemd:24.04"
+NAME = "serveslot-sd-check"
 DOCKERFILE = """FROM ubuntu:24.04
 RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq systemd systemd-sysv >/dev/null \\
  && apt-get clean && rm -rf /var/lib/apt/lists/*
@@ -36,8 +36,8 @@ SLOTS = {
     "ticker": ('["ticker", "200"]', ""),
     "crasher": ('["crash", "300"]', ""),
     "src": ('["src", "4096", "1000"]', '[[publish]]\ntopic = "chain/data"\nrecord_size = 4096\n'),
-    "sink": ('["sink", "4096", "500", "/var/lib/hostslot/out/result.json"]',
-             '[needs]\nwrite = ["/var/lib/hostslot/out"]\n\n'
+    "sink": ('["sink", "4096", "500", "/var/lib/serveslot/out/result.json"]',
+             '[needs]\nwrite = ["/var/lib/serveslot/out"]\n\n'
              '[[subscribe]]\ntopic = "chain/data"\nrecord_size = 4096\n'),
 }
 
@@ -54,7 +54,7 @@ def ex(*cmd, check=True):
 
 
 def show(prop):
-    return ex("systemctl", "show", "-p", prop, "--value", "hostslotd")
+    return ex("systemctl", "show", "-p", prop, "--value", "serveslotd")
 
 
 def main():
@@ -65,7 +65,7 @@ def main():
     ok, note = dc.ensure_docker()
     if not ok:
         sys.exit(f"docker: {note}")
-    ctx = Path("/tmp/hostslot-sd-image")
+    ctx = Path("/tmp/serveslot-sd-image")
     ctx.mkdir(exist_ok=True)
     (ctx / "Dockerfile").write_text(DOCKERFILE)
     run("docker", "build", "-q", "-t", IMAGE, str(ctx))
@@ -81,20 +81,20 @@ def main():
             time.sleep(0.1)
         info["systemd"] = ex("systemctl", "--version").splitlines()[0]
         info["cgroup"] = ex("stat", "-fc", "%T", "/sys/fs/cgroup")
-        for b in ("hostslotd", "hostslot-stage"):
+        for b in ("serveslotd", "serveslot-stage"):
             run("docker", "cp", str(bins / b), f"{NAME}:/usr/local/bin/{b}")
-        run("docker", "cp", str(ROOT / "packaging/hostslotd.service"),
-            f"{NAME}:/etc/systemd/system/hostslotd.service")
-        ex("mkdir", "-p", "/var/lib/hostslot/out")
-        ex("chmod", "777", "/var/lib/hostslot/out")
+        run("docker", "cp", str(ROOT / "packaging/serveslotd.service"),
+            f"{NAME}:/etc/systemd/system/serveslotd.service")
+        ex("mkdir", "-p", "/var/lib/serveslot/out")
+        ex("chmod", "777", "/var/lib/serveslot/out")
         for name, (args, extra) in SLOTS.items():
-            ex("mkdir", "-p", f"/var/lib/hostslot/slots/{name}")
-            text = (f'name = "{name}"\nversion = "1"\nexec = "/usr/local/bin/hostslot-stage"\n'
+            ex("mkdir", "-p", f"/var/lib/serveslot/slots/{name}")
+            text = (f'name = "{name}"\nversion = "1"\nexec = "/usr/local/bin/serveslot-stage"\n'
                     f"args = {args}\n\n{extra}")
-            ex("sh", "-c", f"cat > /var/lib/hostslot/slots/{name}/slot.toml <<'EOF'\n{text}EOF")
+            ex("sh", "-c", f"cat > /var/lib/serveslot/slots/{name}/slot.toml <<'EOF'\n{text}EOF")
         ex("systemctl", "daemon-reload")
         t0 = time.time()
-        r = subprocess.run(["docker", "exec", NAME, "systemctl", "start", "hostslotd"],
+        r = subprocess.run(["docker", "exec", NAME, "systemctl", "start", "serveslotd"],
                            capture_output=True, text=True)
         info["start_to_ready_ms"] = round((time.time() - t0) * 1000, 1)
         checks["start (Type=notify READY=1)"] = r.returncode == 0 and show("ActiveState") == "active"
@@ -107,16 +107,16 @@ def main():
         crash = ex("journalctl", "-t", "crasher", "--no-pager", "-o", "cat", check=False)
         info["crasher_journal_lines"] = len(crash.splitlines())
         checks["journal + restart: crasher restarted"] = info["crasher_journal_lines"] >= 3
-        own = ex("journalctl", "-u", "hostslotd", "--no-pager", "-o", "cat", check=False)
+        own = ex("journalctl", "-u", "serveslotd", "--no-pager", "-o", "cat", check=False)
         checks["runtime log: restarts reported"] = "crasher" in own and "restarts" in own
-        res = ex("cat", "/var/lib/hostslot/out/result.json", check=False)
+        res = ex("cat", "/var/lib/serveslot/out/result.json", check=False)
         info["sink_result"] = json.loads(res) if res.startswith("{") else res
         checks["data through the bus (src -> sink)"] = isinstance(info["sink_result"], dict)
-        info["cgroup_of_service"] = ex("sh", "-c", "cat /proc/$(systemctl show -p MainPID --value hostslotd)/cgroup | head -3")
+        info["cgroup_of_service"] = ex("sh", "-c", "cat /proc/$(systemctl show -p MainPID --value serveslotd)/cgroup | head -3")
         t1 = time.time()
-        ex("systemctl", "stop", "hostslotd")
+        ex("systemctl", "stop", "serveslotd")
         info["stop_ms"] = round((time.time() - t1) * 1000, 1)
-        left = ex("sh", "-c", "pgrep -c hostslot-stage || true")
+        left = ex("sh", "-c", "pgrep -c serveslot-stage || true")
         checks["stop leaves no plugin process"] = left.strip() in ("", "0")
         checks["stopped cleanly"] = show("Result") == "success"
     finally:
@@ -127,7 +127,7 @@ def main():
     for k in ("systemd", "cgroup", "start_to_ready_ms", "status_text", "stop_ms"):
         print(f"  info  {k}: {info.get(k)}")
     out = {"check": "systemd", "machine": {"arch": platform.machine(), "kernel": platform.release()},
-           "unit": "packaging/hostslotd.service", "checks": checks, "info": info,
+           "unit": "packaging/serveslotd.service", "checks": checks, "info": info,
            "all_ok": all(checks.values())}
     if a.out:
         Path(a.out).write_text(json.dumps(out, indent=1) + "\n")

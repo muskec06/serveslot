@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Hostslot vs Docker on the same two-stage chain (faz-0/03c).
+"""Serveslot vs Docker on the same two-stage chain (faz-0/03c).
 
-src -> sink (hostslot-stage), 64 KiB records every --interval-us.
-Hostslot: hostslotd runs both stages as plugins on the shared-memory bus.
+src -> sink (serveslot-stage), 64 KiB records every --interval-us.
+Serveslot: serveslotd runs both stages as plugins on the shared-memory bus.
 Docker: two containers from a scratch image (--network none) talking over a
 Unix stream socket on a shared volume. Same static binary on both sides
 (the method of Edgeslot's scripts/docker_compare.py).
 
 Measured per run: time from start to the first record at the sink, total
-RSS/PSS of everything that has to run (Hostslot: daemon + plugins; Docker:
+RSS/PSS of everything that has to run (Serveslot: daemon + plugins; Docker:
 dockerd + containerd + shims + containers; plus the Docker daemons idle),
 CPU time of that process tree over a fixed window, end-to-end latency.
 Podman is measured the same way when installed.
@@ -31,7 +31,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-IMAGE = "hostslot-cmp:latest"
+IMAGE = "serveslot-cmp:latest"
 TARGET = "x86_64-unknown-linux-gnu"
 CPU_WINDOW_S = 2.0
 TICK = os.sysconf("SC_CLK_TCK")
@@ -121,19 +121,19 @@ def build():
     env = dict(os.environ, RUSTFLAGS="-C target-feature=+crt-static")
     subprocess.run(
         ["cargo", "build", "-q", "--release", "--target", TARGET, "--target-dir",
-         str(ROOT / "target/static"), "-p", "hostslotd", "-p", "hostslot-stage"],
+         str(ROOT / "target/static"), "-p", "serveslotd", "-p", "serveslot-stage"],
         check=True, cwd=ROOT, env=env)
     return ROOT / "target/static" / TARGET / "release"
 
 
-def run_hostslot(bins, work, a):
-    d = work / "hostslot"
+def run_serveslot(bins, work, a):
+    d = work / "serveslot"
     for sub in ("bin", "slots/src", "slots/sink", "out", "state"):
         (d / sub).mkdir(parents=True)
-    for b in ("hostslotd", "hostslot-stage"):
+    for b in ("serveslotd", "serveslot-stage"):
         shutil.copy(bins / b, d / "bin" / b)
     os.chmod(d / "out", 0o777)  # plugins run as nobody
-    stage = d / "bin" / "hostslot-stage"
+    stage = d / "bin" / "serveslot-stage"
     res = d / "out" / "result.json"
     (d / "slots/src/slot.toml").write_text(
         f'name = "src"\nversion = "1"\nexec = "{stage}"\nargs = ["src", "{a.size}", "{a.interval_us}"]\n\n'
@@ -144,7 +144,7 @@ def run_hostslot(bins, work, a):
         f'[[subscribe]]\ntopic = "chain/data"\nrecord_size = {a.size}\n')
     t0 = time.time()
     daemon = subprocess.Popen(
-        [str(d / "bin/hostslotd"), "run", str(d / "slots"), "--state-dir", str(d / "state")],
+        [str(d / "bin/serveslotd"), "run", str(d / "slots"), "--state-dir", str(d / "state")],
         stderr=subprocess.PIPE, text=True)
     try:
         r = wait_file(res, 120)
@@ -184,9 +184,9 @@ def ensure_docker():
 def run_container_engine(engine, bins, work, a):
     ctx = work / f"image-{engine}"
     ctx.mkdir()
-    shutil.copy(bins / "hostslot-stage", ctx / "hostslot-stage")
+    shutil.copy(bins / "serveslot-stage", ctx / "serveslot-stage")
     (ctx / "Dockerfile").write_text(
-        "FROM scratch\nCOPY hostslot-stage /hostslot-stage\nENTRYPOINT [\"/hostslot-stage\"]\n")
+        "FROM scratch\nCOPY serveslot-stage /serveslot-stage\nENTRYPOINT [\"/serveslot-stage\"]\n")
     sh(engine, "build", "-q", "-t", IMAGE, str(ctx))
     daemon_names = ("dockerd", "containerd") if engine == "docker" else ("conmon",)
     daemons = memory(set(by_name(*daemon_names)))
@@ -262,15 +262,15 @@ def main():
     ap.add_argument("--size", type=int, default=65536)
     a = ap.parse_args()
     if os.geteuid() != 0:
-        sys.exit("needs root (hostslotd sandbox, docker)")
+        sys.exit("needs root (serveslotd sandbox, docker)")
     bins = build()
     out = {"bench": "docker", "machine": machine(),
            "workload": f"src -> sink, {a.size} B records every {a.interval_us} us, sink reads every byte; "
                        f"first {a.n} records timed",
-           "settings": "same static hostslot-stage binary; Hostslot: shared-memory bus, plugins as nobody with "
+           "settings": "same static serveslot-stage binary; Serveslot: shared-memory bus, plugins as nobody with "
                        "default sandbox; containers: scratch image, --network none, Unix stream socket on a "
                        "bind-mounted volume; memory = RSS/PSS of the whole process tree while running",
-           "binaries_bytes": {b: (bins / b).stat().st_size for b in ("hostslotd", "hostslot-stage")},
+           "binaries_bytes": {b: (bins / b).stat().st_size for b in ("serveslotd", "serveslot-stage")},
            "reps": a.reps}
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -279,8 +279,8 @@ def main():
         for i in range(a.reps):
             w = work / f"h{i}"
             w.mkdir()
-            runs.append(run_hostslot(bins, w, a))
-        out["hostslot"] = {"median": summary(runs), "runs": runs}
+            runs.append(run_serveslot(bins, w, a))
+        out["serveslot"] = {"median": summary(runs), "runs": runs}
         ok, note = ensure_docker()
         if ok:
             runs = []
@@ -295,8 +295,8 @@ def main():
             out["podman"] = {"status": "not measured", "why": "podman installed but not wired up yet"}
         else:
             out["podman"] = {"status": "not measured", "why": "podman not installed on this machine"}
-    h = out["hostslot"]["median"]
-    print(f"{'':28} {'hostslot':>10} {'docker':>10}")
+    h = out["serveslot"]["median"]
+    print(f"{'':28} {'serveslot':>10} {'docker':>10}")
     d = out["docker"].get("median", {})
     for k in d.keys() | h.keys():
         print(f"{k:34} {h.get(k, '-'):>10} {d.get(k, '-'):>10}")

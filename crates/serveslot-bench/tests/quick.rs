@@ -1,0 +1,85 @@
+//! Every path moves records end to end (small run; numbers are not checked).
+
+use std::process::Command;
+
+#[test]
+fn all_paths_deliver_small_records() {
+    let out_file =
+        std::env::temp_dir().join(format!("serveslot-bench-{}.json", std::process::id()));
+    let out = Command::new(env!("CARGO_BIN_EXE_serveslot-bench"))
+        .args(["--quick", "--reps", "1", "--sizes", "4k,1m", "--out"])
+        .arg(&out_file)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{text}\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let json = std::fs::read_to_string(&out_file).unwrap();
+    let _ = std::fs::remove_file(&out_file);
+    for p in [
+        "unix-stream",
+        "unix-seqpacket",
+        "pipe",
+        "edgeslot-ring-copy",
+        "edgeslot-ring",
+        "shm-inplace",
+    ] {
+        assert!(json.contains(&format!("\"path\": \"{p}\"")), "{p} missing");
+    }
+    assert!(!json.contains("\"failed\""));
+    // 1 MiB does not fit one seqpacket message with default socket buffers.
+    assert!(json.contains("\"status\": \"unsupported\""));
+}
+
+#[test]
+fn grpc_paths_deliver_records() {
+    let out = Command::new(env!("CARGO_BIN_EXE_serveslot-bench"))
+        .args([
+            "--quick",
+            "--reps",
+            "1",
+            "--sizes",
+            "64k",
+            "--paths",
+            "grpc-unary,grpc-stream",
+        ])
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{text}\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        text.lines().filter(|l| l.starts_with("grpc-")).count(),
+        4,
+        "{text}"
+    );
+}
+
+#[test]
+fn wasm_plumbing_runs() {
+    // Without --guests: hand-written WAT module, Extism skipped.
+    let out = Command::new(env!("CARGO_BIN_EXE_serveslot-bench"))
+        .args(["wasm", "--quick", "--reps", "1", "--sizes", "64k"])
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{text}\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    for v in [
+        "native-inproc",
+        "wasmtime-full",
+        "wasmtime-compute",
+        "serveslot-process-shm-inplace",
+    ] {
+        assert!(text.contains(v), "{v} missing:\n{text}");
+    }
+}

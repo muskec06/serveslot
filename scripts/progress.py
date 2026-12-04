@@ -75,7 +75,7 @@ def main() -> None:
     rep = last_report()
     since = rep.name[:10] if rep else None
 
-    print("== Hostslot ilerleme ==")
+    print("== Serveslot ilerleme ==")
     print(f"Sıradaki adım: {field('Sıradaki adım')}")
     print(f"Rapor sayacı: {field('Rapor sayacı')}")
     print("Adımlar: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())) + f" (toplam {len(rows)})")

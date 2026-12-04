@@ -5,13 +5,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 rustup target add wasm32-unknown-unknown >/dev/null 2>&1 || true
-(cd crates/hostslot-bench/guest &&
+(cd crates/serveslot-bench/guest &&
     RUSTFLAGS="-C target-feature=+simd128" cargo build --release -q --target wasm32-unknown-unknown)
-guests=crates/hostslot-bench/guest/target/wasm32-unknown-unknown/release
-cargo build --release -q -p hostslot-bench
-RUSTFLAGS="-C target-cpu=native" cargo build --release -q -p hostslot-bench --target-dir target/cpu-native
+guests=crates/serveslot-bench/guest/target/wasm32-unknown-unknown/release
+cargo build --release -q -p serveslot-bench
+RUSTFLAGS="-C target-cpu=native" cargo build --release -q -p serveslot-bench --target-dir target/cpu-native
 arch=$(uname -m); [ "$arch" = x86_64 ] && arch=x86
 base="results/$(date +%F)-${arch}-wasm-kiyas"
 mkdir -p results
-./target/release/hostslot-bench wasm --guests "$guests" --out "$base.json" "$@"
-./target/cpu-native/release/hostslot-bench wasm --native-only --out "$base-cpu-native.json" "$@"
+./target/release/serveslot-bench wasm --guests "$guests" --out "$base.json" "$@"
+./target/cpu-native/release/serveslot-bench wasm --native-only --out "$base-cpu-native.json" "$@"

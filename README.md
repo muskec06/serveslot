@@ -1,12 +1,12 @@
-# Hostslot
+# Serveslot
 
 **Status: planning / pre-alpha. Not released, no license yet.**
 
-Hostslot runs plugins as separate native processes on Linux servers and
+Serveslot runs plugins as separate native processes on Linux servers and
 desktops, hands them only the resources their manifest lists (as file
 descriptors), and lets them exchange data through shared memory without
 copying. A plugin that crashes is restarted alone; an application that
-embeds Hostslot keeps running. Packages are signed and a bad version is
+embeds Serveslot keeps running. Packages are signed and a bad version is
 rolled back automatically.
 
 It is the server and desktop counterpart of
@@ -25,25 +25,25 @@ crates are a git dependency pinned to one revision in `Cargo.toml`, fetched with
 the git CLI (`.cargo/config.toml`).
 
 ```sh
-cargo build --release                 # target/release/hostslotd
+cargo build --release                 # target/release/serveslotd
 bash scripts/check.sh                 # fmt, clippy -D warnings, tests, release build
 ```
 
 ## Run
 
 ```sh
-hostslotd check <slots-folder>        # validate every slot.toml
-hostslotd run <slots-folder> [--state-dir <dir>]   # default state: /var/lib/hostslot
+serveslotd check <slots-folder>        # validate every slot.toml
+serveslotd run <slots-folder> [--state-dir <dir>]   # default state: /var/lib/serveslot
 ```
 
 Server install and the systemd unit: `docs/SERVER.md`.
 
 ## Embedding
 
-The `hostslot` crate runs the plugin host inside an application: plugins
+The `serveslot` crate runs the plugin host inside an application: plugins
 stay separate, sandboxed processes; the application publishes to topics its
 plugins subscribe to, reads what they publish, and gets crash/restart events.
-A C ABI draft is in `crates/hostslot/include/hostslot.h`.
+A C ABI draft is in `crates/serveslot/include/serveslot.h`.
 
 ```sh
 bash scripts/embedded_demo.sh          # frames through a crashing plugin -> results/<date>-x86-gomulu.json

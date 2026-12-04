@@ -2,7 +2,7 @@
 
 **Amaç:** Ölçülen üst sınırı (shm-inplace, 4 MB'ta halkanın ~2 katı) ürün API'sine taşımak.
 
-**Oku:** 02'nin devir notu; hostslot-bench/src/paths.rs (ShmInplace, kredi akışı).
+**Oku:** 02'nin devir notu; serveslot-bench/src/paths.rs (ShmInplace, kredi akışı).
 
 **Yapılacaklar**
 - Edgeslot SDK: yuvayı yerinde okuma (ödünç + doğrulama), isteğe bağlı kayıpsız kip (kredi/geri basınç);

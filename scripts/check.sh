@@ -5,7 +5,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-LOG="${CHECK_LOG:-/tmp/hostslot-check.log}"
+LOG="${CHECK_LOG:-/tmp/serveslot-check.log}"
 : >"$LOG"
 FAILED=0
 

@@ -7,9 +7,9 @@ edgeslot-proto/src/layout.rs (default_capacity).
 
 **Yapılacaklar**
 - Edgeslot'ta: kayıt üst sınırı (ör. 64 MB) ve manifestte isteğe bağlı `capacity`; küçük kart varsayılanları
-  değişmez. Edgeslot'un kendi kurallarıyla (adım, check, push), sonra Hostslot'ta rev yükseltilir.
-- hostslot-bench halka yolları manifest/çalışma zamanı üzerinden (from_fds atlaması yerine) 1–4 MB'ta ölçülür.
+  değişmez. Edgeslot'un kendi kurallarıyla (adım, check, push), sonra Serveslot'ta rev yükseltilir.
+- serveslot-bench halka yolları manifest/çalışma zamanı üzerinden (from_fds atlaması yerine) 1–4 MB'ta ölçülür.
 
-**Bitti sayılır:** 4 MB kayıt hostslotd altında akıyor; ölçüm repoda; Edgeslot rev yeni.
+**Bitti sayılır:** 4 MB kayıt serveslotd altında akıyor; ölçüm repoda; Edgeslot rev yeni.
 
 **Kapsam dışı:** Kopyasız okuma (03).

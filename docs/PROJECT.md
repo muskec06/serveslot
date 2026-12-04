@@ -1,4 +1,4 @@
-# Hostslot — proje tanımı
+# Serveslot — proje tanımı
 
 Edgeslot'un küçük kart için kurduğu modelin (eklenti = ayrı süreç, native hız, yetki = fd,
 kopyasız paylaşımlı bellek, imzalı paket + geri alma) sunucu ve masaüstüne taşınması. Ayrı repo
@@ -6,11 +6,12 @@ kopyasız paylaşımlı bellek, imzalı paket + geri alma) sunucu ve masaüstün
 (muskec06/edgeslot, Apache-2.0; bölünme kararı orada D-063/D-064).
 
 ## Ad
-`hostslot`: "eklenti sunucusu" anlamı, Edgeslot ile aile adı. crates.io, PyPI, npm'de boş; web'de
-aynı adlı yazılım ürünü yok; GitHub'da aynı adlı tek küçük repo var. Marka/alan adı araması kullanıcıda.
+`serveslot` (2026-12-04, D-014; önceki çalışma adı Hostslot, D-009): eklentilere hizmet eden sunucu,
+Edgeslot ile aile adı. crates.io, PyPI, npm ve GitHub'da (repo/kullanıcı) boş; serveslot.com'un DNS kaydı yok.
+Marka tescili araştırması kullanıcıda.
 
 ## Rakipler ve konum
-| Rakip | Güçlü yanı | Hostslot'un farkı | Hostslot'un zayıflığı |
+| Rakip | Güçlü yanı | Serveslot'un farkı | Serveslot'un zayıflığı |
 | --- | --- | --- | --- |
 | systemd (servis yalıtımı) | Her Linux'ta var, ek yük yok | Eklentiler arası kopyasız veri yolu, fd ile aygıt/peer yetkisi, imzalı paket + otomatik geri alma | systemd'nin yaygınlığı; yalnızca Linux |
 | Docker / Podman | İmaj ekosistemi, ağ, araçlar | Açılış ve bellek (ölçüldü: ilk kayıt 13 vs 740 ms, RSS 2,5 vs 190 MB, x86), tek ikili | Ekosistem yok; kök dosya sistemi kipi yok (Edgeslot D-060) |
@@ -35,7 +36,7 @@ taraf native eklenti alan masaüstü uygulamaları (ses, CAD, IDE). Güvenilmez 
 - Yalıtım iddiası "dar yetki + çökme izolasyonu" ile sınırlı tutulur (PROJECT §9).
 
 ## 12 aylık yol haritası
-| Dönem | Edgeslot (küçük kart) | Hostslot |
+| Dönem | Edgeslot (küçük kart) | Serveslot |
 | --- | --- | --- |
 | 1–3. ay | Bakım; ortak çekirdek ayrı crate'ler (supervisor, veri yolu, paket); yayın yok (Edgeslot D-062) | Repo iskeleti; kıyas ölçümü (yukarıdaki liste); Linux sunucu: systemd entegrasyonu, çoklu eklenti, yük testi |
 | 4–6. ay | Kart gelirse [KART] ölçümü | Linux masaüstü: gömülebilir eklenti sunucusu kitaplığı + örnek uygulama; C/Python/Rust SDK ortak |

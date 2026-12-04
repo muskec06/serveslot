@@ -2,7 +2,7 @@
 
 **Amaç:** Dışarıdan biri kurup eklenti yazabilsin.
 
-**Oku:** README.md, docs/SERVER.md, crates/hostslot/include/hostslot.h.
+**Oku:** README.md, docs/SERVER.md, crates/serveslot/include/serveslot.h.
 
 **Yapılacaklar**
 - docs/PLUGINS.md (manifest, SDK'lar), docs/EMBEDDING.md (Rust + C), docs/BENCHMARKS.md (ölçümler ve yöntem,

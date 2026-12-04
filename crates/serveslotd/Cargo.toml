@@ -1,0 +1,15 @@
+[package]
+name = "serveslotd"
+description = "Serveslot plugin host daemon (server side of the Edgeslot core)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+edgeslotd.workspace = true
+edgeslot-sdk.workspace = true
+signal-hook = { version = "0.4.6", default-features = false }

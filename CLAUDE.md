@@ -1,6 +1,6 @@
-# Hostslot — Claude Code kuralları
+# Serveslot — Claude Code kuralları
 
-Hostslot, Edgeslot'un (muskec06/edgeslot) küçük kart için kurduğu modelin sunucu ve
+Serveslot, Edgeslot'un (muskec06/edgeslot) küçük kart için kurduğu modelin sunucu ve
 masaüstü sürümüdür: her eklenti ayrı süreçte, native hızda çalışır; kaynaklara
 yalnızca manifestte bildirdiği kadar erişir (yetki = dosya tanımlayıcısı); eklentiler
 paylaşımlı bellek üzerinden kopyasız konuşur; paketler imzalı, kötü sürüm otomatik
@@ -8,7 +8,7 @@ geri alınır. Konum: "native hızda, kopyasız veri akışlı, çökme izole ek
 Ayrıntı: docs/PROJECT.md (baştan sona okunmaz).
 
 ## Ana kural: iddia ölçümle
-- Hostslot'un varlık sebebi büyük veride kopyasız yolun ve native hızın rakiplerden
+- Serveslot'un varlık sebebi büyük veride kopyasız yolun ve native hızın rakiplerden
   (Unix soket, gRPC/go-plugin, Extism/wasmtime, Docker/Podman) üstün olmasıdır.
   Bu, Faz 0 kapısında ölçülür; ölçülmeyen üstünlük README'ye veya rapora yazılmaz.
 - Her sayı makine ve kaynak dosyayla yazılır (`results/<tarih>-<ad>.json`).

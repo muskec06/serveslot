@@ -843,51 +843,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
-name = "hostslot"
-version = "0.0.1"
-dependencies = [
- "edgeslot-sdk",
- "edgeslotd",
-]
-
-[[package]]
-name = "hostslot-bench"
-version = "0.0.1"
-dependencies = [
- "bytes",
- "edgeslot-proto",
- "edgeslot-sdk",
- "extism",
- "hyper-util",
- "libc",
- "prost",
- "rustix",
- "tokio",
- "tokio-stream",
- "tonic",
- "tonic-build",
- "tonic-prost",
- "tower",
- "wasmtime",
-]
-
-[[package]]
-name = "hostslot-stage"
-version = "0.0.1"
-dependencies = [
- "edgeslot-sdk",
-]
-
-[[package]]
-name = "hostslotd"
-version = "0.0.1"
-dependencies = [
- "edgeslot-sdk",
- "edgeslotd",
- "signal-hook",
-]
-
-[[package]]
 name = "http"
 version = "1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1729,6 +1684,51 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
 dependencies = [
  "serde_core",
+]
+
+[[package]]
+name = "serveslot"
+version = "0.0.1"
+dependencies = [
+ "edgeslot-sdk",
+ "edgeslotd",
+]
+
+[[package]]
+name = "serveslot-bench"
+version = "0.0.1"
+dependencies = [
+ "bytes",
+ "edgeslot-proto",
+ "edgeslot-sdk",
+ "extism",
+ "hyper-util",
+ "libc",
+ "prost",
+ "rustix",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "tonic-build",
+ "tonic-prost",
+ "tower",
+ "wasmtime",
+]
+
+[[package]]
+name = "serveslot-stage"
+version = "0.0.1"
+dependencies = [
+ "edgeslot-sdk",
+]
+
+[[package]]
+name = "serveslotd"
+version = "0.0.1"
+dependencies = [
+ "edgeslot-sdk",
+ "edgeslotd",
+ "signal-hook",
 ]
 
 [[package]]

@@ -1,0 +1,22 @@
+# Serveslot plugin host as a systemd service (docs/SERVER.md).
+[Unit]
+Description=Serveslot plugin host
+After=network.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=/usr/local/bin/serveslotd run /var/lib/serveslot/slots --state-dir /var/lib/serveslot/state
+# Plugins get their own cgroup v2 groups (memory.max, cpu.max) inside the
+# delegated subtree; on cgroup v1 the runtime falls back to rlimits.
+Delegate=yes
+# SIGTERM to serveslotd only; it stops the plugins itself (grace, then SIGKILL).
+KillMode=mixed
+TimeoutStopSec=30
+WatchdogSec=30
+Restart=always
+RestartSec=1
+StateDirectory=serveslot
+
+[Install]
+WantedBy=multi-user.target

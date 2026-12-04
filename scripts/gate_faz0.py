@@ -10,7 +10,7 @@ Criteria (docs/PROJECT.md "Kapı ayrıntısı", step 06):
      same filter at every size (the x86-64 baseline build is reported too);
   4. server mode: 100 plugins start, run, the crashing one is restarted
      and no other plugin restarts;
-  5. systemd: hostslotd runs as a Type=notify service (scripts/systemd_check.py);
+  5. systemd: serveslotd runs as a Type=notify service (scripts/systemd_check.py);
   6. embedded mode: the application stays up while its plugin crashes,
      the plugin comes back, outputs are correct.
 The >= 1 h long run (04b) is not repeated; its result file is cited.
@@ -30,7 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / "results"
 TODAY = datetime.date.today().isoformat()
-BENCH = ROOT / "target/release/hostslot-bench"
+BENCH = ROOT / "target/release/serveslot-bench"
 
 
 def run(cmd, **kw):
@@ -77,9 +77,9 @@ def main():
     if os.geteuid() != 0:
         sys.exit("needs root (server mode, systemd, docker)")
     reps = ["--reps", "1" if a.quick else "3"]
-    tmp = Path("/tmp/hostslot-gate")
+    tmp = Path("/tmp/serveslot-gate")
     tmp.mkdir(exist_ok=True)
-    run(["cargo", "build", "--release", "-q", "-p", "hostslot-bench", "-p", "hostslot", "--bins"])
+    run(["cargo", "build", "--release", "-q", "-p", "serveslot-bench", "-p", "serveslot", "--bins"])
     crit = {}
 
     sizes = [64 << 10, 1 << 20, 4 << 20]
@@ -138,7 +138,7 @@ def main():
                                  "info": sdj.get("info")}
 
     emb = tmp / "embedded.json"
-    run([ROOT / "target/release/hostslot-demo-frames", "--frames", "5000", "--fps", "1000",
+    run([ROOT / "target/release/serveslot-demo-frames", "--frames", "5000", "--fps", "1000",
          "--crash-after", "1000", "--out", emb], stdout=subprocess.DEVNULL)
     e = json.loads(emb.read_text())
     ok = e["app_alive"] and e["restarts"] >= 2 and e["bad_output"] == 0 and e["received"] > 0.9 * e["frames"]

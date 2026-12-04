@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""hostslotd with 100 plugins, then a long run (faz-0/04b).
+"""serveslotd with 100 plugins, then a long run (faz-0/04b).
 
-Plugins (hostslot-stage, static): 45 src -> sink pairs on their own topics
+Plugins (serveslot-stage, static): 45 src -> sink pairs on their own topics
 (4 KiB records, 100/s each), 9 tickers (a log line every second) and one
 crasher that exits with code 3 every 11 s (longer than the 10 s "stable"
-window, so it is restarted forever). hostslotd runs as root (plugins as
+window, so it is restarted forever). serveslotd runs as root (plugins as
 nobody, default sandbox) with NOTIFY_SOCKET pointed at this script, so the
 start is timed up to READY=1 as systemd would see it.
 
-Measured: start -> READY; memory of hostslotd alone and of the whole tree;
-per-plugin overhead; threads and fds of hostslotd; crasher restarts while
+Measured: start -> READY; memory of serveslotd alone and of the whole tree;
+per-plugin overhead; threads and fds of serveslotd; crasher restarts while
 the other plugins keep restarts == 0; over the long run, samples every
---every seconds and the slope (per hour) of hostslotd RSS, tree RSS, fds.
+--every seconds and the slope (per hour) of serveslotd RSS, tree RSS, fds.
 
 usage: sudo python3 scripts/load_test.py [--plugins 100] [--duration 3600]
        [--every 30] [--out results/<date>-x86-sunucu-yuk.json]
@@ -96,18 +96,18 @@ def main():
         d = Path(tmp)
         os.chmod(d, 0o755)
         (d / "bin").mkdir()
-        for b in ("hostslotd", "hostslot-stage"):
+        for b in ("serveslotd", "serveslot-stage"):
             shutil.copy(bins / b, d / "bin" / b)
-        slots, names, mix = write_slots(d, d / "bin/hostslot-stage", a.plugins)
+        slots, names, mix = write_slots(d, d / "bin/serveslot-stage", a.plugins)
         nsock = d / "notify.sock"
         rx = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
         rx.bind(str(nsock))
         env = dict(os.environ, NOTIFY_SOCKET=str(nsock))
         env.pop("JOURNAL_STREAM", None)
-        log = open(d / "hostslotd.log", "w+")
+        log = open(d / "serveslotd.log", "w+")
         t0 = time.time()
         daemon = subprocess.Popen(
-            [str(d / "bin/hostslotd"), "run", str(slots), "--state-dir", str(d / "state")],
+            [str(d / "bin/serveslotd"), "run", str(slots), "--state-dir", str(d / "state")],
             stderr=log, env=env)
         rx.settimeout(120)
         ready_ms = None
@@ -146,9 +146,9 @@ def main():
             "processes": len(tree),
             "tree_rss_kb": mem["rss_kb"],
             "tree_pss_kb": mem["pss_kb"],
-            "hostslotd_rss_kb": own.get("VmRSS"),
-            "hostslotd_threads": own.get("Threads"),
-            "hostslotd_fds": own.get("fds"),
+            "serveslotd_rss_kb": own.get("VmRSS"),
+            "serveslotd_threads": own.get("Threads"),
+            "serveslotd_fds": own.get("fds"),
             "plugin_rss_kb_avg": round((mem["rss_kb"] - own.get("VmRSS", 0)) / max(1, len(tree) - 1), 1),
         }
         print("start:", json.dumps(start))
@@ -160,8 +160,8 @@ def main():
             tr = dc.tree([daemon.pid])
             m = dc.memory(tr)
             s = proc_stats(daemon.pid)
-            samples.append({"t_s": round(time.time() - t_start, 1), "hostslotd_rss_kb": s.get("VmRSS"),
-                            "hostslotd_fds": s.get("fds"), "hostslotd_threads": s.get("Threads"),
+            samples.append({"t_s": round(time.time() - t_start, 1), "serveslotd_rss_kb": s.get("VmRSS"),
+                            "serveslotd_fds": s.get("fds"), "serveslotd_threads": s.get("Threads"),
                             "tree_rss_kb": m["rss_kb"], "tree_pss_kb": m["pss_kb"], "processes": len(tr)})
             time.sleep(min(a.every, max(0, a.duration - (time.time() - t_start))))
         alive = daemon.poll() is None
@@ -173,7 +173,7 @@ def main():
         # "name State (restarts N)": highest restart count seen per plugin.
         restarts = {}
         for line in lines:
-            if "(restarts " in line and line.startswith("hostslotd: "):
+            if "(restarts " in line and line.startswith("serveslotd: "):
                 name = line.split()[1]
                 n = int(line.rsplit("(restarts ", 1)[1].rstrip(")"))
                 restarts[name] = max(restarts.get(name, 0), n)
@@ -184,7 +184,7 @@ def main():
             "daemon_alive_at_end": alive,
             "samples": len(samples),
             "slope_per_hour": {k: round(slope_per_hour(xs, [s[k] for s in samples]), 1)
-                               for k in ("hostslotd_rss_kb", "hostslotd_fds", "tree_rss_kb", "hostslotd_threads")},
+                               for k in ("serveslotd_rss_kb", "serveslotd_fds", "tree_rss_kb", "serveslotd_threads")},
             "first": samples[0] if samples else None,
             "last": samples[-1] if samples else None,
             "crasher_restarts": restarts.get("crasher", 0),
@@ -198,7 +198,7 @@ def main():
                         "cgroup": "v2" if Path("/sys/fs/cgroup/cgroup.controllers").exists() else "v1"},
             "plugins": a.plugins, "mix": mix,
             "workload": "pairs: 4 KiB records 100/s per pair over the bus; tickers: 1 line/s; crasher: exits 3 every 11 s",
-            "settings": "hostslotd as root, plugins as nobody, default sandbox; NOTIFY_SOCKET = this script; no journald",
+            "settings": "serveslotd as root, plugins as nobody, default sandbox; NOTIFY_SOCKET = this script; no journald",
             "start": start, "long_run": long_run,
             "sinks_with_result": len(sinks),
             "sink_lost_total": sum(s.get("lost", 0) for s in sinks),
