@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-0/04b-sunucu-yuk
-**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-0/04b-sunucu-yuk (uzun koşu sonucu), sonra faz-0/06-faz0-kapisi
+**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-04 faz-0 ara](reports/2026-12-04-faz-0-ara.md)
 **Tamamlanan fazlar:** yok
 
@@ -28,8 +28,8 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [03b-kiyas-wasm](steps/faz-0/03b-kiyas-wasm.md) | tamam | 9f97cc9 |
 | [03c-kiyas-docker](steps/faz-0/03c-kiyas-docker.md) | tamam | abfe1ad |
 | [04a-sunucu-systemd](steps/faz-0/04a-sunucu-systemd.md) | tamam | 6541c17 |
-| [04b-sunucu-yuk](steps/faz-0/04b-sunucu-yuk.md) | bekliyor | |
-| [05-gomulu-kip](steps/faz-0/05-gomulu-kip.md) | bekliyor | |
+| [04b-sunucu-yuk](steps/faz-0/04b-sunucu-yuk.md) | yarım | 60f9845 |
+| [05-gomulu-kip](steps/faz-0/05-gomulu-kip.md) | tamam | f1b749d |
 | [06-faz0-kapisi](steps/faz-0/06-faz0-kapisi.md) | bekliyor | |
 
 Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
@@ -40,13 +40,6 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 ## Denenip alınmayanlar (en fazla 5 satır; eskiler history'ye)
 
 ## Devir notları (son 3)
-
-### faz-0/03b-kiyas-wasm — tamam (9f97cc9)
-- Ne var: hostslot-bench `wasm` alt komutu (src/wasm.rs: `Raw`, `Ext`, `in_process`), src/filter_fn.rs (native+konuk ortak), guest/ (raw, extism; workspace dışı), scripts/bench_wasm.sh, `HOSTSLOT_BENCH_WORK=filter`
-- Çalıştır: `bash scripts/bench_wasm.sh` (~8 dk, iki native derleme dahil)
-- Ölçüm (results/2026-12-04-x86-wasm-kiyas{,-cpu-native}.json, aynı VM): hesap 64K: native temel 3.3 µs, native AVX 1.7, wasmtime 2.6, Extism 88 µs (PDK girdiyi host çağrılarıyla okuyor, ~750 MB/s tavan). wasmtime kopya giriş/çıkış 4M'de +0.64 ms. Süreç dışı eklenti (shm-inplace) 4M'de 0.59 ms/kayıt vs wasmtime-full 0.90; 4K'da 1.3 µs vs 0.38 (WASM önde).
-- Üstün olmayan: x86-64 temel native, wasmtime simd128'den hızlı değil; 4K–64K'da süreç içi WASM çağrısı süreç dışı eklentiden ucuz. Süreç yolu üretici doldurma+checksum da içeriyor (bire bir aynı iş değil, notta yazılı).
-- Karar: D-009 (ad), D-010. Ara rapor yazıldı. Eski devir notu docs/history/faz-0.md'ye taşındı.
 
 ### faz-0/03c-kiyas-docker — tamam (abfe1ad)
 - Ne var: crates/hostslot-stage (src/sink; bus veya `--socket`), scripts/docker_compare.py (statik derleme, scratch imaj, dockerd'yi gerekirse başlatır)
@@ -63,3 +56,13 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm: start→READY 68 ms, stop 87–89 ms (4 eklenti, aynı VM); 9/9 kontrol geçti.
 - Karar: D-011; varsayılan durum klasörü /var/lib/hostslot/state.
 - Açık: makine cgroup v1 → eklenti başına cgroup v2 (Delegate=yes) sınanmadı; çalışırken eklenen eklentinin ilk satırları journald'a gitmeyebilir (izleme ilk görüldüğü yerden başlar).
+
+### faz-0/04b-sunucu-yuk — yarım (60f9845)
+- Ne var: scripts/load_test.py (100 eklenti: 45 src→sink çifti, 9 ticker, 1 çöken; NOTIFY_SOCKET ile READY ölçümü; uzun koşu örneklemi + eğim)
+- Ölçüm (ilk 100 eklenti, aynı VM): READY 186–200 ms; hostslotd RSS 3.9 MB, 111 iş parçacığı, 348 fd; ağaç PSS 19.6 MB; yalnız çöken eklenti yeniden başladı.
+- Kalan: ≥1 saat koşusu sürüyor (`--duration 3660`, results/2026-12-04-x86-sunucu-yuk.json); bitince eğimler devir notuna.
+
+### faz-0/05-gomulu-kip — tamam (f1b749d)
+- Ne var: crates/hostslot (`Host::builder().config().start()`, `publisher`, `subscriber`, `events`, `Event`; ffi.rs C ABI + include/hostslot.h), bin `hostslot-demo-relay`, `hostslot-demo-frames`, tests/embedded.rs (3 test), scripts/embedded_demo.sh
+- Ölçüm (results/2026-12-04-x86-gomulu.json, 64 KB × 1000 fps, 10 000 çerçeve, 2000'de bir çöküş): 4 yeniden başlatma, her biri ~22 ms (20 ms backoff + ~2 ms), çöküş başına 26.5 çerçeve kayıp (toplam %1.06), çıktı hatası 0, uygulama ayakta; p50 72 µs.
+- Karar: D-012. Açık: uygulama yayıncısı manifestte yok (abonesi olan konu "yayıncı yok" uyarısıyla açılıyor); C ABI hata metni yok (taslak).
