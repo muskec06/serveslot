@@ -16,3 +16,11 @@
 - Üstün olmayan: sabit hızda (4K–64K) CPU ve p50 hepsinde eşit (uyanma baskın); azami yükte halkanın p50'si 1M/4M'de soketten kötü (8 yuvalık kuyruk derinliği); 4M'de RSS 35–39 MB vs 6 MB; `send_with` (yerinde doldurma) 64K–1M'de ring-copy'den yavaş, nedeni araştırılmadı; VM gürültüsü min–maks ±%30.
 - Karar: D-007. Açık (Edgeslot'ta yapılacak): manifest kayıt sınırı 64 KB; yerinde okuma (kopyasız) API'si yok; halka kayıplı, geri basınç yok. Kopyasız okuma 4M'de 2.2 kat fark ediyor.
 
+### faz-0/03a-kiyas-grpc — tamam (056a0b6)
+- Ne var: hostslot-bench/src/grpc.rs (`GrpcServer`, `GrpcClient`), build.rs (protoc'suz kod üretimi), `Path::GrpcUnary/GrpcStream`, `Producer::finish`, scripts/bench_rakip.sh. 03 adımı 03a/03b/03c'ye bölündü.
+- Sonraki adımın kullanacağı: yeni rakip = `Path` + `Producer`/`Consumer` kolu; `--paths` ile seçilir
+- Çalıştır: `bash scripts/bench_rakip.sh` (~4.5 dk)
+- Ölçüm (results/2026-12-04-x86-rakip-kiyas.json, aynı VM, azami hız medyan): Edgeslot halkası gRPC akışına göre 4K'da ~8 kat (6.2 vs 0.76 GB/s), 64K ~5 kat, 1M ~4.8 kat, 4M ~2 kat (shm-inplace ~4 kat); CPU/GB 3–10 kat az. Tekli gRPC 4K'da 32 MB/s (~130 µs/çağrı), 10k kayıt/s'ye çıkamıyor. Sabit hız p50: 1M'de halka 0.2 ms vs gRPC ~1 ms.
+- Üstün olmayan: 4M'de RSS halka 36–40 MB vs gRPC 10–17 MB (akış üreticisi azami yükte 49 MB); azami yükte 4M p50 halkada 5.6 ms vs tekli gRPC 2.7 ms (kuyruk derinliği). Bu oturumda 4M ölçümleri 02'den gürültülü (VM).
+- Karar: D-008. Açık: Docker 03c'de; dockerd bu makinede elle başlatılabiliyor (cgroup v1).
+

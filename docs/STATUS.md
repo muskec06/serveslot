@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-0/04-sunucu-kipi
-**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-0/04b-sunucu-yuk
+**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-04 faz-0 ara](reports/2026-12-04-faz-0-ara.md)
 **Tamamlanan fazlar:** yok
 
@@ -13,7 +13,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 | Faz | Ad | Adım | Durum |
 | --- | --- | --- | --- |
-| 0 | Kanıt (Linux x86_64) | 8 | aktif |
+| 0 | Kanıt (Linux x86_64) | 9 | aktif |
 | 1 | Linux sunucu ve masaüstü ürünü | — | bekliyor |
 | 2 | macOS | — | bekliyor |
 | 3 | Windows | — | bekliyor |
@@ -27,7 +27,8 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [03a-kiyas-grpc](steps/faz-0/03a-kiyas-grpc.md) | tamam | 056a0b6 |
 | [03b-kiyas-wasm](steps/faz-0/03b-kiyas-wasm.md) | tamam | 9f97cc9 |
 | [03c-kiyas-docker](steps/faz-0/03c-kiyas-docker.md) | tamam | abfe1ad |
-| [04-sunucu-kipi](steps/faz-0/04-sunucu-kipi.md) | bekliyor | |
+| [04a-sunucu-systemd](steps/faz-0/04a-sunucu-systemd.md) | tamam | 6541c17 |
+| [04b-sunucu-yuk](steps/faz-0/04b-sunucu-yuk.md) | bekliyor | |
 | [05-gomulu-kip](steps/faz-0/05-gomulu-kip.md) | bekliyor | |
 | [06-faz0-kapisi](steps/faz-0/06-faz0-kapisi.md) | bekliyor | |
 
@@ -39,14 +40,6 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 ## Denenip alınmayanlar (en fazla 5 satır; eskiler history'ye)
 
 ## Devir notları (son 3)
-
-### faz-0/03a-kiyas-grpc — tamam (056a0b6)
-- Ne var: hostslot-bench/src/grpc.rs (`GrpcServer`, `GrpcClient`), build.rs (protoc'suz kod üretimi), `Path::GrpcUnary/GrpcStream`, `Producer::finish`, scripts/bench_rakip.sh. 03 adımı 03a/03b/03c'ye bölündü.
-- Sonraki adımın kullanacağı: yeni rakip = `Path` + `Producer`/`Consumer` kolu; `--paths` ile seçilir
-- Çalıştır: `bash scripts/bench_rakip.sh` (~4.5 dk)
-- Ölçüm (results/2026-12-04-x86-rakip-kiyas.json, aynı VM, azami hız medyan): Edgeslot halkası gRPC akışına göre 4K'da ~8 kat (6.2 vs 0.76 GB/s), 64K ~5 kat, 1M ~4.8 kat, 4M ~2 kat (shm-inplace ~4 kat); CPU/GB 3–10 kat az. Tekli gRPC 4K'da 32 MB/s (~130 µs/çağrı), 10k kayıt/s'ye çıkamıyor. Sabit hız p50: 1M'de halka 0.2 ms vs gRPC ~1 ms.
-- Üstün olmayan: 4M'de RSS halka 36–40 MB vs gRPC 10–17 MB (akış üreticisi azami yükte 49 MB); azami yükte 4M p50 halkada 5.6 ms vs tekli gRPC 2.7 ms (kuyruk derinliği). Bu oturumda 4M ölçümleri 02'den gürültülü (VM).
-- Karar: D-008. Açık: Docker 03c'de; dockerd bu makinede elle başlatılabiliyor (cgroup v1).
 
 ### faz-0/03b-kiyas-wasm — tamam (9f97cc9)
 - Ne var: hostslot-bench `wasm` alt komutu (src/wasm.rs: `Raw`, `Ext`, `in_process`), src/filter_fn.rs (native+konuk ortak), guest/ (raw, extism; workspace dışı), scripts/bench_wasm.sh, `HOSTSLOT_BENCH_WORK=filter`
@@ -62,3 +55,11 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm (results/2026-12-04-x86-docker-kiyas.json, aynı VM, 64 KB × 1000/s, 3 tekrar medyan): ilk kayda 5.7 vs 297 ms; toplam RSS 5.6 vs 190 MB (daemon'sız konteynerler 24.7 MB; daemon'lar boşta 153 MB); CPU 0.050 vs 0.065 s/s.
 - Üstün olmayan: bu yükte gecikme eşit (p50 45 vs 47 µs, p99 128 vs 145). Docker tarafı soket kullanıyor (konteynerlerde shm denenmedi). Podman yok: ölçülmedi.
 - Açık: dockerd bu makinede cgroup v1 ile elle başlıyor; betik kendisi başlatıyor.
+
+### faz-0/04a-sunucu-systemd — tamam (6541c17)
+- Ne var: hostslotd/src/systemd.rs (`notify`, `watchdog_interval`, `Journal`, `LogFollower`), lib.rs `run` (READY/STATUS/WATCHDOG/STOPPING, journald aktarımı), packaging/hostslotd.service, docs/SERVER.md, scripts/systemd_check.py, hostslot-stage `ticker`/`crash`. 04 adımı 04a/04b'ye bölündü.
+- Sonraki adımın kullanacağı: systemd_check.py'deki kapsayıcı düzeneği (ubuntu:24.04 + systemd 255, privileged, cgroupns=host)
+- Çalıştır: `sudo python3 scripts/systemd_check.py --out results/<tarih>-x86-systemd-check.json` (~30 sn)
+- Ölçüm: start→READY 68 ms, stop 87–89 ms (4 eklenti, aynı VM); 9/9 kontrol geçti.
+- Karar: D-011; varsayılan durum klasörü /var/lib/hostslot/state.
+- Açık: makine cgroup v1 → eklenti başına cgroup v2 (Delegate=yes) sınanmadı; çalışırken eklenen eklentinin ilk satırları journald'a gitmeyebilir (izleme ilk görüldüğü yerden başlar).
