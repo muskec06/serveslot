@@ -2,7 +2,7 @@
 //! runs as a Hostslot plugin (shared-memory bus) or in a container (Unix
 //! stream socket on a shared volume).
 //!
-//! `hostslot-stage src <size> <interval_us> [--socket <path>]`
+//! `hostslot-stage src <size> <interval_us> [--socket <path>] [--topic <t>]`
 //! `hostslot-stage sink <size> <n> <result.json> [--socket <path>]`
 //! `hostslot-stage ticker <interval_ms>` prints `tick N` lines (log checks)
 //! `hostslot-stage crash <after_ms>` prints a line and exits 3 (restart checks)
@@ -15,7 +15,15 @@ use std::io::{self, Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+/// Bus topic unless `--topic` names another.
 const TOPIC: &str = "chain/data";
+
+fn topic(args: &[String]) -> &str {
+    args.iter()
+        .position(|a| a == "--topic")
+        .and_then(|i| args.get(i + 1))
+        .map_or(TOPIC, String::as_str)
+}
 
 fn now_ns() -> u64 {
     SystemTime::now()
@@ -34,7 +42,7 @@ enum In {
     Sock(UnixStream),
 }
 
-fn src(size: usize, interval: Duration, socket: Option<&str>) -> io::Result<()> {
+fn src(size: usize, interval: Duration, socket: Option<&str>, topic: &str) -> io::Result<()> {
     let mut out = match socket {
         Some(p) => {
             // The sink container may start later: retry for 60 s.
@@ -47,7 +55,7 @@ fn src(size: usize, interval: Duration, socket: Option<&str>) -> io::Result<()> 
                 }
             }
         }
-        None => Out::Bus(edgeslot_sdk::Client::from_env()?.publisher(TOPIC)?),
+        None => Out::Bus(edgeslot_sdk::Client::from_env()?.publisher(topic)?),
     };
     let mut buf = vec![0u8; size];
     let start = Instant::now();
@@ -69,14 +77,14 @@ fn src(size: usize, interval: Duration, socket: Option<&str>) -> io::Result<()> 
     Ok(())
 }
 
-fn sink(size: usize, n: usize, result: &str, socket: Option<&str>) -> io::Result<()> {
+fn sink(size: usize, n: usize, result: &str, socket: Option<&str>, topic: &str) -> io::Result<()> {
     let mut input = match socket {
         Some(p) => {
             let _ = std::fs::remove_file(p);
             let l = UnixListener::bind(p)?;
             In::Sock(l.accept()?.0)
         }
-        None => In::Bus(edgeslot_sdk::Client::from_env()?.subscriber(TOPIC)?),
+        None => In::Bus(edgeslot_sdk::Client::from_env()?.subscriber(topic)?),
     };
     let mut buf = vec![0u8; size];
     let mut lat = Vec::with_capacity(n);
@@ -137,7 +145,12 @@ fn main() {
             .unwrap_or_else(|| usage())
     };
     let r = match args.first().map(String::as_str) {
-        Some("src") => src(num(1) as usize, Duration::from_micros(num(2)), socket),
+        Some("src") => src(
+            num(1) as usize,
+            Duration::from_micros(num(2)),
+            socket,
+            topic(&args),
+        ),
         Some("ticker") => {
             let every = Duration::from_millis(num(1));
             for n in 0u64.. {
@@ -152,7 +165,7 @@ fn main() {
             std::process::exit(3)
         }
         Some("sink") => match args.get(3) {
-            Some(res) => sink(num(1) as usize, num(2) as usize, res, socket),
+            Some(res) => sink(num(1) as usize, num(2) as usize, res, socket, topic(&args)),
             None => usage(),
         },
         _ => usage(),
