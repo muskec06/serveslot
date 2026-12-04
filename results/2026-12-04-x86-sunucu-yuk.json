@@ -1,0 +1,1161 @@
+{
+ "bench": "server-load",
+ "machine": {
+  "arch": "x86_64",
+  "kernel": "6.18.44-fc-v1252",
+  "cpus": 4,
+  "cgroup": "v1"
+ },
+ "plugins": 100,
+ "mix": {
+  "pairs": 45,
+  "tickers": 9,
+  "crashers": 1
+ },
+ "workload": "pairs: 4 KiB records 100/s per pair over the bus; tickers: 1 line/s; crasher: exits 3 every 11 s",
+ "settings": "hostslotd as root, plugins as nobody, default sandbox; NOTIFY_SOCKET = this script; no journald",
+ "start": {
+  "start_to_ready_ms": 200.3,
+  "start_to_all_running_ms": 200.6,
+  "processes": 101,
+  "tree_rss_kb": 129156,
+  "tree_pss_kb": 19571,
+  "hostslotd_rss_kb": 3900,
+  "hostslotd_threads": 111,
+  "hostslotd_fds": 348,
+  "plugin_rss_kb_avg": 1252.6
+ },
+ "long_run": {
+  "duration_s": 3660.1,
+  "daemon_alive_at_end": true,
+  "samples": 122,
+  "slope_per_hour": {
+   "hostslotd_rss_kb": 38.0,
+   "hostslotd_fds": -0.0,
+   "tree_rss_kb": 220.8,
+   "hostslotd_threads": -0.0
+  },
+  "first": {
+   "t_s": 0.0,
+   "hostslotd_rss_kb": 3900,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 129156,
+   "tree_pss_kb": 19571,
+   "processes": 101
+  },
+  "last": {
+   "t_s": 3631.1,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132984,
+   "tree_pss_kb": 19640,
+   "processes": 101
+  },
+  "crasher_restarts": 329,
+  "other_plugins_with_restarts": {}
+ },
+ "sinks_with_result": 45,
+ "sink_lost_total": 0,
+ "samples": [
+  {
+   "t_s": 0.0,
+   "hostslotd_rss_kb": 3900,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 129156,
+   "tree_pss_kb": 19571,
+   "processes": 101
+  },
+  {
+   "t_s": 30.0,
+   "hostslotd_rss_kb": 3916,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132864,
+   "tree_pss_kb": 19569,
+   "processes": 101
+  },
+  {
+   "t_s": 60.0,
+   "hostslotd_rss_kb": 3928,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132944,
+   "tree_pss_kb": 19585,
+   "processes": 101
+  },
+  {
+   "t_s": 90.0,
+   "hostslotd_rss_kb": 3936,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132888,
+   "tree_pss_kb": 19593,
+   "processes": 101
+  },
+  {
+   "t_s": 120.0,
+   "hostslotd_rss_kb": 3952,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132964,
+   "tree_pss_kb": 19605,
+   "processes": 101
+  },
+  {
+   "t_s": 150.1,
+   "hostslotd_rss_kb": 3956,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132972,
+   "tree_pss_kb": 19613,
+   "processes": 101
+  },
+  {
+   "t_s": 180.1,
+   "hostslotd_rss_kb": 3956,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132908,
+   "tree_pss_kb": 19613,
+   "processes": 101
+  },
+  {
+   "t_s": 210.1,
+   "hostslotd_rss_kb": 3956,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132904,
+   "tree_pss_kb": 19609,
+   "processes": 101
+  },
+  {
+   "t_s": 240.1,
+   "hostslotd_rss_kb": 3956,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132908,
+   "tree_pss_kb": 19613,
+   "processes": 101
+  },
+  {
+   "t_s": 270.1,
+   "hostslotd_rss_kb": 3956,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132972,
+   "tree_pss_kb": 19613,
+   "processes": 101
+  },
+  {
+   "t_s": 300.1,
+   "hostslotd_rss_kb": 3956,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132908,
+   "tree_pss_kb": 19613,
+   "processes": 101
+  },
+  {
+   "t_s": 330.1,
+   "hostslotd_rss_kb": 3960,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132976,
+   "tree_pss_kb": 19617,
+   "processes": 101
+  },
+  {
+   "t_s": 360.1,
+   "hostslotd_rss_kb": 3960,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132976,
+   "tree_pss_kb": 19617,
+   "processes": 101
+  },
+  {
+   "t_s": 390.1,
+   "hostslotd_rss_kb": 3964,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132976,
+   "tree_pss_kb": 19617,
+   "processes": 101
+  },
+  {
+   "t_s": 420.2,
+   "hostslotd_rss_kb": 3964,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132916,
+   "tree_pss_kb": 19621,
+   "processes": 101
+  },
+  {
+   "t_s": 450.2,
+   "hostslotd_rss_kb": 3964,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132972,
+   "tree_pss_kb": 19620,
+   "processes": 101
+  },
+  {
+   "t_s": 480.2,
+   "hostslotd_rss_kb": 3964,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132984,
+   "tree_pss_kb": 19625,
+   "processes": 101
+  },
+  {
+   "t_s": 510.2,
+   "hostslotd_rss_kb": 3964,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132980,
+   "tree_pss_kb": 19621,
+   "processes": 101
+  },
+  {
+   "t_s": 540.2,
+   "hostslotd_rss_kb": 3964,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132976,
+   "tree_pss_kb": 19617,
+   "processes": 101
+  },
+  {
+   "t_s": 570.2,
+   "hostslotd_rss_kb": 3964,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132916,
+   "tree_pss_kb": 19621,
+   "processes": 101
+  },
+  {
+   "t_s": 600.2,
+   "hostslotd_rss_kb": 3964,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132916,
+   "tree_pss_kb": 19621,
+   "processes": 101
+  },
+  {
+   "t_s": 630.2,
+   "hostslotd_rss_kb": 3964,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132904,
+   "tree_pss_kb": 19620,
+   "processes": 101
+  },
+  {
+   "t_s": 660.2,
+   "hostslotd_rss_kb": 3964,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132912,
+   "tree_pss_kb": 19621,
+   "processes": 101
+  },
+  {
+   "t_s": 690.2,
+   "hostslotd_rss_kb": 3968,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132920,
+   "tree_pss_kb": 19625,
+   "processes": 101
+  },
+  {
+   "t_s": 720.3,
+   "hostslotd_rss_kb": 3968,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132924,
+   "tree_pss_kb": 19629,
+   "processes": 101
+  },
+  {
+   "t_s": 750.3,
+   "hostslotd_rss_kb": 3968,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132984,
+   "tree_pss_kb": 19625,
+   "processes": 101
+  },
+  {
+   "t_s": 780.3,
+   "hostslotd_rss_kb": 3968,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132984,
+   "tree_pss_kb": 19625,
+   "processes": 101
+  },
+  {
+   "t_s": 810.3,
+   "hostslotd_rss_kb": 3972,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132928,
+   "tree_pss_kb": 19633,
+   "processes": 101
+  },
+  {
+   "t_s": 840.3,
+   "hostslotd_rss_kb": 3972,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132924,
+   "tree_pss_kb": 19629,
+   "processes": 101
+  },
+  {
+   "t_s": 870.3,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132992,
+   "tree_pss_kb": 19636,
+   "processes": 101
+  },
+  {
+   "t_s": 900.3,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132928,
+   "tree_pss_kb": 19633,
+   "processes": 101
+  },
+  {
+   "t_s": 930.3,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132992,
+   "tree_pss_kb": 19633,
+   "processes": 101
+  },
+  {
+   "t_s": 960.3,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132996,
+   "tree_pss_kb": 19637,
+   "processes": 101
+  },
+  {
+   "t_s": 990.3,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132928,
+   "tree_pss_kb": 19633,
+   "processes": 101
+  },
+  {
+   "t_s": 1020.3,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132992,
+   "tree_pss_kb": 19633,
+   "processes": 101
+  },
+  {
+   "t_s": 1050.4,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132992,
+   "tree_pss_kb": 19633,
+   "processes": 101
+  },
+  {
+   "t_s": 1080.4,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132988,
+   "tree_pss_kb": 19629,
+   "processes": 101
+  },
+  {
+   "t_s": 1110.4,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132992,
+   "tree_pss_kb": 19633,
+   "processes": 101
+  },
+  {
+   "t_s": 1140.4,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132996,
+   "tree_pss_kb": 19637,
+   "processes": 101
+  },
+  {
+   "t_s": 1170.4,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132988,
+   "tree_pss_kb": 19629,
+   "processes": 101
+  },
+  {
+   "t_s": 1200.4,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132924,
+   "tree_pss_kb": 19629,
+   "processes": 101
+  },
+  {
+   "t_s": 1230.4,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132932,
+   "tree_pss_kb": 19637,
+   "processes": 101
+  },
+  {
+   "t_s": 1260.4,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132992,
+   "tree_pss_kb": 19633,
+   "processes": 101
+  },
+  {
+   "t_s": 1290.4,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132924,
+   "tree_pss_kb": 19629,
+   "processes": 101
+  },
+  {
+   "t_s": 1320.4,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132932,
+   "tree_pss_kb": 19637,
+   "processes": 101
+  },
+  {
+   "t_s": 1350.4,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132924,
+   "tree_pss_kb": 19629,
+   "processes": 101
+  },
+  {
+   "t_s": 1380.5,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132924,
+   "tree_pss_kb": 19629,
+   "processes": 101
+  },
+  {
+   "t_s": 1410.5,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132924,
+   "tree_pss_kb": 19629,
+   "processes": 101
+  },
+  {
+   "t_s": 1440.5,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132988,
+   "tree_pss_kb": 19629,
+   "processes": 101
+  },
+  {
+   "t_s": 1470.5,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132928,
+   "tree_pss_kb": 19633,
+   "processes": 101
+  },
+  {
+   "t_s": 1500.5,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132924,
+   "tree_pss_kb": 19629,
+   "processes": 101
+  },
+  {
+   "t_s": 1530.5,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132928,
+   "tree_pss_kb": 19633,
+   "processes": 101
+  },
+  {
+   "t_s": 1560.5,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132928,
+   "tree_pss_kb": 19633,
+   "processes": 101
+  },
+  {
+   "t_s": 1590.5,
+   "hostslotd_rss_kb": 3976,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132988,
+   "tree_pss_kb": 19629,
+   "processes": 101
+  },
+  {
+   "t_s": 1620.5,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132932,
+   "tree_pss_kb": 19637,
+   "processes": 101
+  },
+  {
+   "t_s": 1650.5,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133000,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 1680.5,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133000,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 1710.5,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132936,
+   "tree_pss_kb": 19637,
+   "processes": 101
+  },
+  {
+   "t_s": 1740.6,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132928,
+   "tree_pss_kb": 19633,
+   "processes": 101
+  },
+  {
+   "t_s": 1770.6,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132928,
+   "tree_pss_kb": 19633,
+   "processes": 101
+  },
+  {
+   "t_s": 1800.6,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132996,
+   "tree_pss_kb": 19637,
+   "processes": 101
+  },
+  {
+   "t_s": 1830.6,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132996,
+   "tree_pss_kb": 19640,
+   "processes": 101
+  },
+  {
+   "t_s": 1860.6,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132992,
+   "tree_pss_kb": 19633,
+   "processes": 101
+  },
+  {
+   "t_s": 1890.6,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132996,
+   "tree_pss_kb": 19640,
+   "processes": 101
+  },
+  {
+   "t_s": 1920.6,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132928,
+   "tree_pss_kb": 19633,
+   "processes": 101
+  },
+  {
+   "t_s": 1950.6,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132996,
+   "tree_pss_kb": 19637,
+   "processes": 101
+  },
+  {
+   "t_s": 1980.6,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132988,
+   "tree_pss_kb": 19636,
+   "processes": 101
+  },
+  {
+   "t_s": 2010.6,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132928,
+   "tree_pss_kb": 19633,
+   "processes": 101
+  },
+  {
+   "t_s": 2040.6,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132932,
+   "tree_pss_kb": 19637,
+   "processes": 101
+  },
+  {
+   "t_s": 2070.6,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132936,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 2100.7,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132936,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 2130.7,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 345,
+   "hostslotd_threads": 109,
+   "tree_rss_kb": 131852,
+   "tree_pss_kb": 19552,
+   "processes": 101
+  },
+  {
+   "t_s": 2160.7,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132932,
+   "tree_pss_kb": 19637,
+   "processes": 101
+  },
+  {
+   "t_s": 2190.7,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132932,
+   "tree_pss_kb": 19637,
+   "processes": 101
+  },
+  {
+   "t_s": 2220.7,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132992,
+   "tree_pss_kb": 19640,
+   "processes": 101
+  },
+  {
+   "t_s": 2250.7,
+   "hostslotd_rss_kb": 3980,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132996,
+   "tree_pss_kb": 19637,
+   "processes": 101
+  },
+  {
+   "t_s": 2280.7,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132960,
+   "tree_pss_kb": 19636,
+   "processes": 101
+  },
+  {
+   "t_s": 2310.7,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133004,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 2340.7,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132936,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 2370.7,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132936,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 2400.7,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132936,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 2430.7,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133000,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 2460.8,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133004,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 2490.8,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133000,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 2520.8,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133000,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 2550.8,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133000,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 2580.8,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133000,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 2610.8,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132936,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 2640.8,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132996,
+   "tree_pss_kb": 19637,
+   "processes": 101
+  },
+  {
+   "t_s": 2670.8,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133000,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 2700.8,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132940,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 2730.8,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133004,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 2760.8,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133004,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 2790.8,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132932,
+   "tree_pss_kb": 19637,
+   "processes": 101
+  },
+  {
+   "t_s": 2820.8,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133004,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 2850.9,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133004,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 2880.9,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132940,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 2910.9,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133000,
+   "tree_pss_kb": 19644,
+   "processes": 101
+  },
+  {
+   "t_s": 2940.9,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133000,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 2970.9,
+   "hostslotd_rss_kb": 3984,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133000,
+   "tree_pss_kb": 19644,
+   "processes": 101
+  },
+  {
+   "t_s": 3000.9,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132936,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 3030.9,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133004,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 3060.9,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133004,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 3090.9,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133000,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 3120.9,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133004,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 3150.9,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133004,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 3180.9,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132940,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 3210.9,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133004,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 3241.0,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132940,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 3271.0,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133004,
+   "tree_pss_kb": 19648,
+   "processes": 101
+  },
+  {
+   "t_s": 3301.0,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133004,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 3331.0,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132936,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 3361.0,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132940,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 3391.0,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132972,
+   "tree_pss_kb": 19648,
+   "processes": 101
+  },
+  {
+   "t_s": 3421.0,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132940,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 3451.0,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132940,
+   "tree_pss_kb": 19645,
+   "processes": 101
+  },
+  {
+   "t_s": 3481.0,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133004,
+   "tree_pss_kb": 19648,
+   "processes": 101
+  },
+  {
+   "t_s": 3511.0,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133008,
+   "tree_pss_kb": 19649,
+   "processes": 101
+  },
+  {
+   "t_s": 3541.0,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132936,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 3571.0,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133000,
+   "tree_pss_kb": 19641,
+   "processes": 101
+  },
+  {
+   "t_s": 3601.0,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 133004,
+   "tree_pss_kb": 19648,
+   "processes": 101
+  },
+  {
+   "t_s": 3631.1,
+   "hostslotd_rss_kb": 3988,
+   "hostslotd_fds": 348,
+   "hostslotd_threads": 111,
+   "tree_rss_kb": 132984,
+   "tree_pss_kb": 19640,
+   "processes": 101
+  }
+ ]
+}
