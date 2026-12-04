@@ -4,7 +4,7 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-1/05-sdk-c-python (02–04 ertelendi, D-015)
+**Sıradaki adım:** faz-1/06-paket-geri-alma (02–04 ertelendi, D-015)
 **Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-04 faz-0 faz sonu](reports/2026-12-04-faz-0-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013)
@@ -26,7 +26,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [02-edgeslot-buyuk-kayit](steps/faz-1/02-edgeslot-buyuk-kayit.md) | ertelendi | D-015 |
 | [03-edgeslot-kopyasiz-okuma](steps/faz-1/03-edgeslot-kopyasiz-okuma.md) | ertelendi | D-015 |
 | [04-edgeslot-gunluk-kancasi](steps/faz-1/04-edgeslot-gunluk-kancasi.md) | ertelendi | D-015 |
-| [05-sdk-c-python](steps/faz-1/05-sdk-c-python.md) | bekliyor | |
+| [05-sdk-c-python](steps/faz-1/05-sdk-c-python.md) | tamam | e327e30 |
 | [06-paket-geri-alma](steps/faz-1/06-paket-geri-alma.md) | bekliyor | |
 | [07-gercek-is-yuku](steps/faz-1/07-gercek-is-yuku.md) | bekliyor | |
 | [08-cgroup-v2-olcum](steps/faz-1/08-cgroup-v2-olcum.md) | bekliyor | |
@@ -56,3 +56,11 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Çalıştır: `bash scripts/check.sh` (12 test), `sudo python3 scripts/systemd_check.py` (9/9)
 - Karar: D-014 Serveslot (Plugslot: .com kumar sitesine yönleniyor). Tarihî rapor/sonuçlar eski adla.
 - Açık: GitHub repo adı değişmedi (proxy 403) → kullanıcıdan beklenen; yerel dizin /home/user/hostslot.
+
+### faz-1/05-sdk-c-python — tamam (e327e30)
+- Ne var: examples/polyglot/relay.{c,py}; crates/serveslot-stage/tests/polyglot.rs (Rust→C→Python→Rust, gövde denetimi + etiket); scripts/sdk_path.sh; C ABI v1 (ffi.rs: serveslot_last_error, serveslot_event, serveslot_abi_version/version, serveslot_lost); tests/c/abi.c (.so'ya bağlı C programı)
+- Sonraki adımın kullanacağı: `serveslotd` lib (check/start/run); stage sink JSON'unda `bad`, `tags`
+- Çalıştır: `cargo test -p serveslot-stage --test polyglot`, `cargo test -p serveslot`
+- Karar: D-016 SDK dosyaları kopyalanmaz (sabit rev); ABI sürüm 1.
+- Açık: Python eklentisi betiğini ve edgeslot.py'yi slot klasöründe tutmalı (Landlock); ölçüm yapılmadı (Python hızı ölçülmedi).
+
