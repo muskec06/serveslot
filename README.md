@@ -36,6 +36,12 @@ hostslotd check <slots-folder>        # validate every slot.toml
 hostslotd run <slots-folder> [--state-dir <dir>]   # default state: /var/lib/hostslot
 ```
 
+## Benchmarks
+
+```sh
+bash scripts/bench_ipc.sh             # IPC comparison -> results/<date>-x86-ipc-kiyas.json
+```
+
 Manifests use the Edgeslot `slot.toml` format. Each plugin runs as its own
 process; a plugin that dies is restarted alone. Stop with SIGTERM or SIGINT.
 

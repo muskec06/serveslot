@@ -1,0 +1,105 @@
+//! Small OS helpers: clock, CPU usage, futex waits, inherited fds.
+
+use std::io;
+use std::os::fd::{AsRawFd, OwnedFd};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
+
+use rustix::thread::futex;
+
+/// CLOCK_MONOTONIC in ns (system-wide: comparable across processes).
+pub fn now_ns() -> u64 {
+    let t = rustix::time::clock_gettime(rustix::time::ClockId::Monotonic);
+    t.tv_sec as u64 * 1_000_000_000 + t.tv_nsec as u64
+}
+
+/// CPU time and peak RSS of this process.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Usage {
+    pub user_s: f64,
+    pub sys_s: f64,
+    pub maxrss_kb: u64,
+}
+
+impl Usage {
+    pub fn cpu_s(&self) -> f64 {
+        self.user_s + self.sys_s
+    }
+
+    pub fn since(&self, start: &Usage) -> Usage {
+        Usage {
+            user_s: self.user_s - start.user_s,
+            sys_s: self.sys_s - start.sys_s,
+            maxrss_kb: self.maxrss_kb,
+        }
+    }
+}
+
+#[allow(unsafe_code)]
+pub fn usage() -> Usage {
+    let mut ru = std::mem::MaybeUninit::<libc::rusage>::zeroed();
+    // SAFETY: FFI boundary. getrusage writes a full `rusage` into the pointer
+    // we pass; the buffer is zero-initialised and lives on our stack.
+    let ru = unsafe {
+        libc::getrusage(libc::RUSAGE_SELF, ru.as_mut_ptr());
+        ru.assume_init()
+    };
+    let tv = |t: libc::timeval| t.tv_sec as f64 + t.tv_usec as f64 / 1e6;
+    Usage {
+        user_s: tv(ru.ru_utime),
+        sys_s: tv(ru.ru_stime),
+        maxrss_kb: ru.ru_maxrss as u64,
+    }
+}
+
+/// Waits while `word == val` (at most `timeout`).
+pub fn wait(word: &AtomicU32, val: u32, timeout: Duration) {
+    let ts = rustix::time::Timespec {
+        tv_sec: timeout.as_secs() as i64,
+        tv_nsec: i64::from(timeout.subsec_nanos()),
+    };
+    let _ = futex::wait(word, futex::Flags::empty(), val, Some(&ts));
+}
+
+pub fn wake(word: &AtomicU32) {
+    let _ = futex::wake(word, futex::Flags::empty(), i32::MAX as u32);
+}
+
+/// Blocks until `cond()` is true, sleeping on `word` with `flag` raised so the
+/// other side knows to wake us. `cond` must read `word` (SeqCst).
+pub fn block_until(word: &AtomicU32, flag: &AtomicU32, mut cond: impl FnMut() -> bool) {
+    while !cond() {
+        let seen = word.load(Ordering::SeqCst);
+        flag.store(1, Ordering::SeqCst);
+        if !cond() {
+            wait(word, seen, Duration::from_millis(100));
+        }
+        flag.store(0, Ordering::SeqCst);
+    }
+}
+
+/// Publishes a new value of `word` and wakes the other side if it sleeps.
+pub fn publish(word: &AtomicU32, flag: &AtomicU32, val: u32) {
+    word.store(val, Ordering::SeqCst);
+    if flag.load(Ordering::SeqCst) != 0 {
+        wake(word);
+    }
+}
+
+/// An fd created without CLOEXEC so the child process inherits it.
+pub fn inheritable(fd: OwnedFd) -> io::Result<OwnedFd> {
+    rustix::io::fcntl_setfd(&fd, rustix::io::FdFlags::empty())?;
+    Ok(fd)
+}
+
+pub fn raw(fd: &OwnedFd) -> String {
+    fd.as_raw_fd().to_string()
+}
+
+/// Takes ownership of an fd number passed on the command line.
+pub fn take(arg: &str) -> io::Result<OwnedFd> {
+    let n = arg
+        .parse()
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "bad fd number"))?;
+    edgeslot_sdk::map::inherited_fd(n)
+}

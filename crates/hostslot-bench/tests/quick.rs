@@ -1,0 +1,34 @@
+//! Every path moves records end to end (small run; numbers are not checked).
+
+use std::process::Command;
+
+#[test]
+fn all_paths_deliver_small_records() {
+    let out_file = std::env::temp_dir().join(format!("hostslot-bench-{}.json", std::process::id()));
+    let out = Command::new(env!("CARGO_BIN_EXE_hostslot-bench"))
+        .args(["--quick", "--reps", "1", "--sizes", "4k,1m", "--out"])
+        .arg(&out_file)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{text}\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let json = std::fs::read_to_string(&out_file).unwrap();
+    let _ = std::fs::remove_file(&out_file);
+    for p in [
+        "unix-stream",
+        "unix-seqpacket",
+        "pipe",
+        "edgeslot-ring-copy",
+        "edgeslot-ring",
+        "shm-inplace",
+    ] {
+        assert!(json.contains(&format!("\"path\": \"{p}\"")), "{p} missing");
+    }
+    assert!(!json.contains("\"failed\""));
+    // 1 MiB does not fit one seqpacket message with default socket buffers.
+    assert!(json.contains("\"status\": \"unsupported\""));
+}
