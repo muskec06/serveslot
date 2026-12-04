@@ -110,5 +110,5 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   İngilizce. STATUS, devir notları, kararlar, adım dosyaları ve raporlar Türkçe.
 
 ## Mevcut faz
-Faz 0 — Kanıt: Linux x86_64'te kopyasız yolun ve native hızın rakiplere üstünlüğü ölçülür;
-sunucu kipi (systemd) ve gömülü masaüstü kipi ilk hâliyle çalışır.
+Faz 1 — Linux sunucu ve masaüstü ürünü: Edgeslot çekirdeğinde büyük kayıt ve kopyasız okuma, SDK'lar,
+imzalı paket/geri alma, belgeler ve ölçülü bir gerçek iş yükü örneği (medya hattı). Faz 0 kapısı geçti (D-013).

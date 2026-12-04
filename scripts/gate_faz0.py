@@ -93,7 +93,9 @@ def main():
     ok, rows = ipc_criteria(pts, sizes, ["grpc-unary", "grpc-stream"])
     crit["2 zero-copy ring vs gRPC (>=64 KiB)"] = {"pass": ok, "rows": rows}
 
-    wbase = tmp / "wasm"
+    # bench_wasm.sh writes dated files into results/: keep any published ones
+    # and put them back afterwards (the gate's own copies go to /tmp).
+    published = {f: f.read_bytes() for f in RES.glob(f"{TODAY}-*-wasm-kiyas*.json")}
     run(["bash", "scripts/bench_wasm.sh", "--quick"] if a.quick else ["bash", "scripts/bench_wasm.sh", "--reps", "3"],
         stdout=subprocess.DEVNULL)
     base = sorted(RES.glob(f"{TODAY}-*-wasm-kiyas.json"))[-1]
@@ -110,9 +112,11 @@ def main():
                       "native_baseline_ns": n_base, "speedup_cpu_native": round(wasm / n_cpu, 2),
                       "speedup_baseline": round(wasm / n_base, 2), "pass": n_cpu < wasm})
     crit["3 native compute vs WASM (same filter)"] = {"pass": ok, "rows": wrows,
-                                                      "files": [str(base.relative_to(ROOT)), str(nat.relative_to(ROOT))]}
+                                                      "files": [str(tmp / base.name), str(tmp / nat.name)]}
     for f in (base, nat):  # gate copies, not new published results
         f.rename(tmp / f.name)
+    for f, data in published.items():
+        f.write_bytes(data)
 
     load = tmp / "load.json"
     run([sys.executable, "scripts/load_test.py", "--plugins", "100", "--duration", "30" if a.quick else "120",
