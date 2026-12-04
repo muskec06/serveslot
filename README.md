@@ -38,6 +38,17 @@ hostslotd run <slots-folder> [--state-dir <dir>]   # default state: /var/lib/hos
 
 Server install and the systemd unit: `docs/SERVER.md`.
 
+## Embedding
+
+The `hostslot` crate runs the plugin host inside an application: plugins
+stay separate, sandboxed processes; the application publishes to topics its
+plugins subscribe to, reads what they publish, and gets crash/restart events.
+A C ABI draft is in `crates/hostslot/include/hostslot.h`.
+
+```sh
+bash scripts/embedded_demo.sh          # frames through a crashing plugin -> results/<date>-x86-gomulu.json
+```
+
 ## Benchmarks
 
 ```sh

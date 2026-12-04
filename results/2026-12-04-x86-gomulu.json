@@ -1,0 +1,1 @@
+{"bench": "embedded", "frames": 10000, "fps": 1000, "size": 65536, "crash_after": 2000, "send_secs": 9.999, "received": 9894, "lost": 106, "bad_output": 0, "restarts": 4, "gaps": 4, "lost_per_restart": 26.5, "downtime_ms": [21.987184, 21.961098, 21.985946, 22.024939], "latency_us": {"p50": 72, "p99": 159, "max": 2938}, "subscriber_lost": 0, "app_alive": true}
