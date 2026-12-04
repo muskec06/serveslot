@@ -76,3 +76,9 @@
 | [05-gomulu-kip](steps/faz-0/05-gomulu-kip.md) | tamam | f1b749d |
 | [06-faz0-kapisi](steps/faz-0/06-faz0-kapisi.md) | tamam | 8108664 |
 
+### faz-0/06-faz0-kapisi — tamam (8108664)
+- Ne var: scripts/gate_faz0.py (IPC/gRPC/WASM kıyasları yeniden, 100 eklenti, systemd, gömülü kip), docs/steps/faz-1/ (10 adım), faz raporu
+- Çalıştır: `sudo python3 scripts/gate_faz0.py` (~8 dk)
+- Ölçüm (results/2026-12-04-x86-gate-faz0.json): ≥64 KB halka std IPC'den 1.8–6.9, gRPC'den 3.7–21 kat hızlı, CPU/GB 2–6 kat az; native AVX wasmtime'dan 1.1–1.8 kat (temel derleme 0.8–0.9); 100 eklenti READY 161 ms; systemd 9/9; gömülü kip 4 çöküşte ayakta.
+- Karar: D-013 devam. Faz 0 tablosu ve notları docs/history/faz-0.md'de.
+- Açık: kapı betiği WASM sonuç dosyalarını eziyordu, düzeltildi (yayımlanmış dosyalar git'ten geri alındı).
