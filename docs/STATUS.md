@@ -4,9 +4,9 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-2/06a launchd altında serveslotd.
-**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
-**Son rapor:** [2026-12-05 faz-2 ara](reports/2026-12-05-faz-2-ara.md)
+**Sıradaki adım:** faz-2/06b launchd altında paket ve kendini güncelleme.
+**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Son rapor:** [2026-12-05 faz-2 ara (2)](reports/2026-12-05-faz-2-ara-2.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028)
 
 ## Fazlar
@@ -29,7 +29,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [04-macos-sandbox](steps/faz-2/04-macos-sandbox.md) | tamam | 3b2b1a8 |
 | [05-macos-sinirlar](steps/faz-2/05-macos-sinirlar.md) | tamam | 20a8f73 |
 | [05b-macos-c-python-sdk](steps/faz-2/05b-macos-c-python-sdk.md) | tamam | 97b958a |
-| [06a-macos-servis](steps/faz-2/06a-macos-servis.md) | bekliyor | |
+| [06a-macos-servis](steps/faz-2/06a-macos-servis.md) | tamam | a82a6bf |
 | [06b-macos-paket-guncelleme](steps/faz-2/06b-macos-paket-guncelleme.md) | bekliyor | |
 | [07-macos-kiyas](steps/faz-2/07-macos-kiyas.md) | bekliyor | |
 | [08-faz2-kapisi](steps/faz-2/08-faz2-kapisi.md) | bekliyor | |
@@ -43,6 +43,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Seatbelt'te kök dizin (`/`) okunamazsa her program dyld'de SIGABRT ile, çıktısız ölür; /private/var/db ve /private/preboot eklemek çözmez, `(literal "/")` çözer (CI ikiye bölme, results/2026-12-05-arm64-macos-sandbox.json)
 
 ## Devir notları (son 3)
+
+### faz-2/06a-macos-servis — tamam (a82a6bf)
+- Ne var: packaging/com.serveslot.serveslotd.plist (KeepAlive, günlük dosyası, SERVESLOT_SYSLOG=1); serveslotd/src/launchd.rs (`syslog_sink`, `send`); core platform child `record_plugin`/`forget_plugin`/`stop_leftover` (macOS: `<state>/<ad>/pid` + başlangıç zamanı, Linux: boş); scripts/launchd_check.py; docs/SERVER.md macOS bölümü
+- Sonraki adımın kullanacağı: launchd_check.py (`slot`, `heartbeat`, `daemon_pid`, `beat`) — 06b paket/runtime denetimlerini buna ekler
+- Çalıştır: macOS'ta `sudo python3 scripts/launchd_check.py --bin target/debug/serveslotd --out x.json` (CI adımı "launchd check")
+- Ölçüm: macOS 15.8.2 arm64: launchd 9/9 (results/2026-12-05-arm64-macos-launchd.json)
+- Karar: 06 → 06a/06b; günlük kancası syslog(3) (os_log C makrosu, FFI'den kullanışsız)
+- Açık: serveslot-bench macOS'ta derlenmiyor (memfd, futex, pipe_with, PDEATHSIG) → 07'de
 
 ### faz-2/05b-macos-c-python-sdk — tamam (97b958a)
 - Ne var: sdk/c/serveslot_plugin.h (platform bloğu: `SSP__STREAM`, `ssp__wait`/`ssp__wake` futex|ulock, `ssp__recvmsg` + akışta önce 4 bayt uzunluk, SO_NOSIGPIPE, kısmi send döngüsü); sdk/python/serveslot_plugin.py (`_recv_stream`, Darwin'de ctypes `__ulock_*`, `sendall`)
@@ -59,11 +67,3 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm: macOS 15.8.2 arm64: smoke 3/3, embedded 4/4, runtime_update 1/1 (eklenti boşluğu 133 ms, debug, CI VM), limits 1/1 (results/2026-12-05-arm64-macos-limits.json)
 - Karar: D-030 (macOS bellek sınırı çalışma zamanı denetimiyle; CPU sınırı yok)
 - Açık: çalışma zamanı SIGKILL ile ölürse macOS'ta eklentiler yetim kalır (PDEATHSIG yok) → 06 launchd'de ele alınacak; tick aralığında aşım olabilir
-
-### faz-2/04-macos-sandbox — tamam (3b2b1a8)
-- Ne var: core/src/platform/seatbelt.rs (`profile`, `spellings`, `quote`; Linux'ta da birim testli), platform/macos/{sandbox.rs (`Support`, `Prepared::command` → sandbox-exec, `try_seatbelt`), child.rs, limits.rs (RLIMIT_DATA)}; `Support::{files,net,syscalls,warnings,json_fields}` iki platformda; `child::{cloexec_pipe, become_subreaper}`
-- Sonraki adımın kullanacağı: macos/limits.rs (`detect`/`prepare`), macos/child.rs `ChildSetup::run` (ebeveyn ölümü izleme yok → 05)
-- Çalıştır: Actions "macos" (workflow_dispatch dal için); yerelde `cargo clippy --target aarch64-apple-darwin -p serveslot-core --all-targets`
-- Ölçüm: macOS 15.8.2 arm64: core lib 42, sandbox 4/4 (dosya EPERM, ağ reddi), bus 2/2 süreçler arası (results/2026-12-05-arm64-macos-sandbox.json)
-- Karar: D-029 (sandbox-exec ile başlatma)
-- Açık: Seatbelt/SBPL belgesiz ve sandbox-exec "deprecated" (risk); macOS'ta sistem çağrısı filtresi yok; devices.rs private_dev testi ve sdks testi macOS'ta kırmızı (05/05b); serveslotd macOS'ta derlenmiyor (06)
