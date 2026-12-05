@@ -715,10 +715,11 @@ fn main() -> ExitCode {
         let json = format!(
             "{{\n\"bench\": \"ipc\",\n\"version\": \"{}\",\n\"quick\": {quick},\n\"reps\": {reps},\n\"warmup_reps\": 1,\n\
              \"fixed_rate\": \"min(200 MB/s, 10000 rec/s)\",\n\
-             \"settings\": \"default socket buffers and 64 KiB pipe; rings sized as the runtime does (layout::default_capacity); \
+             \"settings\": \"{} socket buffers and 64 KiB pipe; rings sized as the runtime does (layout::default_capacity); \
              ring paths use credit flow control (lossless), the lossy ring itself has none\",\n\
              \"machine\": {},\n\"points\": [\n{}\n]\n}}\n",
             env!("CARGO_PKG_VERSION"),
+            sys::sockbuf().map_or("default".to_string(), |n| format!("{n}-byte")),
             machine_json(),
             points.join(",\n")
         );

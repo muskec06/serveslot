@@ -74,6 +74,13 @@ jobs:
       - name: Fan-out (1 producer, K consumers)
         if: always()
         run: ./target/release/serveslot-bench fanout --out arm64-dagitim.json
+      - name: Socket paths with 4 MiB socket buffers (fairness check)
+        if: always()
+        env:
+          SERVESLOT_BENCH_SOCKBUF: "4194304"
+        run: |
+          ./target/release/serveslot-bench --paths unix-stream,grpc-unary,grpc-stream --out arm64-ipc-sockbuf.json
+          ./target/release/serveslot-bench fanout --out arm64-dagitim-sockbuf.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

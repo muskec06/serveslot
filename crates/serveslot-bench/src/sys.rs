@@ -71,12 +71,28 @@ fn cloexec(fd: &OwnedFd) -> io::Result<()> {
     Ok(())
 }
 
-/// A close-on-exec Unix socket pair of type `ty`.
+/// Environment variable: send/receive buffer size in bytes for every
+/// benchmark socket pair (default: the system's). Recorded in the results.
+pub const SOCKBUF_ENV: &str = "SERVESLOT_BENCH_SOCKBUF";
+
+/// The requested socket buffer size, if any.
+pub fn sockbuf() -> Option<usize> {
+    std::env::var(SOCKBUF_ENV).ok()?.parse().ok()
+}
+
+/// A close-on-exec Unix socket pair of type `ty` (buffers from
+/// [`SOCKBUF_ENV`] when set).
 pub fn socket_pair(ty: rustix::net::SocketType) -> io::Result<(OwnedFd, OwnedFd)> {
-    use rustix::net::{AddressFamily, SocketFlags};
+    use rustix::net::{sockopt, AddressFamily, SocketFlags};
     let (a, b) = rustix::net::socketpair(AddressFamily::UNIX, ty, SocketFlags::empty(), None)?;
     cloexec(&a)?;
     cloexec(&b)?;
+    if let Some(n) = sockbuf() {
+        for fd in [&a, &b] {
+            sockopt::set_socket_send_buffer_size(fd, n)?;
+            sockopt::set_socket_recv_buffer_size(fd, n)?;
+        }
+    }
     Ok((a, b))
 }
 

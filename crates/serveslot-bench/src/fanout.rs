@@ -489,8 +489,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
             "{{\"bench\": \"fan-out\", \"machine\": {}, \"record_bytes\": {size}, \"records\": {records}, \"reps\": {reps}, \
              \"quick\": {quick},\n \"workload\": \"one producer process fills every record once; K consumer processes each receive every record and read every byte; lossless (sockets/gRPC by backpressure, shared paths by credit from the slowest consumer); delivered = K x records x size; median of reps after 1 warm-up\",\n \
              \"note\": \"ring = core ring used directly, subscribers copy out (SDK today); shm-inplace = consumers read slots in place (needs E-2 in the SDK)\",\n \
+             \"socket_buffers\": \"{}\",\n \
              \"points\": [\n  {}\n ]}}\n",
             crate::machine_json(),
+            crate::sys::sockbuf().map_or("default".to_string(), |n| format!("{n} bytes")),
             points.join(",\n  ")
         );
         std::fs::write(&out, json).map_err(err)?;

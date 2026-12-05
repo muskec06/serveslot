@@ -19,19 +19,21 @@ fn all_paths_deliver_small_records() {
     );
     let json = std::fs::read_to_string(&out_file).unwrap();
     let _ = std::fs::remove_file(&out_file);
-    for p in [
-        "unix-stream",
-        "unix-seqpacket",
-        "pipe",
-        "ring-copy",
-        "ring",
-        "shm-inplace",
-    ] {
+    // macOS has no SOCK_SEQPACKET for Unix sockets: that path is skipped.
+    let seqpacket = cfg!(target_os = "linux");
+    for p in ["unix-stream", "pipe", "ring-copy", "ring", "shm-inplace"]
+        .into_iter()
+        .chain(seqpacket.then_some("unix-seqpacket"))
+    {
         assert!(json.contains(&format!("\"path\": \"{p}\"")), "{p} missing");
     }
     assert!(!json.contains("\"failed\""));
-    // 1 MiB does not fit one seqpacket message with default socket buffers.
-    assert!(json.contains("\"status\": \"unsupported\""));
+    if seqpacket {
+        // 1 MiB does not fit one seqpacket message with default socket buffers.
+        assert!(json.contains("\"status\": \"unsupported\""));
+    } else {
+        assert!(!json.contains("\"path\": \"unix-seqpacket\""));
+    }
 }
 
 #[test]
