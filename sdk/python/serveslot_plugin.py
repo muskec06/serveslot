@@ -35,11 +35,14 @@ OFF_WRITE_SEQ = 64
 HELLO, WELCOME, OPEN, GRANTED, ERROR, DEVICE, CONNECT, CONNECTED = 1, 2, 3, 4, 5, 6, 7, 8
 KINDS = {"serial": 0, "i2c": 1, "gpio": 2}
 
-_FUTEX = {"x86_64": 202, "aarch64": 98, "armv7l": 240, "armv6l": 240, "i686": 240}.get(
-    platform.machine()
-)
+_DARWIN = platform.system() == "Darwin"
+_FUTEX = None if _DARWIN else {
+    "x86_64": 202, "aarch64": 98, "armv7l": 240, "armv6l": 240, "i686": 240
+}.get(platform.machine())
 _FUTEX_WAIT, _FUTEX_WAKE = 0, 1
 _libc = ctypes.CDLL(None, use_errno=True)
+# macOS: __ulock_wait/__ulock_wake on the shared word (libSystem).
+_UL_COMPARE_AND_WAIT_SHARED, _ULF_WAKE_ALL = 3, 0x100
 # Longest sleep without a wake-up (covers a lost waiter-count update).
 POLL_FALLBACK = 0.05
 
@@ -58,6 +61,15 @@ class _Timespec(ctypes.Structure):
 
 
 def _futex(addr, op, val, timeout=None):
+    if _DARWIN:
+        if op == _FUTEX_WAIT:
+            us = 0 if timeout is None else min(max(int(timeout * 1e6), 1), 0xFFFFFFFF)
+            _libc.__ulock_wait(ctypes.c_uint32(_UL_COMPARE_AND_WAIT_SHARED), ctypes.c_void_p(addr),
+                               ctypes.c_uint64(val), ctypes.c_uint32(us))
+        else:
+            _libc.__ulock_wake(ctypes.c_uint32(_UL_COMPARE_AND_WAIT_SHARED | _ULF_WAKE_ALL),
+                               ctypes.c_void_p(addr), ctypes.c_uint64(0))
+        return
     if _FUTEX is None:
         if op == _FUTEX_WAIT:
             time.sleep(min(timeout or POLL_FALLBACK, POLL_FALLBACK))
@@ -176,6 +188,8 @@ class Client:
     def __init__(self, fd=None):
         fd = int(os.environ["SERVESLOT_CONTROL_FD"]) if fd is None else fd
         self.sock = socket.socket(fileno=fd)
+        # Linux: SOCK_SEQPACKET (one message per recv); macOS: a stream.
+        self._stream = self.sock.type == socket.SOCK_STREAM
         self._send(struct.pack("<BI", HELLO, PROTOCOL_VERSION))
         tag, r, _ = self._recv()
         if tag != WELCOME:
@@ -192,10 +206,31 @@ class Client:
             self.devices.append([kind, backend, name, items, fds[0]])
 
     def _send(self, body):
-        self.sock.sendmsg([struct.pack("<I", len(body)) + body])
+        self.sock.sendall(struct.pack("<I", len(body)) + body)
+
+    def _recv_stream(self):
+        """Length prefix first (fds come with the first bytes), then the body."""
+        data, fds = b"", []
+        want = 4
+        while len(data) < want:
+            chunk, got, _flags, _addr = socket.recv_fds(self.sock, want - len(data), 4)
+            if not chunk:
+                raise Error(1, "runtime closed the control socket")
+            for f in got:
+                os.set_inheritable(f, False)
+            data += chunk
+            fds += got
+            if len(data) == 4 and want == 4:
+                want = 4 + struct.unpack("<I", data)[0]
+                if want > MAX_FRAME:
+                    raise Error(1, "frame too large")
+        return data, fds
 
     def _recv(self):
-        data, fds, _flags, _addr = socket.recv_fds(self.sock, MAX_FRAME, 4)
+        if self._stream:
+            data, fds = self._recv_stream()
+        else:
+            data, fds, _flags, _addr = socket.recv_fds(self.sock, MAX_FRAME, 4)
         if not data:
             raise Error(1, "runtime closed the control socket")
         r = _Reader(data)

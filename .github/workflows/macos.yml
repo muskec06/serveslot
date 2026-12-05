@@ -27,6 +27,9 @@ jobs:
       - name: Test crash isolation (serveslotd smoke, embedded host)
         if: always()
         run: cargo test --no-fail-fast -p serveslotd --test smoke --test runtime_update -p serveslot --test embedded -- --nocapture
+      - name: Test C and Python SDKs (core sdks, stage polyglot)
+        if: always()
+        run: cargo test --no-fail-fast -p serveslot-core --test sdks -p serveslot-stage --test polyglot -- --nocapture
       - name: Core full suite (information)
         if: always()
         continue-on-error: true

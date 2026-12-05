@@ -75,15 +75,50 @@ void ssp_close(ssp_topic *t);
 #ifdef SERVESLOT_IMPLEMENTATION
 
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
-#include <linux/futex.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
-#include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
+
+/* Platform: Linux uses a SOCK_SEQPACKET control socket and futex; macOS a
+ * stream socket (each message is read as its 4-byte length, then the body;
+ * fds arrive with the first bytes) and __ulock_wait/__ulock_wake. */
+#if defined(__linux__)
+#include <linux/futex.h>
+#include <sys/syscall.h>
+#define SSP__STREAM 0
+#define SSP__SEND_FLAGS MSG_NOSIGNAL
+#define SSP__RECV_FLAGS MSG_CMSG_CLOEXEC
+static void ssp__wait(uint32_t *word, uint32_t seen, const struct timespec *left) {
+    syscall(SYS_futex, word, FUTEX_WAIT, seen, left, NULL, 0);
+}
+static void ssp__wake(uint32_t *word) {
+    syscall(SYS_futex, word, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
+}
+#elif defined(__APPLE__)
+#define SSP__STREAM 1
+#define SSP__SEND_FLAGS 0
+#define SSP__RECV_FLAGS 0
+extern int __ulock_wait(uint32_t op, void *addr, uint64_t value, uint32_t timeout_us);
+extern int __ulock_wake(uint32_t op, void *addr, uint64_t wake_value);
+#define SSP__UL_COMPARE_AND_WAIT_SHARED 3u
+#define SSP__ULF_WAKE_ALL 0x100u
+static void ssp__wait(uint32_t *word, uint32_t seen, const struct timespec *left) {
+    uint64_t us = (uint64_t)left->tv_sec * 1000000u + (uint64_t)left->tv_nsec / 1000u;
+    if (us == 0) us = 1; /* 0 would mean "no timeout" */
+    if (us > UINT32_MAX) us = UINT32_MAX;
+    __ulock_wait(SSP__UL_COMPARE_AND_WAIT_SHARED, word, seen, (uint32_t)us);
+}
+static void ssp__wake(uint32_t *word) {
+    __ulock_wake(SSP__UL_COMPARE_AND_WAIT_SHARED | SSP__ULF_WAKE_ALL, word, 0);
+}
+#else
+#error "serveslot_plugin.h supports Linux and macOS"
+#endif
 
 #define SSP__MAX_FRAME 4096
 #define SSP__HEADER 128
@@ -122,9 +157,14 @@ static void ssp__str(ssp__dec *d, char *out, size_t cap) {
 static int ssp__send(int sock, unsigned char *frame, size_t len) {
     uint32_t rest = (uint32_t)(len - 4);
     for (int i = 0; i < 4; i++) frame[i] = (unsigned char)(rest >> (8 * i));
-    ssize_t r;
-    do r = send(sock, frame, len, MSG_NOSIGNAL); while (r < 0 && errno == EINTR);
-    return r == (ssize_t)len ? 0 : -1;
+    size_t done = 0;
+    while (done < len) {
+        ssize_t r = send(sock, frame + done, len - done, SSP__SEND_FLAGS);
+        if (r < 0 && errno == EINTR) continue;
+        if (r <= 0) return -1;
+        done += (size_t)r;
+    }
+    return 0;
 }
 static size_t ssp__put_str(unsigned char *f, size_t at, const char *s) {
     size_t n = strlen(s);
@@ -134,24 +174,51 @@ static size_t ssp__put_str(unsigned char *f, size_t at, const char *s) {
     return at + 2 + n;
 }
 
-/* Receives one message; returns its tag and fills fds (up to 4). */
-static int ssp__recv(int sock, unsigned char *buf, ssp__dec *d, int *fds, int *nfds) {
+/* One recvmsg: up to cap bytes, collecting fds (up to 4 in total). */
+static ssize_t ssp__recvmsg(int sock, unsigned char *buf, size_t cap, int *fds, int *nfds) {
     char ctl[CMSG_SPACE(4 * sizeof(int))];
-    struct iovec iov = { buf, SSP__MAX_FRAME };
+    struct iovec iov = { buf, cap };
     struct msghdr m;
     memset(&m, 0, sizeof m);
     m.msg_iov = &iov; m.msg_iovlen = 1;
     m.msg_control = ctl; m.msg_controllen = sizeof ctl;
     ssize_t n;
-    do n = recvmsg(sock, &m, MSG_CMSG_CLOEXEC); while (n < 0 && errno == EINTR);
+    do n = recvmsg(sock, &m, SSP__RECV_FLAGS); while (n < 0 && errno == EINTR);
     if (n <= 0) { if (n == 0) errno = EPIPE; return -1; }
-    *nfds = 0;
     for (struct cmsghdr *c = CMSG_FIRSTHDR(&m); c; c = CMSG_NXTHDR(&m, c)) {
         if (c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_RIGHTS) {
             int k = (int)((c->cmsg_len - CMSG_LEN(0)) / sizeof(int));
-            for (int i = 0; i < k && *nfds < 4; i++)
-                memcpy(&fds[(*nfds)++], CMSG_DATA(c) + i * sizeof(int), sizeof(int));
+            for (int i = 0; i < k; i++) {
+                int fd;
+                memcpy(&fd, CMSG_DATA(c) + i * sizeof(int), sizeof(int));
+                if (SSP__STREAM) fcntl(fd, F_SETFD, FD_CLOEXEC);
+                if (*nfds < 4) fds[(*nfds)++] = fd; else close(fd);
+            }
         }
+    }
+    return n;
+}
+
+/* Receives one message; returns its tag and fills fds (up to 4). */
+static int ssp__recv(int sock, unsigned char *buf, ssp__dec *d, int *fds, int *nfds) {
+    *nfds = 0;
+    ssize_t n;
+    if (!SSP__STREAM) {
+        n = ssp__recvmsg(sock, buf, SSP__MAX_FRAME, fds, nfds);
+        if (n < 0) return -1;
+    } else {
+        size_t got = 0, want = 4;
+        while (got < want) {
+            ssize_t k = ssp__recvmsg(sock, buf + got, want - got, fds, nfds);
+            if (k < 0) return -1;
+            got += (size_t)k;
+            if (got == 4 && want == 4) {
+                uint32_t body = ssp__le(buf, 4);
+                if (body > SSP__MAX_FRAME - 4) { errno = EPROTO; return -1; }
+                want = 4 + body;
+            }
+        }
+        n = (ssize_t)got;
     }
     d->p = buf; d->n = (size_t)n; d->bad = 0;
     if (ssp__u(d, 4) != (uint32_t)n - 4) { errno = EPROTO; return -1; }
@@ -169,6 +236,9 @@ int ssp_init(ssp_client *c) {
     const char *fd = getenv("SERVESLOT_CONTROL_FD");
     if (!fd) { errno = ENOTCONN; return -1; }
     c->sock = atoi(fd);
+#ifdef SO_NOSIGPIPE
+    { int one = 1; setsockopt(c->sock, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one); }
+#endif
     unsigned char f[SSP__MAX_FRAME];
     f[4] = SSP__HELLO;
     for (int i = 0; i < 4; i++) f[5 + i] = (unsigned char)(SSP_PROTOCOL_VERSION >> (8 * i));
@@ -266,7 +336,7 @@ int ssp_send(ssp_topic *t, const void *data, size_t len) {
     __atomic_store_n(SSP__WSEQ(t), seq + 1, __ATOMIC_SEQ_CST);
     __atomic_fetch_add(SSP__NOTIFY(t), 1, __ATOMIC_SEQ_CST);
     if (__atomic_load_n(SSP__WAITERS(t), __ATOMIC_SEQ_CST) > 0)
-        syscall(SYS_futex, SSP__NOTIFY(t), FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
+        ssp__wake(SSP__NOTIFY(t));
     return 0;
 }
 
@@ -319,7 +389,7 @@ int ssp_recv(ssp_topic *t, void *buf, size_t cap, int timeout_ms) {
         }
         __atomic_fetch_add(SSP__WAITERS(t), 1, __ATOMIC_SEQ_CST);
         if (__atomic_load_n(SSP__WSEQ(t), __ATOMIC_SEQ_CST) <= t->next)
-            syscall(SYS_futex, SSP__NOTIFY(t), FUTEX_WAIT, seen, &left, NULL, 0);
+            ssp__wait(SSP__NOTIFY(t), seen, &left);
         __atomic_fetch_sub(SSP__WAITERS(t), 1, __ATOMIC_SEQ_CST);
     }
 }
