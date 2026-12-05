@@ -114,5 +114,12 @@ LaunchDaemon:
   `SERVESLOT_SYSLOG=1` (set in the plist) every plugin line also goes to the
   unified log: `log show --predicate 'process == "serveslotd"'`.
 - Plugins run in a Seatbelt sandbox and the memory limit is enforced by
-  the runtime (see MANIFEST.md); `scripts/launchd_check.py` checks all of
-  this on macOS.
+  the runtime (see MANIFEST.md).
+- Packages install and roll back as on Linux (`serveslotd install x.slot
+  --root /usr/local/var/serveslot/slots --trust <keys-folder>`). For the
+  runtime to update itself, install its package with `--root
+  /usr/local/var/serveslot/runtime` and use
+  `packaging/com.serveslot.serveslotd-runtime.plist` instead: a new version
+  is exec'd in place (same pid, launchd sees no restart), a version that
+  dies during its trial is rolled back at the next start.
+- `scripts/launchd_check.py` checks all of this on macOS.
