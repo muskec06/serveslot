@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-2/06b launchd altında paket ve kendini güncelleme.
-**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-2/07 macOS'ta rakip kıyası.
+**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-05 faz-2 ara (2)](reports/2026-12-05-faz-2-ara-2.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028)
 
@@ -30,7 +30,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [05-macos-sinirlar](steps/faz-2/05-macos-sinirlar.md) | tamam | 20a8f73 |
 | [05b-macos-c-python-sdk](steps/faz-2/05b-macos-c-python-sdk.md) | tamam | 97b958a |
 | [06a-macos-servis](steps/faz-2/06a-macos-servis.md) | tamam | a82a6bf |
-| [06b-macos-paket-guncelleme](steps/faz-2/06b-macos-paket-guncelleme.md) | bekliyor | |
+| [06b-macos-paket-guncelleme](steps/faz-2/06b-macos-paket-guncelleme.md) | tamam | 5574adc |
 | [07-macos-kiyas](steps/faz-2/07-macos-kiyas.md) | bekliyor | |
 | [08-faz2-kapisi](steps/faz-2/08-faz2-kapisi.md) | bekliyor | |
 
@@ -43,6 +43,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Seatbelt'te kök dizin (`/`) okunamazsa her program dyld'de SIGABRT ile, çıktısız ölür; /private/var/db ve /private/preboot eklemek çözmez, `(literal "/")` çözer (CI ikiye bölme, results/2026-12-05-arm64-macos-sandbox.json)
 
 ## Devir notları (son 3)
+
+### faz-2/06b-macos-paket-guncelleme — tamam (5574adc)
+- Ne var: scripts/launchd_check.py (`packages`, `runtime_packages`, `exe_path` lsof, `daemon_runs`, `gap_ms` unified log JSON); packaging/com.serveslot.serveslotd-runtime.plist (`--runtime-root`); docs/SERVER.md macOS paket/güncelleme
+- Sonraki adımın kullanacağı: CI "launchd check" adımı (`--stage` ister); 07 serveslot-bench'i macOS'ta derleyecek
+- Çalıştır: macOS'ta `sudo python3 scripts/launchd_check.py --bin target/debug/serveslotd --stage target/debug/serveslot-stage --out x.json`
+- Ölçüm: macOS 15.8.2 arm64: launchd 16/16; runtime güncellemesinde eklenti boşluğu 178.8 / 64.3 ms (iki koşu, debug, CI VM) (results/2026-12-05-arm64-macos-launchd-paket.json)
+- Karar: —
+- Açık: imzasız ret denetimi başka anahtara güvenerek yapılır (systemd_check `--trust /tmp` ile anahtarsız dizini sınıyor; aynı düzeltme oraya da uygulanabilir)
 
 ### faz-2/06a-macos-servis — tamam (a82a6bf)
 - Ne var: packaging/com.serveslot.serveslotd.plist (KeepAlive, günlük dosyası, SERVESLOT_SYSLOG=1); serveslotd/src/launchd.rs (`syslog_sink`, `send`); core platform child `record_plugin`/`forget_plugin`/`stop_leftover` (macOS: `<state>/<ad>/pid` + başlangıç zamanı, Linux: boş); scripts/launchd_check.py; docs/SERVER.md macOS bölümü
@@ -59,11 +67,3 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm: macOS 15.8.2 arm64: sdks 2/2, polyglot 1/1, çekirdek tüm test ikilileri yeşil (results/2026-12-05-arm64-macos-sdks.json)
 - Karar: —
 - Açık: Python SDK Linux'ta tanınmayan mimaride hâlâ yoklamaya düşer (değişmedi)
-
-### faz-2/05-macos-sinirlar — tamam (20a8f73)
-- Ne var: core/src/platform/macos/limits.rs (`footprint` = proc_pid_rusage phys_footprint, `enforce` her tick'te sınır aşan grubu öldürür → `Exit::OutOfMemory`); Linux `enforce` boş; `limits::FALLBACK_NOTE`; serveslotd macOS'ta derlenir (soyut soket yalnız Linux); testlerde `alive` /proc yerine `ps`; C ABI testi cdylib'i her cargo düzeninde bulur; core/tests/limits.rs
-- Sonraki adımın kullanacağı: CI adımı "Test crash isolation"; sdks testi (05b) hâlâ kırmızı
-- Çalıştır: Actions "macos"; yerelde `cargo test -p serveslot-core --test limits`
-- Ölçüm: macOS 15.8.2 arm64: smoke 3/3, embedded 4/4, runtime_update 1/1 (eklenti boşluğu 133 ms, debug, CI VM), limits 1/1 (results/2026-12-05-arm64-macos-limits.json)
-- Karar: D-030 (macOS bellek sınırı çalışma zamanı denetimiyle; CPU sınırı yok)
-- Açık: çalışma zamanı SIGKILL ile ölürse macOS'ta eklentiler yetim kalır (PDEATHSIG yok) → 06 launchd'de ele alınacak; tick aralığında aşım olabilir

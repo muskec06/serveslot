@@ -1,9 +1,9 @@
 
 
-### faz-2/04-macos-sandbox — tamam (3b2b1a8)
-- Ne var: core/src/platform/seatbelt.rs (`profile`, `spellings`, `quote`; Linux'ta da birim testli), platform/macos/{sandbox.rs (`Support`, `Prepared::command` → sandbox-exec, `try_seatbelt`), child.rs, limits.rs (RLIMIT_DATA)}; `Support::{files,net,syscalls,warnings,json_fields}` iki platformda; `child::{cloexec_pipe, become_subreaper}`
-- Sonraki adımın kullanacağı: macos/limits.rs (`detect`/`prepare`), macos/child.rs `ChildSetup::run` (ebeveyn ölümü izleme yok → 05)
-- Çalıştır: Actions "macos" (workflow_dispatch dal için); yerelde `cargo clippy --target aarch64-apple-darwin -p serveslot-core --all-targets`
-- Ölçüm: macOS 15.8.2 arm64: core lib 42, sandbox 4/4 (dosya EPERM, ağ reddi), bus 2/2 süreçler arası (results/2026-12-05-arm64-macos-sandbox.json)
-- Karar: D-029 (sandbox-exec ile başlatma)
-- Açık: Seatbelt/SBPL belgesiz ve sandbox-exec "deprecated" (risk); macOS'ta sistem çağrısı filtresi yok; devices.rs private_dev testi ve sdks testi macOS'ta kırmızı (05/05b); serveslotd macOS'ta derlenmiyor (06)
+### faz-2/05-macos-sinirlar — tamam (20a8f73)
+- Ne var: core/src/platform/macos/limits.rs (`footprint` = proc_pid_rusage phys_footprint, `enforce` her tick'te sınır aşan grubu öldürür → `Exit::OutOfMemory`); Linux `enforce` boş; `limits::FALLBACK_NOTE`; serveslotd macOS'ta derlenir (soyut soket yalnız Linux); testlerde `alive` /proc yerine `ps`; C ABI testi cdylib'i her cargo düzeninde bulur; core/tests/limits.rs
+- Sonraki adımın kullanacağı: CI adımı "Test crash isolation"; sdks testi (05b) hâlâ kırmızı
+- Çalıştır: Actions "macos"; yerelde `cargo test -p serveslot-core --test limits`
+- Ölçüm: macOS 15.8.2 arm64: smoke 3/3, embedded 4/4, runtime_update 1/1 (eklenti boşluğu 133 ms, debug, CI VM), limits 1/1 (results/2026-12-05-arm64-macos-limits.json)
+- Karar: D-030 (macOS bellek sınırı çalışma zamanı denetimiyle; CPU sınırı yok)
+- Açık: çalışma zamanı SIGKILL ile ölürse macOS'ta eklentiler yetim kalır (PDEATHSIG yok) → 06 launchd'de ele alınacak; tick aralığında aşım olabilir
