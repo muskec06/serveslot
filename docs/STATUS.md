@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-1/04 günlük kancası (çekirdek artık bu repoda, D-023). Sonra 06b, 10b.
-**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-1/06b serveslotd kendini güncelleme (çekirdek bu repoda, D-023). Sonra 10b.
+**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-05 faz-1 ara (2)](reports/2026-12-05-faz-1-ara-2.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013)
 
@@ -25,7 +25,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [01-yeni-ad](steps/faz-1/01-yeni-ad.md) | tamam | 283d92d |
 | [02-edgeslot-buyuk-kayit](steps/faz-1/02-edgeslot-buyuk-kayit.md) | tamam | 8a525e5 (Edgeslot 264a990, dal) |
 | [03-edgeslot-kopyasiz-okuma](steps/faz-1/03-edgeslot-kopyasiz-okuma.md) | tamam | 83ab61b (Edgeslot 06b72dc, dal) |
-| [04-edgeslot-gunluk-kancasi](steps/faz-1/04-edgeslot-gunluk-kancasi.md) | bekliyor | |
+| [04-gunluk-kancasi](steps/faz-1/04-gunluk-kancasi.md) | tamam | 67de85b |
 | [05-sdk-c-python](steps/faz-1/05-sdk-c-python.md) | tamam | e327e30 |
 | [06a-paket-geri-alma](steps/faz-1/06a-paket-geri-alma.md) | tamam | da24144 |
 | [06b-kendini-guncelleme](steps/faz-1/06b-kendini-guncelleme.md) | bekliyor | |
@@ -47,6 +47,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Devir notları (son 3)
 
+### faz-1/04-gunluk-kancasi — tamam (67de85b)
+- Ne var: serveslot-core logfile.rs (`LineSink`, `RotatingLog::pump(src, sink)`), supervisor `Config.line_sink`; serveslotd systemd.rs `journal_sink()`; LogFollower kaldırıldı
+- Sonraki adımın kullanacağı: `Config { line_sink: Some(LineSink::new(|name, line| ..)), .. }` (gömülü kip de kullanabilir)
+- Çalıştır: `cargo test -p serveslotd --test smoke line_sink` · `sudo python3 scripts/systemd_check.py`
+- Ölçüm: systemd_check 12/12 ok, hazır 95 ms, durma 155 ms (x86 4 vCPU VM; results/2026-12-05-x86-systemd-check.json)
+- Karar: D-024 (D-011 değişti)
+- Açık: satır alıcısı log iş parçacığında çağrılır; yavaş alıcı eklentiyi boru dolunca bekletir (journald datagramı hızlı)
+
 ### bağımsızlık (D-023) — tamam (9e74af1)
 - Ne var: crates/serveslot-core, serveslot-proto, serveslot-sdk (sabit rev 06b72dc'den alınıp yeniden adlandırıldı); sdk/c/serveslot_plugin.h (`ssp_`), sdk/python/serveslot_plugin.py; docs/PROTOCOL.md, MANIFEST.md, PACKAGE.md; Edgeslot git bağımlılığı ve scripts/sdk_path.sh yok
 - Sonraki adımın kullanacağı: çekirdek değişikliği doğrudan crates/serveslot-core'da (supervisor.rs log iş parçacığı → 04; selfupdate.rs → 06b)
@@ -61,12 +69,3 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm (results/2026-12-05-x86-medya-serveslotd.json, Xeon 4 vCPU VM, aynı koşu): serveslotd 72.1 fps / 16.3 CPU ms/çerçeve / 30 fps p50 15.7 ms; doğrudan kayıpsız 71.0 / 16.1 / 15.8; soket 64.0 / 19.8 / 19.0
 - Karar: yok (daemon+sanal alan ek maliyeti gürültü içinde).
 - Açık: CPU ölçüm yöntemi farklı (/proc penceresi vs getrusage); VM bugün 07a'dan yavaş.
-
-### faz-1/03-edgeslot-kopyasiz-okuma — tamam (83ab61b)
-- Ne var: Edgeslot dalı 5b5d614+06b72dc (protokol 4: `lossless`, sinyal sayfasında imleçler, `recv_with`/`try_recv_with`, `release_cursor`; protokol 3 eklentiler kayıplı); bench yolu `edgeslot-lossless`; stage `--copy`; tests/large.rs kayıpsız testi; gate ölçüt 7–8 gerçek
-- Sonraki adımın kullanacağı: manifest `lossless = true`, `Subscriber::recv_with(|&[u8]| ..)`, `Publisher::set_send_timeout`
-- Çalıştır: `python3 scripts/large_records.py --out results/<tarih>-x86-kayipsiz.json` (~5 dk)
-- Ölçüm (Xeon 4 vCPU VM): 4 MB SDK kayıpsız yerinde 11 065 MB/s ≥ elle shm-inplace 10 231, halka 6 269, soket 3 999 (ipc-kayipsiz.json); serveslotd altında 4 MiB×400/s kayıpsız 0 kayıp, kayıplı 1 014 (kayipsiz.json)
-- Karar: D-022. Bayt bayt tarayan tüketicide yerinde okuma kopyadan yavaş (940 vs 1 327 MB/s); iki okuma kipi de kalır.
-- Açık: C/Python SDK protokol 3 (kayıplı); sdks testi i686'da bir kez takıldı (bilinen, yeniden üretilmedi).
-
