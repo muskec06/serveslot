@@ -1,8 +1,8 @@
 
 
-### faz-1/07a-medya-hatti-olcum — tamam (d3f1e38)
-- Ne var: crates/serveslot-bench/src/pipeline.rs (`pipeline`, `pipe-sink/filter/src` süreçleri); paths.rs `Producer::send_with`; tests/quick.rs hat testi; README tablosu
-- Çalıştır: `target/release/serveslot-bench pipeline --out results/<tarih>-x86-medya-hatti.json` (~6 dk)
-- Ölçüm (results/2026-12-04-x86-medya-hatti.json, Xeon 4 vCPU VM): CPU ms/çerçeve halka 13.7, soket 16.3, gRPC 24.7–26.6, yerinde 13.0; 30 fps p50 13.8/14.3/18.7–24.0 ms; en yüksek hız 84–88 vs 79 fps
-- Karar: 07 bölündü; 07b (serveslotd altında) E-1/E-2'yi bekliyor. Ara rapor: docs/reports/2026-12-05-faz-1-ara.md
-- Açık: en yüksek hızda halka gecikmesi (~185 ms) kuyruk derinliği (8 yuva); iş işlem ağırlıklı.
+### faz-1/08-cgroup-v2-olcum — tamam (7742db2)
+- Ne var: scripts/cgroup_v2_check.py (qemu + Debian 13 bulut imajı, cloud-init), scripts/vm/cgroup_v2_test.sh (VM içi denetimler); serveslot-stage `hog`, `spin`
+- Çalıştır: `sudo python3 scripts/cgroup_v2_check.py --out results/<tarih>-x86-cgroup-v2.json` (~70 s VM; qemu-system-x86, qemu-utils, genisoimage gerekir)
+- Ölçüm (results/2026-12-05-x86-cgroup-v2.json; VM: systemd 257, cgroup2, TCG): 14/14; memory.max 32 MiB, cpu.max 20000/100000, spin %20.3, hog 5 OOM öldürmesi, diğerleri aynı pid
+- Karar: D-018 (VM ile işlevsel denetim; zamanlama yok). Çıplak makine kapı ölçümü: ölçülmedi (çıplak makine yok).
+- Açık: serial-getty ttyS0'ı kapatıyor (SIGHUP) → cloud-init'te maskeleniyor.
