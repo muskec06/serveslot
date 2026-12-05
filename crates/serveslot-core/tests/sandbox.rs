@@ -41,6 +41,11 @@ fn plugin(dir: &Path, name: &str, args: &[&str], extra: &str) -> Loaded {
     }
 }
 
+/// macOS 15 always has Seatbelt: there the refusal checks must run.
+fn must_enforce() -> bool {
+    cfg!(target_os = "macos")
+}
+
 /// Runs the plugins and returns each one's `probe ...` line.
 fn probe(dir: &Path, plugins: Vec<Loaded>) -> (Supervisor, Vec<String>) {
     let names: Vec<String> = plugins.iter().map(|p| p.manifest.name.clone()).collect();
@@ -102,6 +107,7 @@ fn files_outside_declared_paths_are_refused() {
     }
     assert_eq!(field(granted, "read"), "ok", "{granted}");
     assert_eq!(field(granted, "write"), "ok", "{granted}");
+    assert!(sup.isolation().sandbox.files() || !must_enforce());
     if !sup.isolation().sandbox.files() {
         eprintln!("SKIP refusal checks: file sandbox unavailable");
     } else {
@@ -124,6 +130,7 @@ fn network_needs_to_be_declared() {
     assert_eq!(field(on, "udp"), "ok", "{on}");
     // Local IPC stays available either way.
     assert_eq!(field(off, "unix"), "ok", "{off}");
+    assert!(sup.isolation().sandbox.net() || !must_enforce());
     if !sup.isolation().sandbox.net() {
         eprintln!("SKIP refusal checks: network sandbox unavailable");
     } else {

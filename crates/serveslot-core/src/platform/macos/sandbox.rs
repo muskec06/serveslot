@@ -131,21 +131,43 @@ impl Prepared {
 /// Does `sandbox-exec` work here? Runs `/usr/bin/true` under a
 /// deny-by-default profile that allows only what `true` needs.
 pub fn probe() -> Support {
+    Support {
+        seatbelt: try_seatbelt().is_ok(),
+    }
+}
+
+/// [`probe`] with the reason when it fails (profile and sandbox-exec output).
+pub fn try_seatbelt() -> Result<(), String> {
     let rules = Rules {
         list: vec![],
         read: SYSTEM_READ.iter().map(PathBuf::from).collect(),
         write: vec![],
         net: false,
     };
-    let Ok(p) = Prepared::build(Support { seatbelt: true }, &rules) else {
-        return Support::default();
-    };
-    let seatbelt = p
+    let p = Prepared::build(Support { seatbelt: true }, &rules).map_err(|e| e.to_string())?;
+    let out = p
         .command(Path::new("/usr/bin/true"))
         .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status()
-        .is_ok_and(|s| s.success());
-    Support { seatbelt }
+        .output()
+        .map_err(|e| format!("{SANDBOX_EXEC}: {e}"))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{}: {}\nprofile:\n{}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr).trim(),
+            p.profile.unwrap_or_default()
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn seatbelt_runs_a_program_under_a_deny_by_default_profile() {
+        if let Err(why) = super::try_seatbelt() {
+            panic!("{why}");
+        }
+    }
 }
