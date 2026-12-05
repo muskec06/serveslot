@@ -1,0 +1,98 @@
+# Writing plugins
+
+A plugin is any executable. `serveslotd` starts it as its own process, in a
+sandbox that allows only what its manifest (`slot.toml`) declares, and
+restarts it alone if it crashes. Plugins exchange fixed-size records over
+shared-memory rings ("topics"); the bus speaks the Edgeslot protocol over a
+Unix socket the plugin inherits, so any language can join.
+
+## The manifest
+
+One folder per plugin, with a `slot.toml`:
+
+```toml
+name = "filter"                 # a-z, 0-9, -; names the log and the install slot
+version = "1.0"
+exec = "filter"                 # relative to this folder, or absolute
+args = ["--gain", "1.5"]
+
+[limits]
+memory_mb = 64                  # cgroup v2 memory.max; over it, killed and restarted
+cpu_percent = 50                # share of one core (cgroup v2 cpu.max)
+
+[needs]
+read = ["/etc/filter"]          # extra paths it may read (absolute)
+write = ["/var/lib/filter"]     # extra paths it may write
+
+[[subscribe]]
+topic = "camera/raw"
+record_size = 4096              # bytes, at most 65536 for now (Edgeslot request E-1)
+
+[[publish]]
+topic = "camera/clean"
+record_size = 4096
+
+[health]
+stable_seconds = 30             # a new installed version must run this long, or it is rolled back
+```
+
+One publisher per topic; any number of subscribers. A subscriber reads
+from the newest record on; a slow subscriber loses old records (counted as
+`lost`) rather than slowing the publisher. The full field reference is
+Edgeslot's `docs/MANIFEST.md` (same format, pinned rev); `serveslotd check
+<folder>` validates every manifest in a folder.
+
+Without cgroup v2 the limits fall back to `RLIMIT_DATA` (memory only).
+`scripts/cgroup_v2_check.py` checks the cgroup v2 behaviour in a VM.
+
+## SDKs
+
+| Language | How | Example |
+| --- | --- | --- |
+| Rust | `edgeslot-sdk` crate (`Client::from_env()?.publisher(..)` / `.subscriber(..)`) | `crates/serveslot-stage` |
+| C | single header `edgeslot.h` (`es_init`, `es_publish`, `es_subscribe`, `es_send`, `es_recv`) | `examples/polyglot/relay.c` |
+| Python | single file `edgeslot.py`, standard library only | `examples/polyglot/relay.py` |
+
+The C and Python SDK files are not copied into this repository: they come
+from the Edgeslot rev the core crates are pinned to (D-016).
+`bash scripts/sdk_path.sh` prints their folder. A Python plugin keeps its
+script and `edgeslot.py` in its own slot folder: the sandbox lets a plugin
+read its folder, not the rest of the file system.
+
+## Four languages in one chain
+
+A Rust source, a C relay, a Python relay and a Rust sink (the sink checks
+every record and reports the tags the relays wrote). Run from the
+repository root after `cargo build --release`, with `target/release` on
+`PATH`. As root, plugins run as `nobody`, hence the `chmod`s.
+
+<!-- doc-check expect="records": 200, "lost": 0, .*"bad": 0, "tags": "c1b2 -->
+```sh
+SDK=$(bash scripts/sdk_path.sh)
+STAGE=$(command -v serveslot-stage)
+mkdir -p slots/src slots/crelay slots/pyrelay slots/sink out && chmod 755 . slots && chmod 777 out
+cc -O2 -I "$SDK/c" -o slots/crelay/relay examples/polyglot/relay.c
+cp examples/polyglot/relay.py "$SDK/python/edgeslot.py" slots/pyrelay/
+topic() { printf '[[%s]]\ntopic = "%s"\nrecord_size = 4096\n\n' "$1" "$2"; }
+{ printf 'name = "src"\nversion = "1"\nexec = "%s"\nargs = ["src", "4096", "2000", "--topic", "in"]\n\n' "$STAGE"
+  topic publish in; } > slots/src/slot.toml
+{ printf 'name = "crelay"\nversion = "1"\nexec = "relay"\nargs = ["in", "c", "16", "0xC1"]\n\n'
+  topic subscribe in; topic publish c; } > slots/crelay/slot.toml
+{ printf 'name = "pyrelay"\nversion = "1"\nexec = "relay.py"\nargs = ["c", "py", "17", "0xB2"]\n\n'
+  topic subscribe c; topic publish py; } > slots/pyrelay/slot.toml
+{ printf 'name = "sink"\nversion = "1"\nexec = "%s"\nargs = ["sink", "4096", "200", "%s/out/r.json", "--topic", "py"]\n\n' "$STAGE" "$PWD"
+  printf '[needs]\nwrite = ["%s/out"]\n\n' "$PWD"; topic subscribe py; } > slots/sink/slot.toml
+serveslotd check slots
+serveslotd run slots --state-dir state 2>serveslotd.log &
+for _ in $(seq 100); do [ -f out/r.json ] && break; sleep 0.1; done
+kill %1; wait
+cat out/r.json
+```
+
+Each plugin's output is in `state/<name>/plugin.log` (under systemd: the
+journal, with the plugin's name as identifier).
+
+## Shipping plugins
+
+Signed `.slot` packages, installs side by side and automatic rollback of a
+version that crashes: `docs/SERVER.md` ("Packages and rollback").

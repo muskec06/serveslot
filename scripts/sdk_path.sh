@@ -3,7 +3,7 @@
 # Serveslot does not copy the SDK files (D-016): they come from the same rev
 # as the core crates. usage: bash scripts/sdk_path.sh
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$(readlink -f "$0")")/.."
 cargo metadata --format-version 1 2>/dev/null | python3 -c '
 import json, sys, pathlib
 m = json.load(sys.stdin)

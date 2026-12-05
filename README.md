@@ -91,5 +91,10 @@ the transport.
 Manifests use the Edgeslot `slot.toml` format. Each plugin runs as its own
 process; a plugin that dies is restarted alone. Stop with SIGTERM or SIGINT.
 
+Docs: `docs/PLUGINS.md` (writing plugins), `docs/EMBEDDING.md` (Rust and C),
+`docs/SERVER.md` (systemd, packages), `docs/BENCHMARKS.md` (every measured
+number with its source file). `python3 scripts/doc_check.py` runs the
+commands in those docs against a clean clone.
+
 Project plan and decisions (Turkish): `docs/PROJECT.md`, `docs/STATUS.md`,
 `docs/DECISIONS.md`.

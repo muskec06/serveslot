@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Runs the shell blocks of the docs that are marked as checkable, in a
+clean copy of the repository (faz-1/09).
+
+A block is checked when the line before its ```sh fence is
+    <!-- doc-check -->               the block must exit 0
+    <!-- doc-check expect=REGEX -->  ... and its output must match REGEX
+The committed tree (HEAD) is cloned to a temp folder and built with
+`cargo build --release` (reusing this checkout's target/ as cache unless
+--fresh). Each block runs with `bash -e` in its own scratch folder holding
+links to the clone's crates/, examples/, scripts/ and the build's target/,
+with target/release first on PATH. Background jobs are killed afterwards.
+usage: python3 scripts/doc_check.py [--fresh] [files...]
+"""
+
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DOCS = ["README.md", "docs/PLUGINS.md", "docs/EMBEDDING.md", "docs/SERVER.md", "docs/BENCHMARKS.md"]
+MARK = re.compile(r"^<!-- doc-check(?: expect=(.*?))? -->$")
+TIMEOUT = 180
+
+
+def blocks(path):
+    lines = path.read_text().splitlines()
+    for i, line in enumerate(lines):
+        m = MARK.match(line.strip())
+        if not m or i + 1 >= len(lines) or lines[i + 1].strip() != "```sh":
+            continue
+        body = []
+        for l in lines[i + 2:]:
+            if l.strip() == "```":
+                break
+            body.append(l)
+        yield i + 1, m.group(1), "\n".join(body) + "\n"
+
+
+def main():
+    args = sys.argv[1:]
+    fresh = "--fresh" in args
+    files = [a for a in args if a != "--fresh"] or DOCS
+    with tempfile.TemporaryDirectory(prefix="serveslot-doccheck-") as tmp:
+        tmp = Path(tmp)
+        os.chmod(tmp, 0o755)
+        clone = tmp / "repo"
+        subprocess.run(["git", "clone", "-q", str(ROOT), str(clone)], check=True)
+        target = tmp / "target" if fresh else ROOT / "target"
+        env = dict(os.environ, CARGO_TARGET_DIR=str(target))
+        print("building the clone (release)...", flush=True)
+        subprocess.run(["cargo", "build", "--release", "-q", "--workspace"], cwd=clone, env=env, check=True)
+        env["PATH"] = f"{target / 'release'}:{env['PATH']}"
+        for k in ("NOTIFY_SOCKET", "JOURNAL_STREAM"):
+            env.pop(k, None)
+        failed = 0
+        n = 0
+        for f in files:
+            for line, expect, body in blocks(clone / f):
+                n += 1
+                work = tmp / f"block{n}"
+                work.mkdir()
+                os.chmod(work, 0o755)
+                for name in ("crates", "examples", "scripts", "Cargo.toml", "Cargo.lock"):
+                    (work / name).symlink_to(clone / name)
+                (work / "target").symlink_to(target)
+                p = subprocess.Popen(["bash", "-e", "-c", body + "\nkill $(jobs -p) 2>/dev/null || true\n"],
+                                     cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                     text=True, start_new_session=True)
+                try:
+                    out, _ = p.communicate(timeout=TIMEOUT)
+                except subprocess.TimeoutExpired:
+                    os.killpg(p.pid, signal.SIGKILL)
+                    out, _ = p.communicate()
+                    out += f"\n(timed out after {TIMEOUT} s)"
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                ok = p.returncode == 0 and (expect is None or re.search(expect, out))
+                print(f"  {'ok  ' if ok else 'FAIL'}  {f}:{line}")
+                if not ok:
+                    failed += 1
+                    print("    " + "\n    ".join(out.strip().splitlines()[-15:]))
+        print(f"doc-check: {n - failed}/{n} blocks ok")
+        sys.exit(1 if failed or n == 0 else 0)
+
+
+if __name__ == "__main__":
+    main()
