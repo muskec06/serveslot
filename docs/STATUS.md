@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-1/03 kopyasız okuma + kayıpsız kip (E-2: Edgeslot protokol değişikliği, dalda; D-021). Sonra 04, 06b, 07b, 10b.
-**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-1/07b medya hattı serveslotd altında (E-1/E-2 artık var). Sonra 04 (E-3), 06b (E-5), 10b.
+**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-04 faz-0 faz sonu](reports/2026-12-04-faz-0-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013)
 
@@ -24,23 +24,23 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | --- | --- | --- |
 | [01-yeni-ad](steps/faz-1/01-yeni-ad.md) | tamam | 283d92d |
 | [02-edgeslot-buyuk-kayit](steps/faz-1/02-edgeslot-buyuk-kayit.md) | tamam | 8a525e5 (Edgeslot 264a990, dal) |
-| [03-edgeslot-kopyasiz-okuma](steps/faz-1/03-edgeslot-kopyasiz-okuma.md) | ertelendi | D-015 |
+| [03-edgeslot-kopyasiz-okuma](steps/faz-1/03-edgeslot-kopyasiz-okuma.md) | tamam | 83ab61b (Edgeslot 06b72dc, dal) |
 | [04-edgeslot-gunluk-kancasi](steps/faz-1/04-edgeslot-gunluk-kancasi.md) | ertelendi | D-015 |
 | [05-sdk-c-python](steps/faz-1/05-sdk-c-python.md) | tamam | e327e30 |
 | [06a-paket-geri-alma](steps/faz-1/06a-paket-geri-alma.md) | tamam | da24144 |
 | [06b-kendini-guncelleme](steps/faz-1/06b-kendini-guncelleme.md) | ertelendi | E-5, D-015 |
 | [07a-medya-hatti-olcum](steps/faz-1/07a-medya-hatti-olcum.md) | tamam | d3f1e38 |
 | [07c-dagitim-olcum](steps/faz-1/07c-dagitim-olcum.md) | tamam | 642d5ae |
-| [07b-medya-hatti-serveslotd](steps/faz-1/07b-medya-hatti-serveslotd.md) | ertelendi | E-1, E-2 |
+| [07b-medya-hatti-serveslotd](steps/faz-1/07b-medya-hatti-serveslotd.md) | bekliyor | |
 | [08-cgroup-v2-olcum](steps/faz-1/08-cgroup-v2-olcum.md) | tamam | 7742db2 |
 | [09-belgeler](steps/faz-1/09-belgeler.md) | tamam | 7061632 |
 | [10a-faz1-ara-kapi](steps/faz-1/10a-faz1-ara-kapi.md) | tamam | 802e5da |
-| [10b-faz1-kapisi](steps/faz-1/10b-faz1-kapisi.md) | bekliyor | 02–04, 06b, 07b sonrası |
+| [10b-faz1-kapisi](steps/faz-1/10b-faz1-kapisi.md) | bekliyor | 04, 06b, 07b sonrası |
 
 Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Kullanıcıdan beklenen
-- Edgeslot çekirdek istekleri E-1..E-5 (docs/plans/edgeslot-istekleri.md): Edgeslot'ta başka oturum etkin; ya o oturuma sıraya alınmalı ya da bu oturuma çekirdekte çalışma izni verilmeli. Kalan tüm Faz 1 adımları buna bağlı.
+- Edgeslot dalı serveslot/e1-e2a (E-1, E-2; protokol 4) Edgeslot main'e birleştirilmeli (D-021); E-3/E-5 aynı dalda yapılacak.
 - Faz 2 (macOS) için deneme makinesi: Mac (Remote Control) ya da ücretli CI (docs/plans/faz-2-taslak.md).
 - Kararlar devredildi (2026-12-04). Lisans/yayın sonra (D-001); marka tescili araştırması kullanıcıda.
 
@@ -48,12 +48,13 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Devir notları (son 3)
 
-### faz-1/10a-faz1-ara-kapi — tamam (802e5da)
-- Ne var: scripts/gate_faz1.py (8 ölçüt; çekirdeğe bağlı olanlar "pending"); docs/steps/faz-1/10b; docs/plans/faz-2-taslak.md; rapor docs/reports/2026-12-05-faz-1-ara-kapi.md
-- Çalıştır: `sudo python3 scripts/gate_faz1.py` (~25 dk)
-- Ölçüm (results/2026-12-05-x86-gate-faz1.json, Xeon 4 vCPU VM): 6 PASS, 2 PENDING (E-1, E-2); medya hattı halka 14.5 / soket 16.0 / gRPC 23.4–27.3 CPU ms/çerçeve
-- Karar: D-019 (kapı 10a/10b; Faz 2 başlamaz).
-- Açık: halka–soket farkı dar (~%10); ölçüt kırılgan olabilir.
+### faz-1/03-edgeslot-kopyasiz-okuma — tamam (83ab61b)
+- Ne var: Edgeslot dalı 5b5d614+06b72dc (protokol 4: `lossless`, sinyal sayfasında imleçler, `recv_with`/`try_recv_with`, `release_cursor`; protokol 3 eklentiler kayıplı); bench yolu `edgeslot-lossless`; stage `--copy`; tests/large.rs kayıpsız testi; gate ölçüt 7–8 gerçek
+- Sonraki adımın kullanacağı: manifest `lossless = true`, `Subscriber::recv_with(|&[u8]| ..)`, `Publisher::set_send_timeout`
+- Çalıştır: `python3 scripts/large_records.py --out results/<tarih>-x86-kayipsiz.json` (~5 dk)
+- Ölçüm (Xeon 4 vCPU VM): 4 MB SDK kayıpsız yerinde 11 065 MB/s ≥ elle shm-inplace 10 231, halka 6 269, soket 3 999 (ipc-kayipsiz.json); serveslotd altında 4 MiB×400/s kayıpsız 0 kayıp, kayıplı 1 014 (kayipsiz.json)
+- Karar: D-022. Bayt bayt tarayan tüketicide yerinde okuma kopyadan yavaş (940 vs 1 327 MB/s); iki okuma kipi de kalır.
+- Açık: C/Python SDK protokol 3 (kayıplı); sdks testi i686'da bir kez takıldı (bilinen, yeniden üretilmedi).
 
 ### faz-1/07c-dagitim-olcum — tamam (642d5ae)
 - Ne var: crates/serveslot-bench/src/fanout.rs (`fanout`, `fanout-run`, `fanout-cons`; K tüketiciye kredi, hazır sayacı); pipeline başlangıç yarışı düzeltildi; çocuk süreçler ebeveynle ölür (PDEATHSIG)
