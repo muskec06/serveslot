@@ -1,0 +1,63 @@
+{
+ "check": "cgroup-v2",
+ "host": {
+  "arch": "x86_64",
+  "kernel": "6.18.44-fc-v1252",
+  "cpus": 4,
+  "accel": "tcg (no KVM: emulated CPU, timings not representative)"
+ },
+ "vm": {
+  "image": "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2",
+  "memory_mb": 1536,
+  "vcpus": 2,
+  "run_s": 66.7
+ },
+ "unit": "packaging/serveslotd.service",
+ "slots": {
+  "ticker": "no limits",
+  "hog": "memory_mb = 32, allocates 40 MiB/s",
+  "spin": "cpu_percent = 20, busy loop"
+ },
+ "checks": {
+  "service active": true,
+  "cgroup per plugin under the service": true,
+  "memory.max = 32 MiB": true,
+  "cpu.max = 20%": true,
+  "spin process in its cgroup": true,
+  "spin held at <= 22% CPU": true,
+  "hog OOM-killed (twice: restarted in between)": true,
+  "runtime log names the OOM": true,
+  "ticker untouched (same pid, restarts 0)": true,
+  "spin untouched (same pid)": true,
+  "service still active": true,
+  "stop leaves no plugin process": true,
+  "plugin cgroups removed": true,
+  "test script finished": true
+ },
+ "info": {
+  "cgroup_fs": "cgroup2fs",
+  "systemd": "systemd 257 (257.13-1~deb13u1)",
+  "kernel": "6.12.118+deb13-cloud-amd64",
+  "cpus": "2",
+  "hog_cgroup": "/sys/fs/cgroup/system.slice/serveslotd.service/slot-hog",
+  "memory_max": "33554432",
+  "cpu_max": "20000 100000",
+  "spin_cpu_percent_x1000": "20347",
+  "hog_oom_kills": "5"
+ },
+ "journal": [
+  "serveslotd: hog Running { pid: 793 } (restarts 0)",
+  "serveslotd: spin Running { pid: 796 } (restarts 0)",
+  "serveslotd: ticker Running { pid: 799 } (restarts 0)",
+  "hog 4 MiB",
+  "spin",
+  "hog 8 MiB",
+  "hog 12 MiB",
+  "hog 16 MiB",
+  "hog 20 MiB",
+  "hog 24 MiB",
+  "hog 28 MiB",
+  "serveslotd: hog Backoff (restarts 0)"
+ ],
+ "all_ok": true
+}

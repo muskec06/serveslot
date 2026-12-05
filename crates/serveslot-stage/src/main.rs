@@ -6,6 +6,8 @@
 //! `serveslot-stage sink <size> <n> <result.json> [--socket <path>]`
 //! `serveslot-stage ticker <interval_ms>` prints `tick N` lines (log checks)
 //! `serveslot-stage crash <after_ms>` prints a line and exits 3 (restart checks)
+//! `serveslot-stage hog <mb_per_s>` touches ever more memory (memory limit checks)
+//! `serveslot-stage spin` burns CPU on one thread (CPU limit checks)
 //!
 //! Record: `seq: u64 | realtime_ns: u64 | tags: [u8; 8] | body`; the source
 //! fills tags and body with `seq as u8`, relays in other languages may write
@@ -173,6 +175,23 @@ fn main() {
             println!("crash in {} ms", num(1));
             std::thread::sleep(Duration::from_millis(num(1)));
             std::process::exit(3)
+        }
+        Some("hog") => {
+            let per_step = num(1) as usize * 1024 * 1024 / 10;
+            let mut held: Vec<Vec<u8>> = Vec::new();
+            loop {
+                // Touch every page so it is really charged to the cgroup.
+                held.push(vec![1u8; per_step]);
+                println!("hog {} MiB", (held.len() * per_step) >> 20);
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+        Some("spin") => {
+            println!("spin");
+            let mut x = 0u64;
+            loop {
+                x = std::hint::black_box(x.wrapping_mul(6364136223846793005).wrapping_add(1));
+            }
         }
         Some("sink") => match args.get(3) {
             Some(res) => sink(num(1) as usize, num(2) as usize, res, socket, topic(&args)),

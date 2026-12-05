@@ -68,5 +68,12 @@ not available yet (needs Edgeslot request E-5, docs/plans/edgeslot-istekleri.md)
 `sudo python3 scripts/systemd_check.py` boots systemd 255 in a container and
 checks readiness, watchdog, journald names, restarts, data flow, signed
 install, rollback of a crashing version and clean stop
-(results/2026-12-04-x86-systemd-paket.json). cgroup v2 delegation is not
-yet checked there (the test machine runs cgroup v1).
+(results/2026-12-04-x86-systemd-paket.json). That machine runs cgroup v1.
+
+`sudo python3 scripts/cgroup_v2_check.py` boots Debian 13 (systemd 257,
+cgroup v2 only) in qemu and checks delegation: each plugin gets
+`serveslotd.service/slot-<name>` with `memory.max` / `cpu.max` from its
+manifest, a busy plugin is held at its CPU share (20.3 % for 20 %), a plugin
+over its memory limit is OOM-killed and restarted alone while the others
+keep their pid, and stopping the service removes the plugin groups
+(results/2026-12-05-x86-cgroup-v2.json; emulated CPU, so no timings).
