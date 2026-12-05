@@ -4,7 +4,7 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-2/07 macOS'ta rakip kıyası.
+**Sıradaki adım:** faz-2/07a macOS'ta IPC kıyası.
 **Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-05 faz-2 ara (2)](reports/2026-12-05-faz-2-ara-2.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028)
@@ -31,7 +31,8 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [05b-macos-c-python-sdk](steps/faz-2/05b-macos-c-python-sdk.md) | tamam | 97b958a |
 | [06a-macos-servis](steps/faz-2/06a-macos-servis.md) | tamam | a82a6bf |
 | [06b-macos-paket-guncelleme](steps/faz-2/06b-macos-paket-guncelleme.md) | tamam | 5574adc |
-| [07-macos-kiyas](steps/faz-2/07-macos-kiyas.md) | bekliyor | |
+| [07a-macos-ipc-kiyas](steps/faz-2/07a-macos-ipc-kiyas.md) | bekliyor | |
+| [07b-macos-hat-wasm-kiyas](steps/faz-2/07b-macos-hat-wasm-kiyas.md) | bekliyor | |
 | [08-faz2-kapisi](steps/faz-2/08-faz2-kapisi.md) | bekliyor | |
 
 Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
