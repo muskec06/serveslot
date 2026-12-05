@@ -273,9 +273,12 @@ def main():
         info["update_json"] = upd
         cur_v = os.readlink(os.path.join(slots, "pkg", "current"))
         checks["package: crashing v2 rolled back to v1"] = "rolled_back" in upd and cur_v == "1"
-        empty = os.path.join(base, "no-keys")
-        os.makedirs(empty, exist_ok=True)
-        r = subprocess.run([exe, "install", pkgs[0], "--root", slots, "--trust", empty],
+        # Trust only another signer's key: the package's signature must not verify.
+        other = os.path.join(base, "other-keys")
+        os.makedirs(other, exist_ok=True)
+        run(exe, "keygen", os.path.join(other, "other"))
+        os.remove(os.path.join(other, "other.key"))
+        r = subprocess.run([exe, "install", pkgs[0], "--root", slots, "--trust", other],
                            capture_output=True, text=True)
         info["untrusted"] = (r.returncode, r.stderr.strip()[-200:])
         checks["package: untrusted signer refused"] = r.returncode != 0

@@ -1,0 +1,54 @@
+{
+ "step": "faz-2/06b",
+ "date": "2026-12-05",
+ "machine": {
+  "system": "macOS 15.8.2",
+  "arch": "arm64",
+  "runner": "GitHub Actions 1000006618"
+ },
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47563914461",
+ "checks": {
+  "start: launchd runs serveslotd": true,
+  "plugins running (heartbeats)": true,
+  "unified log: plugin lines under their name": true,
+  "runtime log: crasher restarts reported": true,
+  "kill -9 plugin: only it restarts": true,
+  "kill -9 serveslotd: launchd restarts it": true,
+  "no plugin of the killed runtime left running": true,
+  "leftover plugins reported": true,
+  "package: signed v1 installed and running": true,
+  "package: crashing v2 rolled back to v1": true,
+  "package: untrusted signer refused": true,
+  "bootout stops serveslotd and its plugins": true,
+  "runtime: starts from its installed slot": true,
+  "runtime: v2 exec'd in place (same pid, no restart)": true,
+  "runtime: crashing v3 rolled back to v2": true,
+  "runtime: plugins running after rollback": true
+ },
+ "passed": "16/16",
+ "info": {
+  "unified_log_ticker_lines": 13,
+  "old_plugins_alive": [],
+  "install_1": "pkg 1 installed into /private/tmp/serveslot-launchd/slots (any, signed: 5628b1cd44382c7f)",
+  "install_2": "pkg 2 installed into /private/tmp/serveslot-launchd/slots (any, signed: 5628b1cd44382c7f); previous 1",
+  "update_json": "{\"event\": \"rolled_back\", \"tried\": \"2\", \"running\": \"1\", \"reason\": \"crashed (Some(Code(3)))\", \"unix_time\": 1796501557}\n",
+  "untrusted": [
+   1,
+   "serveslotd install: no trusted keys (*.pub) in /private/tmp/serveslot-launchd/no-keys"
+  ],
+  "rt_install_1": "serveslotd 1 installed into /private/tmp/serveslot-launchd/runtime (any, signed: 5628b1cd44382c7f)",
+  "rt_exe_1": "/private/tmp/serveslot-launchd/runtime/serveslotd/1/serveslotd",
+  "rt_install_2": "serveslotd 2 installed into /private/tmp/serveslot-launchd/runtime (any, signed: 5628b1cd44382c7f); previous 1",
+  "rt_update_json_2": "{\"event\": \"ok\", \"tried\": \"2\", \"running\": \"2\", \"reason\": \"healthy\", \"unix_time\": 1796501569}\n",
+  "rt_exe_2": "/private/tmp/serveslot-launchd/runtime/serveslotd/2/serveslotd",
+  "rt_plugin_gap_ms": 178.8,
+  "rt_install_3": "serveslotd 3 installed into /private/tmp/serveslot-launchd/runtime (any, signed: 5628b1cd44382c7f); previous 2",
+  "rt_update_json_3": "{\"event\": \"rolled_back\", \"tried\": \"3\", \"running\": \"2\", \"reason\": \"the new runtime stopped during its trial\", \"unix_time\": 1796501573}\n",
+  "rt_runs": [
+   1,
+   2
+  ],
+  "rt_exe_3": "/private/tmp/serveslot-launchd/runtime/serveslotd/2/serveslotd",
+  "serveslotd_log_tail": "veslotd: ticker Running { pid: 4355 } (restarts 0)\nserveslotd: crasher Backoff (restarts 0)\nserveslotd: crasher Running { pid: 4374 } (restarts 1)\nserveslotd: crasher Backoff (restarts 1)\nserveslotd: crasher Running { pid: 4405 } (restarts 2)\nserveslotd: crasher Backoff (restarts 2)\nserveslotd: crasher Running { pid: 4432 } (restarts 3)\nserveslotd: crasher Backoff (restarts 3)\nserveslotd: runtime 2: healthy, kept\nserveslotd: crasher Running { pid: 4595 } (restarts 4)\nserveslotd: crasher Failed(\"5 consecutive failures, last: Code(1)\") (restarts 4)\nserveslotd: runtime 2 -> 3 (serveslotd 3-bad): restarting\nserveslotd: runtime 3: on trial for 3 s\nerror: Not a directory (os error 20)\nserveslotd: runtime 3: the new runtime stopped during its trial; rolling back to 2\nserveslotd: beat Running { pid: 4720 } (restarts 0)\nserveslotd: crasher Running { pid: 4721 } (restarts 0)\nserveslotd: fast Running { pid: 4722 } (restarts 0)\nserveslotd: pkg Running { pid: 4723 } (restarts 0)\nserveslotd: ticker Running { pid: 4724 } (restarts 0)\nserveslotd: crasher Backoff (restarts 0)\nserveslotd: crasher Running { pid: 4747 } (restarts 1)\nserveslotd: crasher Backoff (restarts 1)\nserveslotd: crasher Running { pid: 4777 } (restarts 2)\nserveslotd: crasher Backoff (restarts 2)\nserveslotd: crasher Running { pid: 4804 } (restarts 3)\nserveslotd: crasher Backoff (restarts 3)\nserveslotd: crasher Running { pid: 4851 } (restarts 4)\nserveslotd: crasher Failed(\"5 consecutive failures, last: Code(1)\") (restarts 4)\n"
+ }
+}
