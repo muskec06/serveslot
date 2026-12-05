@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Phase 1 gate (faz-1/10a interim, 10b final): is the Linux server and
+desktop product ready?
+
+Criteria (docs/steps/faz-1/10*.md):
+  1. every phase-0 criterion still holds (scripts/gate_faz0.py, which also
+     runs systemd_check.py: signed install + rollback under systemd);
+  2. plugins in C and Python talk to Rust plugins under serveslotd, and the
+     embedded C ABI works from a C program (cargo tests);
+  3. a crashing package version is rolled back under systemd (from 1);
+  4. cgroup v2: per-plugin limits and OOM isolation (scripts/cgroup_v2_check.py);
+  5. media pipeline: the ring uses less CPU per frame and has lower latency
+     at 30 fps than the Unix socket and gRPC (serveslot-bench pipeline);
+  6. the commands in the docs run on a clean clone (scripts/doc_check.py);
+  7. records above 64 KiB through serveslotd manifests (Edgeslot E-1);
+  8. zero-copy reads through the product API, lossless mode (Edgeslot E-2).
+A criterion that needs an Edgeslot core change not yet made is "pending";
+the gate passes only when every criterion passes.
+
+usage: sudo python3 scripts/gate_faz1.py [--out results/<date>-x86-gate-faz1.json] [--quick]
+"""
+
+import argparse
+import datetime
+import json
+import os
+import platform
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TODAY = datetime.date.today().isoformat()
+TMP = Path("/tmp/serveslot-gate1")
+
+
+def sh(cmd, **kw):
+    print("+", " ".join(str(c) for c in cmd), flush=True)
+    return subprocess.run(cmd, cwd=ROOT, **kw)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=str(ROOT / f"results/{TODAY}-x86-gate-faz1.json"))
+    ap.add_argument("--quick", action="store_true")
+    a = ap.parse_args()
+    if os.geteuid() != 0:
+        sys.exit("needs root (server mode, systemd, docker, VM)")
+    TMP.mkdir(exist_ok=True)
+    crit = {}
+
+    g0 = TMP / "gate0.json"
+    sh([sys.executable, "scripts/gate_faz0.py", "--out", g0] + (["--quick"] if a.quick else []),
+       stdout=subprocess.DEVNULL)
+    g0j = json.loads(g0.read_text()) if g0.exists() else {"passed": False, "criteria": {}}
+    crit["1 phase-0 criteria still hold"] = {
+        "status": "pass" if g0j["passed"] else "fail",
+        "criteria": {k: v["pass"] for k, v in g0j["criteria"].items()}}
+
+    tests = {}
+    for pkg, test in (("serveslot-stage", "polyglot"), ("serveslot", "embedded")):
+        r = sh(["cargo", "test", "-q", "--release", "-p", pkg, "--test", test],
+               capture_output=True, text=True)
+        tests[f"{pkg}/{test}"] = r.returncode == 0
+    crit["2 C and Python plugins, C ABI"] = {
+        "status": "pass" if all(tests.values()) else "fail", "tests": tests}
+
+    sd = g0j["criteria"].get("5 systemd service", {}).get("checks") or {}
+    keys = [k for k in sd if k.startswith("package:")]
+    crit["3 package rollback under systemd"] = {
+        "status": "pass" if keys and all(sd[k] for k in keys) else "fail",
+        "checks": {k: sd[k] for k in keys}}
+
+    cg = TMP / "cgroup-v2.json"
+    r = sh([sys.executable, "scripts/cgroup_v2_check.py", "--out", cg], stdout=subprocess.DEVNULL)
+    cgj = json.loads(cg.read_text()) if cg.exists() else {"all_ok": False}
+    crit["4 cgroup v2 limits and OOM isolation"] = {
+        "status": "pass" if r.returncode == 0 and cgj["all_ok"] else "fail",
+        "checks": cgj.get("checks"), "info": cgj.get("info")}
+
+    pipe = TMP / "pipeline.json"
+    sh([ROOT / "target/release/serveslot-bench", "pipeline", "--reps", "1" if a.quick else "3",
+        "--paths", "unix-stream,edgeslot-ring,grpc-unary,grpc-stream", "--out", pipe],
+       stdout=subprocess.DEVNULL)
+    pts = {(p["path"], p["fps_target"]): p for p in json.loads(pipe.read_text())["points"]}
+    med = {k: v.get("median") for k, v in pts.items()}
+    ok, rows = True, []
+    for rival in ("unix-stream", "grpc-unary", "grpc-stream"):
+        ring_cpu = med[("edgeslot-ring", "max")]["cpu_ms_per_frame"]
+        riv_cpu = med[(rival, "max")]["cpu_ms_per_frame"]
+        ring_lat = med[("edgeslot-ring", "30")]["p50_us"]
+        riv_lat = med[(rival, "30")]["p50_us"]
+        good = ring_cpu < riv_cpu and ring_lat < riv_lat
+        ok &= good
+        rows.append({"rival": rival, "ring_cpu_ms_per_frame": ring_cpu, "rival_cpu_ms_per_frame": riv_cpu,
+                     "ring_p50_us_30fps": ring_lat, "rival_p50_us_30fps": riv_lat, "pass": good})
+    crit["5 media pipeline: ring vs socket and gRPC"] = {
+        "status": "pass" if ok else "fail", "rows": rows,
+        "note": "ring used directly (memfds); through serveslotd manifests: criterion 7"}
+
+    r = sh([sys.executable, "scripts/doc_check.py"], capture_output=True, text=True)
+    crit["6 docs run on a clean clone"] = {
+        "status": "pass" if r.returncode == 0 else "fail",
+        "summary": (r.stdout.strip().splitlines() or [""])[-1]}
+
+    plan = "docs/plans/edgeslot-istekleri.md"
+    crit["7 records > 64 KiB through manifests"] = {
+        "status": "pending", "needs": f"Edgeslot E-1 ({plan}); steps faz-1/02, 07b"}
+    crit["8 zero-copy read through the product API"] = {
+        "status": "pending", "needs": f"Edgeslot E-2 ({plan}); step faz-1/03"}
+
+    status = [c["status"] for c in crit.values()]
+    verdict = "passed" if all(s == "pass" for s in status) else (
+        "failed" if "fail" in status else "pending")
+    out = {"gate": "faz-1", "date": TODAY, "quick": a.quick, "verdict": verdict,
+           "machine": {"arch": platform.machine(), "kernel": platform.release(), "cpus": os.cpu_count()},
+           "criteria": crit}
+    Path(a.out).write_text(json.dumps(out, indent=1) + "\n")
+    for k, c in crit.items():
+        print(f"  {c['status'].upper():<8} {k}")
+    print(f"gate faz-1: {verdict.upper()} -> {a.out}")
+    sys.exit(0 if verdict == "passed" else 1)
+
+
+if __name__ == "__main__":
+    main()

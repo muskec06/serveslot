@@ -1,0 +1,111 @@
+{
+ "gate": "faz-1",
+ "date": "2026-12-05",
+ "quick": false,
+ "verdict": "pending",
+ "machine": {
+  "arch": "x86_64",
+  "kernel": "6.18.44-fc-v1252",
+  "cpus": 4
+ },
+ "criteria": {
+  "1 phase-0 criteria still hold": {
+   "status": "pass",
+   "criteria": {
+    "1 zero-copy ring vs std IPC (>=64 KiB)": true,
+    "2 zero-copy ring vs gRPC (>=64 KiB)": true,
+    "3 native compute vs WASM (same filter)": true,
+    "4 server mode: 100 plugins": true,
+    "5 systemd service": true,
+    "6 embedded mode: app survives plugin crashes": true
+   }
+  },
+  "2 C and Python plugins, C ABI": {
+   "status": "pass",
+   "tests": {
+    "serveslot-stage/polyglot": true,
+    "serveslot/embedded": true
+   }
+  },
+  "3 package rollback under systemd": {
+   "status": "pass",
+   "checks": {
+    "package: signed v1 installed and running": true,
+    "package: crashing v2 rolled back to v1": true,
+    "package: untrusted signer refused": true
+   }
+  },
+  "4 cgroup v2 limits and OOM isolation": {
+   "status": "pass",
+   "checks": {
+    "service active": true,
+    "cgroup per plugin under the service": true,
+    "memory.max = 32 MiB": true,
+    "cpu.max = 20%": true,
+    "spin process in its cgroup": true,
+    "spin held at <= 22% CPU": true,
+    "hog OOM-killed (twice: restarted in between)": true,
+    "runtime log names the OOM": true,
+    "ticker untouched (same pid, restarts 0)": true,
+    "spin untouched (same pid)": true,
+    "service still active": true,
+    "stop leaves no plugin process": true,
+    "plugin cgroups removed": true,
+    "test script finished": true
+   },
+   "info": {
+    "cgroup_fs": "cgroup2fs",
+    "systemd": "systemd 257 (257.13-1~deb13u1)",
+    "kernel": "6.12.118+deb13-cloud-amd64",
+    "cpus": "2",
+    "hog_cgroup": "/sys/fs/cgroup/system.slice/serveslotd.service/slot-hog",
+    "memory_max": "33554432",
+    "cpu_max": "20000 100000",
+    "spin_cpu_percent_x1000": "20153",
+    "hog_oom_kills": "5"
+   }
+  },
+  "5 media pipeline: ring vs socket and gRPC": {
+   "status": "pass",
+   "rows": [
+    {
+     "rival": "unix-stream",
+     "ring_cpu_ms_per_frame": 14.496,
+     "rival_cpu_ms_per_frame": 16.038,
+     "ring_p50_us_30fps": 13121.6,
+     "rival_p50_us_30fps": 14046.0,
+     "pass": true
+    },
+    {
+     "rival": "grpc-unary",
+     "ring_cpu_ms_per_frame": 14.496,
+     "rival_cpu_ms_per_frame": 27.255,
+     "ring_p50_us_30fps": 13121.6,
+     "rival_p50_us_30fps": 22700.7,
+     "pass": true
+    },
+    {
+     "rival": "grpc-stream",
+     "ring_cpu_ms_per_frame": 14.496,
+     "rival_cpu_ms_per_frame": 23.382,
+     "ring_p50_us_30fps": 13121.6,
+     "rival_p50_us_30fps": 17996.4,
+     "pass": true
+    }
+   ],
+   "note": "ring used directly (memfds); through serveslotd manifests: criterion 7"
+  },
+  "6 docs run on a clean clone": {
+   "status": "pass",
+   "summary": "doc-check: 3/3 blocks ok"
+  },
+  "7 records > 64 KiB through manifests": {
+   "status": "pending",
+   "needs": "Edgeslot E-1 (docs/plans/edgeslot-istekleri.md); steps faz-1/02, 07b"
+  },
+  "8 zero-copy read through the product API": {
+   "status": "pending",
+   "needs": "Edgeslot E-2 (docs/plans/edgeslot-istekleri.md); step faz-1/03"
+  }
+ }
+}
