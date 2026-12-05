@@ -104,7 +104,8 @@ impl Default for Config {
 pub enum Exit {
     Code(i32),
     Signal(i32),
-    /// Killed by the kernel for exceeding its cgroup memory limit.
+    /// Killed for exceeding its memory limit (Linux: the kernel, cgroup;
+    /// macOS: the runtime's footprint check).
     OutOfMemory,
 }
 
@@ -264,7 +265,8 @@ impl Supervisor {
         };
         if let Some(why) = why {
             warnings.push(format!(
-                "cgroup v2 unavailable ({why}); memory limited with RLIMIT_DATA, cpu limits not enforced"
+                "cgroup v2 unavailable ({why}); {}",
+                limits::FALLBACK_NOTE
             ));
         }
         let bus = Arc::new(Bus::from_manifests(&plugins)?);
@@ -614,8 +616,11 @@ impl Supervisor {
                 if let Some(exit) = reap_group(pid, Some(pid)).flatten() {
                     let exit = classify(slot, exit);
                     self.on_exit(i, exit);
-                } else if slot.failures > 0 && now - slot.started >= self.cfg.stable_after {
-                    slot.failures = 0;
+                } else {
+                    limits::enforce(pid, &slot.prepared);
+                    if slot.failures > 0 && now - slot.started >= self.cfg.stable_after {
+                        slot.failures = 0;
+                    }
                 }
             }
             let slot = &mut self.slots[i];

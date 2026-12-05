@@ -1,8 +1,22 @@
-//! macOS memory limits: no cgroups, so `RLIMIT_DATA` only (memory, no CPU
-//! limit). Measured and extended in faz-2/05.
+//! macOS memory limits (faz-2/05). There are no cgroups, and `RLIMIT_DATA`
+//! / `RLIMIT_AS` do not cap what `mmap` (and so `malloc`) hands out on
+//! Darwin. So the runtime watches each plugin itself: on every supervisor
+//! tick it reads the main process's physical footprint (the figure
+//! Activity Monitor shows as "Memory", `proc_pid_rusage`) and kills the
+//! plugin's process group once it is over `memory_mb`; the exit is
+//! reported as [`OutOfMemory`](crate::supervisor::Exit::OutOfMemory).
+//!
+//! Limits of this approach: the check runs once per tick (serveslotd:
+//! 50 ms), so a fast allocator can overshoot by what it allocates in that
+//! time; children of the plugin are not counted. CPU is not limited
+//! (macOS offers no CPU share or quota for ordinary processes).
 
 use std::ffi::CString;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
+use rustix::process::{Pid, Signal};
 
 use crate::manifest::Limits;
 
@@ -11,34 +25,69 @@ use crate::manifest::Limits;
 pub enum Mode {
     /// Never used on macOS (kept so callers match the Linux API).
     Cgroup { root: PathBuf },
-    /// setrlimit (memory only).
+    /// Memory watched by the runtime (see the module docs).
     Rlimit,
 }
 
-/// What a spawned plugin must apply to itself before `exec`.
+/// One plugin's limits.
 #[derive(Debug, Default, Clone)]
 pub struct Prepared {
     /// Always `None` on macOS.
     pub cgroup_procs: Option<CString>,
-    /// `RLIMIT_DATA` in bytes.
+    /// Always `None` on macOS (RLIMIT_DATA is not enforced for mmap).
     pub data_limit: Option<u64>,
     pub cgroup_dir: Option<PathBuf>,
+    /// Physical footprint limit in bytes.
+    pub memory_limit: Option<u64>,
+    /// Kills by [`enforce`] so far.
+    killed: Arc<AtomicU64>,
 }
 
 pub fn detect(_enable_cgroup: bool) -> (Mode, Option<String>) {
     (Mode::Rlimit, Some("macOS has no cgroups".into()))
 }
 
+/// The warning shown when a plugin asks for limits.
+pub const FALLBACK_NOTE: &str =
+    "memory watched by the runtime (physical footprint, checked every tick), cpu limits not enforced";
+
 pub fn prepare(mode: &Mode, _name: &str, limits: &Limits) -> Result<Prepared, String> {
     match mode {
         Mode::Rlimit => Ok(Prepared {
-            data_limit: limits.memory_mb.map(|mb| u64::from(mb) * 1024 * 1024),
+            memory_limit: limits.memory_mb.map(|mb| u64::from(mb) * 1024 * 1024),
             ..Prepared::default()
         }),
         Mode::Cgroup { .. } => Err("cgroups are not available on macOS".into()),
     }
 }
 
-pub fn oom_kills(_p: &Prepared) -> u64 {
-    0
+/// Plugins killed for their memory limit so far.
+pub fn oom_kills(p: &Prepared) -> u64 {
+    p.killed.load(Ordering::Relaxed)
+}
+
+/// Physical footprint of `pid` in bytes.
+#[allow(unsafe_code)]
+pub fn footprint(pid: Pid) -> Option<u64> {
+    // SAFETY: all-zero is valid for this plain C struct; the kernel fills
+    // at most `size_of::<rusage_info_v2>()` bytes for flavor V2.
+    let mut info: libc::rusage_info_v2 = unsafe { std::mem::zeroed() };
+    let r = unsafe {
+        libc::proc_pid_rusage(
+            pid.as_raw_nonzero().get(),
+            libc::RUSAGE_INFO_V2,
+            (&mut info as *mut libc::rusage_info_v2).cast(),
+        )
+    };
+    (r == 0).then_some(info.ri_phys_footprint)
+}
+
+/// Called on every supervisor tick for a running plugin: kills its process
+/// group when it is over its memory limit.
+pub fn enforce(pid: Pid, p: &Prepared) {
+    let Some(limit) = p.memory_limit else { return };
+    if footprint(pid).is_some_and(|b| b > limit) {
+        p.killed.fetch_add(1, Ordering::Relaxed);
+        let _ = rustix::process::kill_process_group(pid, Signal::KILL);
+    }
 }

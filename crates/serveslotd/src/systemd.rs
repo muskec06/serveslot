@@ -30,9 +30,20 @@ pub fn notify_to(socket: &Path, state: &str) -> io::Result<()> {
     let sock = UnixDatagram::unbound()?;
     let raw = socket.as_os_str().as_encoded_bytes();
     if let Some(name) = raw.strip_prefix(b"@") {
-        use std::os::linux::net::SocketAddrExt;
-        let addr = std::os::unix::net::SocketAddr::from_abstract_name(name)?;
-        sock.send_to_addr(state.as_bytes(), &addr)?;
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::linux::net::SocketAddrExt;
+            let addr = std::os::unix::net::SocketAddr::from_abstract_name(name)?;
+            sock.send_to_addr(state.as_bytes(), &addr)?;
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = name;
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "abstract sockets need Linux",
+            ));
+        }
     } else {
         sock.send_to(state.as_bytes(), socket)?;
     }
@@ -127,6 +138,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn abstract_notify_socket() {
         use std::os::linux::net::SocketAddrExt;

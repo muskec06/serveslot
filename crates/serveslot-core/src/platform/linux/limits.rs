@@ -128,6 +128,14 @@ pub fn prepare(mode: &Mode, name: &str, limits: &Limits) -> Result<Prepared, Str
     }
 }
 
+/// The warning shown when cgroup v2 is unavailable and a plugin asks for
+/// limits.
+pub const FALLBACK_NOTE: &str = "memory limited with RLIMIT_DATA, cpu limits not enforced";
+
+/// Called on every supervisor tick for a running plugin. On Linux the
+/// kernel enforces limits itself (cgroup or rlimit): nothing to do.
+pub fn enforce(_pid: rustix::process::Pid, _p: &Prepared) {}
+
 /// Number of OOM kills recorded for a plugin's cgroup (0 if unknown).
 pub fn oom_kills(p: &Prepared) -> u64 {
     let Some(dir) = &p.cgroup_dir else { return 0 };

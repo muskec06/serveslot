@@ -60,10 +60,10 @@ fn main() {
                 println!("env {k}={v}");
             }
             println!("cwd {}", std::env::current_dir().unwrap().display());
-            let status = std::fs::read_to_string("/proc/self/status").unwrap();
-            let uid = status.lines().find(|l| l.starts_with("Uid:")).unwrap();
-            println!("uid {}", uid.split_whitespace().nth(1).unwrap());
-            let oom = std::fs::read_to_string("/proc/self/oom_score_adj").unwrap();
+            println!("uid {}", rustix::process::getuid().as_raw());
+            // No OOM score outside Linux.
+            let oom =
+                std::fs::read_to_string("/proc/self/oom_score_adj").unwrap_or_else(|_| "-".into());
             println!("oom {}", oom.trim());
             let mut devs: Vec<String> = std::fs::read_dir("/dev")
                 .unwrap()

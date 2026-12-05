@@ -21,10 +21,13 @@ jobs:
           sw_vers
       - name: Test (crates ported to macOS)
         run: cargo test -p serveslot-proto -p serveslot-sdk
-      - name: Test core (unit tests and Seatbelt sandbox)
+      - name: Test core (unit, sandbox, limits, bus, devices)
         if: always()
-        run: cargo test -p serveslot-core --lib --test sandbox -- --nocapture
-      - name: Core full suite (information for faz-2/05)
+        run: cargo test -p serveslot-core --lib --test sandbox --test limits --test bus --test devices -- --nocapture
+      - name: Test crash isolation (serveslotd smoke, embedded host)
+        if: always()
+        run: cargo test -p serveslotd --test smoke && cargo test -p serveslot --test embedded -- --nocapture
+      - name: Core full suite (information)
         if: always()
         continue-on-error: true
         run: |
