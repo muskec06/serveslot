@@ -12,6 +12,9 @@ try read-all-exec-all "$BASE (allow file-read*)(allow process-exec)(allow file-m
 try read-all "$BASE (allow file-read*)(allow process-exec* $SYS)(allow file-map-executable $SYS)"
 try sys-only "$BASE (allow file-read* file-map-executable process-exec $SYS)"
 try sys-mach "$BASE (allow file-read* file-map-executable process-exec $SYS)(allow mach-lookup)"
+try sys+root "$BASE (allow file-read* file-map-executable process-exec $SYS (literal \"/\"))"
+try sys+db "$BASE (allow file-read* file-map-executable process-exec $SYS (subpath \"/private/var/db\"))"
+try sys+preboot "$BASE (allow file-read* file-map-executable process-exec $SYS (subpath \"/private/preboot\"))"
 try sys-root "$BASE (allow file-read* file-map-executable process-exec $SYS (literal \"/\") (subpath \"/private/var/db\") (subpath \"/private/preboot\"))"
 echo "--- sandbox denials (last 3 min)"
 log show --last 3m --style compact --predicate 'sender == "Sandbox" OR eventMessage CONTAINS "Sandbox:"' 2>/dev/null \

@@ -95,7 +95,8 @@ pub fn profile(
          (allow signal (target same-sandbox))\n\
          (allow process-info* (target same-sandbox))\n\
          (allow sysctl-read)\n\
-         (allow file-read-metadata)\n",
+         (allow file-read-metadata)\n\
+         (allow file-read-data (literal \"/\"))\n",
     );
     sb.push_str("(allow mach-lookup");
     for s in MACH_SERVICES {
