@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-1/07-gercek-is-yuku (02–04 ve 06b ertelendi, D-015)
-**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-1/08-cgroup-v2-olcum (02–04, 06b, 07b ertelendi, D-015)
+**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-04 faz-0 faz sonu](reports/2026-12-04-faz-0-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013)
 
@@ -29,7 +29,8 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [05-sdk-c-python](steps/faz-1/05-sdk-c-python.md) | tamam | e327e30 |
 | [06a-paket-geri-alma](steps/faz-1/06a-paket-geri-alma.md) | tamam | da24144 |
 | [06b-kendini-guncelleme](steps/faz-1/06b-kendini-guncelleme.md) | ertelendi | E-5, D-015 |
-| [07-gercek-is-yuku](steps/faz-1/07-gercek-is-yuku.md) | bekliyor | |
+| [07a-medya-hatti-olcum](steps/faz-1/07a-medya-hatti-olcum.md) | tamam | d3f1e38 |
+| [07b-medya-hatti-serveslotd](steps/faz-1/07b-medya-hatti-serveslotd.md) | ertelendi | E-1, E-2 |
 | [08-cgroup-v2-olcum](steps/faz-1/08-cgroup-v2-olcum.md) | bekliyor | |
 | [09-belgeler](steps/faz-1/09-belgeler.md) | bekliyor | |
 | [10-faz1-kapisi](steps/faz-1/10-faz1-kapisi.md) | bekliyor | |
@@ -45,12 +46,6 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Devir notları (son 3)
 
-### faz-1/01-yeni-ad — tamam (283d92d)
-- Ne var: crates/serveslotd, crates/serveslot, crates/serveslot-bench, crates/serveslot-stage; packaging/serveslotd.service; /var/lib/serveslot; SERVESLOT_STATE_DIR, SERVESLOT_BENCH_WORK; include/serveslot.h; demo ikilileri serveslot-demo-*
-- Çalıştır: `bash scripts/check.sh` (12 test), `sudo python3 scripts/systemd_check.py` (9/9)
-- Karar: D-014 Serveslot (Plugslot: .com kumar sitesine yönleniyor). Tarihî rapor/sonuçlar eski adla.
-- Açık: GitHub repo adı değişmedi (proxy 403) → kullanıcıdan beklenen; yerel dizin /home/user/hostslot.
-
 ### faz-1/05-sdk-c-python — tamam (e327e30)
 - Ne var: examples/polyglot/relay.{c,py}; crates/serveslot-stage/tests/polyglot.rs (Rust→C→Python→Rust, gövde denetimi + etiket); scripts/sdk_path.sh; C ABI v1 (ffi.rs: serveslot_last_error, serveslot_event, serveslot_abi_version/version, serveslot_lost); tests/c/abi.c (.so'ya bağlı C programı)
 - Sonraki adımın kullanacağı: `serveslotd` lib (check/start/run); stage sink JSON'unda `bad`, `tags`
@@ -64,4 +59,11 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm: results/2026-12-04-x86-systemd-paket.json (Xeon 4 vCPU, cgroup v1 VM; systemd 255 kapta): 12/12, kötü v2 geri alındı (`crashed (Code(3))`), READY 57 ms
 - Karar: D-017. 06 bölündü: 06b (kendini güncelleme) Edgeslot E-5'i bekliyor (selfupdate `edgeslotd` adını sabit kodluyor).
 - Açık: systemd_check imajı yerelde varsa yeniden kurmuyor (Docker Hub 429).
+
+### faz-1/07a-medya-hatti-olcum — tamam (d3f1e38)
+- Ne var: crates/serveslot-bench/src/pipeline.rs (`pipeline`, `pipe-sink/filter/src` süreçleri); paths.rs `Producer::send_with`; tests/quick.rs hat testi; README tablosu
+- Çalıştır: `target/release/serveslot-bench pipeline --out results/<tarih>-x86-medya-hatti.json` (~6 dk)
+- Ölçüm (results/2026-12-04-x86-medya-hatti.json, Xeon 4 vCPU VM): CPU ms/çerçeve halka 13.7, soket 16.3, gRPC 24.7–26.6, yerinde 13.0; 30 fps p50 13.8/14.3/18.7–24.0 ms; en yüksek hız 84–88 vs 79 fps
+- Karar: 07 bölündü; 07b (serveslotd altında) E-1/E-2'yi bekliyor. Ara rapor: docs/reports/2026-12-05-faz-1-ara.md
+- Açık: en yüksek hızda halka gecikmesi (~185 ms) kuyruk derinliği (8 yuva); iş işlem ağırlıklı.
 

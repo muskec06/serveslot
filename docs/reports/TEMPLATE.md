@@ -1,4 +1,4 @@
-# Hostslot ilerleme raporu — <YYYY-MM-DD> — <faz> <ara|faz sonu>
+# Serveslot ilerleme raporu — <YYYY-MM-DD> — <faz> <ara|faz sonu>
 
 En fazla 40 satır. Ham veri: `python3 scripts/progress.py` ve results/ altındaki son ölçüm.
 
