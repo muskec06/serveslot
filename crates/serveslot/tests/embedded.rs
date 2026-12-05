@@ -189,24 +189,25 @@ fn c_program_uses_the_abi() {
         eprintln!("skipped: needs cc");
         return;
     }
-    // target/<profile>/deps/<test> -> target/<profile>, where libserveslot.so is.
-    let lib_dir = std::env::current_exe()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .to_path_buf();
+    // The test binary lives under target/<profile>/ (deps/ or, with newer
+    // cargo, build/<pkg>/<hash>/); the cdylib is in target/<profile>/.
+    let exe_path = std::env::current_exe().unwrap();
+    let release = exe_path.ancestors().any(|a| a.ends_with("release"));
     // `cargo test` does not always rebuild the cdylib: build it now (the
     // build lock is free while tests run).
     let mut build = Command::new(env!("CARGO"));
     build.args(["build", "-q", "-p", "serveslot", "--lib"]);
-    if lib_dir.ends_with("release") {
+    if release {
         build.arg("--release");
     }
     assert!(build.status().unwrap().success(), "cargo build --lib");
     let lib = format!("libserveslot{}", std::env::consts::DLL_SUFFIX);
-    assert!(lib_dir.join(&lib).exists(), "{lib_dir:?} lacks {lib}");
+    let lib_dir = exe_path
+        .ancestors()
+        .skip(1)
+        .find(|a| a.join(&lib).exists())
+        .unwrap_or_else(|| panic!("no {lib} above {exe_path:?}"))
+        .to_path_buf();
     let d = tmp("cabi");
     relay_slot(&d, 50);
     let man = env!("CARGO_MANIFEST_DIR");
