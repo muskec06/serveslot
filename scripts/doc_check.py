@@ -8,7 +8,7 @@ A block is checked when the line before its ```sh fence is
 The committed tree (HEAD) is cloned to a temp folder and built with
 `cargo build --release` (reusing this checkout's target/ as cache unless
 --fresh). Each block runs with `bash -e` in its own scratch folder holding
-links to the clone's crates/, examples/, scripts/ and the build's target/,
+links to the clone's crates/, examples/, scripts/, sdk/ and the build's target/,
 with target/release first on PATH. Background jobs are killed afterwards.
 usage: python3 scripts/doc_check.py [--fresh] [files...]
 """
@@ -65,7 +65,7 @@ def main():
                 work = tmp / f"block{n}"
                 work.mkdir()
                 os.chmod(work, 0o755)
-                for name in ("crates", "examples", "scripts", "Cargo.toml", "Cargo.lock"):
+                for name in ("crates", "examples", "scripts", "sdk", "Cargo.toml", "Cargo.lock"):
                     (work / name).symlink_to(clone / name)
                 (work / "target").symlink_to(target)
                 p = subprocess.Popen(["bash", "-e", "-c", body + "\nkill $(jobs -p) 2>/dev/null || true\n"],
