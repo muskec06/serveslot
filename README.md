@@ -66,7 +66,27 @@ bash scripts/bench_ipc.sh             # IPC comparison -> results/<date>-x86-ipc
 bash scripts/bench_rakip.sh           # vs gRPC (go-plugin style) -> results/<date>-x86-rakip-kiyas.json
 sudo python3 scripts/docker_compare.py --out results/<date>-x86-docker-kiyas.json   # vs Docker
 bash scripts/bench_wasm.sh            # same filter native vs wasmtime/Extism -> results/<date>-x86-wasm-kiyas*.json
+target/release/serveslot-bench pipeline --out results/<date>-x86-medya-hatti.json   # media pipeline
 ```
+
+Media pipeline (1080p RGB frames, 6.2 MB: source -> native filter -> summary,
+three processes, lossless), measured on a 4-vCPU Xeon VM
+(results/2026-12-04-x86-medya-hatti.json, medians of 3). The work is
+compute-bound, so frame rate barely depends on the transport (79 fps Unix
+socket, 84-88 fps ring and gRPC); the transport shows in CPU and latency:
+
+| per link | CPU ms/frame (3 processes) | p50 latency at 30 fps |
+| --- | --- | --- |
+| Unix stream socket | 16.3 | 14.3 ms |
+| gRPC client stream / unary | 24.7 / 26.6 | 18.7 / 24.0 ms |
+| Edgeslot ring (SDK today, 1 copy) | 13.7 | 13.8 ms |
+| shared memory read in place (0 copies; needs Edgeslot E-2) | 13.0 | 12.5 ms |
+
+The ring paths here use the Edgeslot core ring directly; through
+`serveslotd` manifests, records are still limited to 64 KiB (request E-1,
+`docs/plans/edgeslot-istekleri.md`). At maximum rate the ring paths queue
+up to 8 frames, so their latency there (~185 ms) measures queue depth, not
+the transport.
 
 Manifests use the Edgeslot `slot.toml` format. Each plugin runs as its own
 process; a plugin that dies is restarted alone. Stop with SIGTERM or SIGINT.

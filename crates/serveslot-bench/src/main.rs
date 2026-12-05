@@ -9,6 +9,7 @@
 mod filter_fn;
 mod grpc;
 mod paths;
+mod pipeline;
 mod sys;
 mod wasm;
 
@@ -510,6 +511,10 @@ fn main() -> ExitCode {
         Some("produce") => Some(produce(&args[1..])),
         Some("consume") => Some(consume(&args[1..])),
         Some("wasm") => Some(wasm_cmd(&args[1..])),
+        Some("pipeline") => Some(pipeline::run(&args[1..])),
+        Some("pipe-sink") => Some(pipeline::sink(&args[1..])),
+        Some("pipe-filter") => Some(pipeline::filter(&args[1..])),
+        Some("pipe-src") => Some(pipeline::src(&args[1..])),
         _ => None,
     };
     if let Some(r) = internal {

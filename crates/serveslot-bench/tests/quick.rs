@@ -83,3 +83,26 @@ fn wasm_plumbing_runs() {
         assert!(text.contains(v), "{v} missing:\n{text}");
     }
 }
+
+#[test]
+fn media_pipeline_runs_on_every_path() {
+    let out_file = std::env::temp_dir().join(format!("serveslot-pipe-{}.json", std::process::id()));
+    let out = Command::new(env!("CARGO_BIN_EXE_serveslot-bench"))
+        .args([
+            "pipeline", "--size", "65536", "--frames", "40", "--reps", "1", "--fps", "0,200",
+            "--out",
+        ])
+        .arg(&out_file)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{text}\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let json = std::fs::read_to_string(&out_file).unwrap();
+    let _ = std::fs::remove_file(&out_file);
+    assert!(!json.contains("\"failed\""), "{text}");
+    assert_eq!(json.matches("\"status\": \"ok\"").count(), 12, "{text}");
+}

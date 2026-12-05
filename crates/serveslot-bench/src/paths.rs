@@ -259,21 +259,28 @@ impl Producer {
     }
 
     pub fn send(&mut self, seq: u64) -> io::Result<()> {
+        self.send_with(seq, |b| fill(b, seq))
+    }
+
+    /// Sends record `seq`, written by `write` (the whole record, header
+    /// included) straight into the transport's buffer: the slot itself on
+    /// the ring paths, the private send buffer elsewhere.
+    pub fn send_with(&mut self, seq: u64, write: impl FnOnce(&mut [u8])) -> io::Result<()> {
         match self {
             Producer::Stream(s, buf) => {
-                fill(buf, seq);
+                write(buf);
                 s.write_all(buf)
             }
             Producer::Pipe(f, buf) => {
-                fill(buf, seq);
+                write(buf);
                 f.write_all(buf)
             }
             Producer::Grpc(c, buf) => {
-                fill(buf, seq);
+                write(buf);
                 c.send(buf)
             }
             Producer::Seqpacket(fd, buf) => {
-                fill(buf, seq);
+                write(buf);
                 let n = rustix::net::send(&*fd, buf, SendFlags::empty())?;
                 if n != buf.len() {
                     return Err(io::Error::other("short seqpacket send"));
@@ -289,11 +296,11 @@ impl Producer {
                 });
                 match buf {
                     Some(b) => {
-                        fill(b, seq);
+                        write(b);
                         p.send(b)?;
                     }
                     None => {
-                        p.send_with(p.record_size(), |b| fill(b, seq))?;
+                        p.send_with(p.record_size(), write)?;
                     }
                 }
                 Ok(())
@@ -305,7 +312,7 @@ impl Producer {
                     (seq as u32).wrapping_sub(ack.load(Ordering::SeqCst)) < cap as u32
                 });
                 let off = CTL_LEN as usize + (seq % cap) as usize * *size;
-                m.write_with(off, *size, |b| fill(b, seq));
+                m.write_with(off, *size, write);
                 sys::publish(m.u32_at(CTL_WSEQ), m.u32_at(CTL_CWAIT), seq as u32 + 1);
                 Ok(())
             }
