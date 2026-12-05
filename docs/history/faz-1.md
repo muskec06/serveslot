@@ -1,8 +1,8 @@
 
 
-### faz-1/05-sdk-c-python — tamam (e327e30)
-- Ne var: examples/polyglot/relay.{c,py}; crates/serveslot-stage/tests/polyglot.rs (Rust→C→Python→Rust, gövde denetimi + etiket); scripts/sdk_path.sh; C ABI v1 (ffi.rs: serveslot_last_error, serveslot_event, serveslot_abi_version/version, serveslot_lost); tests/c/abi.c (.so'ya bağlı C programı)
-- Sonraki adımın kullanacağı: `serveslotd` lib (check/start/run); stage sink JSON'unda `bad`, `tags`
-- Çalıştır: `cargo test -p serveslot-stage --test polyglot`, `cargo test -p serveslot`
-- Karar: D-016 SDK dosyaları kopyalanmaz (sabit rev); ABI sürüm 1.
-- Açık: Python eklentisi betiğini ve edgeslot.py'yi slot klasöründe tutmalı (Landlock); ölçüm yapılmadı (Python hızı ölçülmedi).
+### faz-1/06a-paket-geri-alma — tamam (da24144)
+- Ne var: crates/serveslotd/src/package.rs (`command`: keygen/pack/inspect/unpack/install; DEFAULT_ROOT /var/lib/serveslot/slots, DEFAULT_TRUST_DIR /etc/serveslot/trusted); tests/package.rs; systemd_check.py paket + geri alma; docs/SERVER.md "Packages and rollback"
+- Çalıştır: `cargo test -p serveslotd --test package`, `sudo python3 scripts/systemd_check.py` (12/12)
+- Ölçüm: results/2026-12-04-x86-systemd-paket.json (Xeon 4 vCPU, cgroup v1 VM; systemd 255 kapta): 12/12, kötü v2 geri alındı (`crashed (Code(3))`), READY 57 ms
+- Karar: D-017. 06 bölündü: 06b (kendini güncelleme) Edgeslot E-5'i bekliyor (selfupdate `edgeslotd` adını sabit kodluyor).
+- Açık: systemd_check imajı yerelde varsa yeniden kurmuyor (Docker Hub 429).
