@@ -11,6 +11,7 @@ mod filter_fn;
 mod grpc;
 mod paths;
 mod pipeline;
+mod plugin;
 mod sys;
 mod wasm;
 
@@ -525,6 +526,9 @@ fn main() -> ExitCode {
         Some("pipe-sink") => Some(pipeline::sink(&args[1..])),
         Some("pipe-filter") => Some(pipeline::filter(&args[1..])),
         Some("pipe-src") => Some(pipeline::src(&args[1..])),
+        Some("plugin-src") => Some(plugin::src(&args[1..])),
+        Some("plugin-filter") => Some(plugin::filter(&args[1..])),
+        Some("plugin-sink") => Some(plugin::sink(&args[1..])),
         _ => None,
     };
     if let Some(r) = internal {

@@ -102,9 +102,32 @@ processes, lossless, median of 3.
 
 The work is compute-bound, so frame rate differs little; the transport
 shows in CPU and latency. The ring paths use the core ring directly
-(memfds) with credit flow control. A manifest topic with `lossless = true`
-now gives the same flow control. That SDK path (`edgeslot-lossless`) is in
-the pipeline's default set, but this table predates it: not measured yet.
+(memfds) with credit flow control.
+
+### The same pipeline as plugins under serveslotd
+
+`python3 scripts/media_serveslotd.py`; `results/2026-12-05-x86-medya-serveslotd.json`
+(same VM, a day later, median of 3; all rows from one back-to-back run).
+The three stages are plugins under `serveslotd run`, with the default
+sandbox. They are linked by manifest topics with capacity 8 and
+`lossless = true`. Filter and sink read frames in place (`recv_with`). The
+other rows come from `serveslot-bench pipeline` in the same run.
+
+| per link | max fps | CPU ms/frame | p50 latency at 30 fps |
+| --- | --- | --- | --- |
+| Unix stream | 64.0 | 19.8 | 19.0 ms |
+| SDK ring, lossy, copy out (bench credit) | 68.0 | 17.4 | 17.7 ms |
+| SDK lossless topic, in place (memfds direct) | 71.0 | 16.1 | 15.8 ms |
+| **plugins under serveslotd, lossless manifest topics** | **72.1** | **16.3** | **15.7 ms** |
+
+Running under the daemon, in sandboxes, through manifests costs nothing
+measurable here: within run-to-run noise of the direct ring. Against Unix
+sockets it is 18 % less CPU per frame, 13 % more frames per second and
+17 % lower latency. Frames were neither lost nor corrupted. CPU is
+measured differently: for serveslotd from /proc over 3 s in steady state,
+for the other rows by getrusage over the whole run. The VM was slower than
+on 2026-12-04 (Unix stream 64 vs 79 fps), so compare rows within one
+table only.
 
 ## Native code vs WebAssembly
 

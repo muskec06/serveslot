@@ -1,0 +1,180 @@
+{
+ "bench": "media-pipeline-serveslotd",
+ "frame_bytes": 6220800,
+ "reps": 3,
+ "machine": {
+  "arch": "x86_64",
+  "kernel": "6.18.44-fc-v1252",
+  "cpus": 4
+ },
+ "workload": "source fills a 1080p RGB frame -> filter (gain 1.5, native) -> sink (256-bin histogram of every byte, sampled check); three processes; latency = source stamp to summary done",
+ "settings": "serveslotd-lossless: plugins under serveslotd run (default sandbox; as root as nobody), manifest topics capacity 8, lossless = true, filter and sink read in place (recv_with), CPU from /proc over 3 s after 2 s, frames from the sink (max: skip 30, 300 frames; 30 fps: skip 15, 150 frames); others: serveslot-bench pipeline (memfds handed to child processes, getrusage over the run, 300 frames at max), same static binary",
+ "rows": [
+  {
+   "path": "serveslotd-lossless",
+   "fps_target": "max",
+   "median": {
+    "fps": 72.09,
+    "cpu_ms_per_frame": 16.274,
+    "cores": 1.173,
+    "p50_us": 221481.1,
+    "p99_us": 256214.7
+   },
+   "clean": true,
+   "runs": [
+    {
+     "fps": 70.87,
+     "cpu_ms_per_frame": 16.271,
+     "cores": 1.153,
+     "p50_us": 226506.9,
+     "p99_us": 280299.9,
+     "gaps": 0,
+     "bad": 0,
+     "lost": 0,
+     "in_place": true
+    },
+    {
+     "fps": 73.28,
+     "cpu_ms_per_frame": 16.554,
+     "cores": 1.213,
+     "p50_us": 216902.7,
+     "p99_us": 244627.2,
+     "gaps": 0,
+     "bad": 0,
+     "lost": 0,
+     "in_place": true
+    },
+    {
+     "fps": 72.09,
+     "cpu_ms_per_frame": 16.274,
+     "cores": 1.173,
+     "p50_us": 221481.1,
+     "p99_us": 256214.7,
+     "gaps": 0,
+     "bad": 0,
+     "lost": 0,
+     "in_place": true
+    }
+   ]
+  },
+  {
+   "path": "serveslotd-lossless",
+   "fps_target": "30",
+   "median": {
+    "fps": 30.0,
+    "cpu_ms_per_frame": 15.886,
+    "cores": 0.477,
+    "p50_us": 15718.9,
+    "p99_us": 23586.2
+   },
+   "clean": true,
+   "runs": [
+    {
+     "fps": 30.0,
+     "cpu_ms_per_frame": 15.886,
+     "cores": 0.477,
+     "p50_us": 15718.9,
+     "p99_us": 23807.8,
+     "gaps": 0,
+     "bad": 0,
+     "lost": 0,
+     "in_place": true
+    },
+    {
+     "fps": 30.01,
+     "cpu_ms_per_frame": 15.998,
+     "cores": 0.48,
+     "p50_us": 15828.0,
+     "p99_us": 23489.9,
+     "gaps": 0,
+     "bad": 0,
+     "lost": 0,
+     "in_place": true
+    },
+    {
+     "fps": 30.0,
+     "cpu_ms_per_frame": 15.442,
+     "cores": 0.463,
+     "p50_us": 15336.8,
+     "p99_us": 23586.2,
+     "gaps": 0,
+     "bad": 0,
+     "lost": 0,
+     "in_place": true
+    }
+   ]
+  },
+  {
+   "path": "unix-stream",
+   "fps_target": "max",
+   "median": {
+    "fps": 63.95,
+    "p50_us": 43736.9,
+    "p99_us": 53918.4,
+    "cpu_ms_per_frame": 19.832,
+    "cores": 1.268
+   },
+   "clean": true
+  },
+  {
+   "path": "unix-stream",
+   "fps_target": "30",
+   "median": {
+    "fps": 30.05,
+    "p50_us": 18957.9,
+    "p99_us": 28167.6,
+    "cpu_ms_per_frame": 21.142,
+    "cores": 0.635
+   },
+   "clean": true
+  },
+  {
+   "path": "edgeslot-ring",
+   "fps_target": "max",
+   "median": {
+    "fps": 67.95,
+    "p50_us": 232656.7,
+    "p99_us": 252659.0,
+    "cpu_ms_per_frame": 17.424,
+    "cores": 1.186
+   },
+   "clean": true
+  },
+  {
+   "path": "edgeslot-ring",
+   "fps_target": "30",
+   "median": {
+    "fps": 30.05,
+    "p50_us": 17692.8,
+    "p99_us": 26475.8,
+    "cpu_ms_per_frame": 18.307,
+    "cores": 0.55
+   },
+   "clean": true
+  },
+  {
+   "path": "edgeslot-lossless",
+   "fps_target": "max",
+   "median": {
+    "fps": 70.99,
+    "p50_us": 225978.3,
+    "p99_us": 240630.2,
+    "cpu_ms_per_frame": 16.117,
+    "cores": 1.144
+   },
+   "clean": true
+  },
+  {
+   "path": "edgeslot-lossless",
+   "fps_target": "30",
+   "median": {
+    "fps": 30.07,
+    "p50_us": 15816.2,
+    "p99_us": 25328.7,
+    "cpu_ms_per_frame": 16.34,
+    "cores": 0.491
+   },
+   "clean": true
+  }
+ ]
+}

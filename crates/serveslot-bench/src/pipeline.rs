@@ -11,8 +11,7 @@
 //!
 //! Each link is a `paths::Path`: copies per link as `Path::copies` says; the
 //! ring paths use the Edgeslot core ring directly (memfds handed to child
-//! processes), not through serveslotd manifests, whose records stop at
-//! 64 KiB until Edgeslot request E-1 (docs/plans/edgeslot-istekleri.md).
+//! processes). The same stages as plugins under serveslotd: `plugin.rs`.
 //!
 //! `serveslot-bench pipeline [--paths a,b] [--frames N] [--fps F,..] [--reps R]
 //! [--size BYTES] [--quick] [--out f.json]`; `pipe-sink`, `pipe-filter`,

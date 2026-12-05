@@ -13,3 +13,10 @@
 - Ölçüm (results/2026-12-05-x86-gate-faz1.json, Xeon 4 vCPU VM): 6 PASS, 2 PENDING (E-1, E-2); medya hattı halka 14.5 / soket 16.0 / gRPC 23.4–27.3 CPU ms/çerçeve
 - Karar: D-019 (kapı 10a/10b; Faz 2 başlamaz).
 - Açık: halka–soket farkı dar (~%10); ölçüt kırılgan olabilir.
+
+### faz-1/07c-dagitim-olcum — tamam (642d5ae)
+- Ne var: crates/serveslot-bench/src/fanout.rs (`fanout`, `fanout-run`, `fanout-cons`; K tüketiciye kredi, hazır sayacı); pipeline başlangıç yarışı düzeltildi; çocuk süreçler ebeveynle ölür (PDEATHSIG)
+- Çalıştır: `target/release/serveslot-bench fanout --out results/<tarih>-x86-dagitim.json` (~3 dk)
+- Ölçüm (results/2026-12-05-x86-dagitim.json, Xeon 4 vCPU VM, 1 MB): K=4 teslim halka 21 990, yerinde 33 872, soket 3 899, gRPC 3 136 MB/s; CPU s/GB 0.134 / 0.098 / 0.383 / 1.060
+- Karar: ürün anlatısı dağıtım (çok tüketici) üzerine kurulur; README'de ilk tablo.
+- Açık: K=4'te 5 süreç 4 vCPU'yu paylaşıyor.

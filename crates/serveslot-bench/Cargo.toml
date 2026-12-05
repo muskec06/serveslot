@@ -30,3 +30,7 @@ wasmtime = { version = "49", default-features = false, features = ["cranelift", 
 
 [build-dependencies]
 tonic-build = "0.14"
+
+[dev-dependencies]
+serveslotd = { path = "../serveslotd" }
+edgeslotd.workspace = true

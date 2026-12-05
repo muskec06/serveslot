@@ -118,10 +118,20 @@ socket, 84-88 fps ring and gRPC); the transport shows in CPU and latency:
 | shared memory read in place (0 copies, hand-written) | 13.0 | 12.5 ms |
 
 The ring paths here use the Edgeslot core ring directly with credit flow
-control. Through `serveslotd` manifests, records of up to 64 MiB flow, and
-a lossless topic gives the same flow control (`docs/BENCHMARKS.md`). At maximum rate the ring paths queue
-up to 8 frames, so their latency there (~185 ms) measures queue depth, not
-the transport.
+control. At maximum rate they queue up to 8 frames, so their latency there
+(~185 ms) measures queue depth, not the transport.
+
+The same pipeline as three plugins under `serveslotd`, sandboxed, linked by
+`lossless = true` manifest topics and reading frames in place, matches the
+direct ring. Rows are from one back-to-back run on the same VM
+(results/2026-12-05-x86-medya-serveslotd.json, medians of 3; the VM ran
+slower that day):
+
+| per link | max fps | CPU ms/frame | p50 latency at 30 fps |
+| --- | --- | --- | --- |
+| Unix stream socket | 64.0 | 19.8 | 19.0 ms |
+| SDK lossless ring, memfds handed over directly | 71.0 | 16.1 | 15.8 ms |
+| **plugins under serveslotd** | **72.1** | **16.3** | **15.7 ms** |
 
 Manifests use the Edgeslot `slot.toml` format. Each plugin runs as its own
 process; a plugin that dies is restarted alone. Stop with SIGTERM or SIGINT.
