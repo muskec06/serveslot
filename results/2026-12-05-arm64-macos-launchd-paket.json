@@ -4,9 +4,9 @@
  "machine": {
   "system": "macOS 15.8.2",
   "arch": "arm64",
-  "runner": "GitHub Actions 1000006618"
+  "runner": "GitHub Actions 1000006619"
  },
- "run": "https://github.com/muskec06/serveslot/actions/runs/47563914461",
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47564411060",
  "checks": {
   "start: launchd runs serveslotd": true,
   "plugins running (heartbeats)": true,
@@ -29,26 +29,31 @@
  "info": {
   "unified_log_ticker_lines": 13,
   "old_plugins_alive": [],
-  "install_1": "pkg 1 installed into /private/tmp/serveslot-launchd/slots (any, signed: 5628b1cd44382c7f)",
-  "install_2": "pkg 2 installed into /private/tmp/serveslot-launchd/slots (any, signed: 5628b1cd44382c7f); previous 1",
-  "update_json": "{\"event\": \"rolled_back\", \"tried\": \"2\", \"running\": \"1\", \"reason\": \"crashed (Some(Code(3)))\", \"unix_time\": 1796501557}\n",
+  "install_1": "pkg 1 installed into /private/tmp/serveslot-launchd/slots (any, signed: ccaf687f35c8056d)",
+  "install_2": "pkg 2 installed into /private/tmp/serveslot-launchd/slots (any, signed: ccaf687f35c8056d); previous 1",
+  "update_json": "{\"event\": \"rolled_back\", \"tried\": \"2\", \"running\": \"1\", \"reason\": \"crashed (Some(Code(3)))\", \"unix_time\": 1796501855}\n",
   "untrusted": [
    1,
-   "serveslotd install: no trusted keys (*.pub) in /private/tmp/serveslot-launchd/no-keys"
+   "serveslotd install: no valid signature by a trusted key (signed by: ccaf687f35c8056d)"
   ],
-  "rt_install_1": "serveslotd 1 installed into /private/tmp/serveslot-launchd/runtime (any, signed: 5628b1cd44382c7f)",
+  "rt_install_1": "serveslotd 1 installed into /private/tmp/serveslot-launchd/runtime (any, signed: ccaf687f35c8056d)",
   "rt_exe_1": "/private/tmp/serveslot-launchd/runtime/serveslotd/1/serveslotd",
-  "rt_install_2": "serveslotd 2 installed into /private/tmp/serveslot-launchd/runtime (any, signed: 5628b1cd44382c7f); previous 1",
-  "rt_update_json_2": "{\"event\": \"ok\", \"tried\": \"2\", \"running\": \"2\", \"reason\": \"healthy\", \"unix_time\": 1796501569}\n",
+  "rt_install_2": "serveslotd 2 installed into /private/tmp/serveslot-launchd/runtime (any, signed: ccaf687f35c8056d); previous 1",
+  "rt_update_json_2": "{\"event\": \"ok\", \"tried\": \"2\", \"running\": \"2\", \"reason\": \"healthy\", \"unix_time\": 1796501865}\n",
   "rt_exe_2": "/private/tmp/serveslot-launchd/runtime/serveslotd/2/serveslotd",
-  "rt_plugin_gap_ms": 178.8,
-  "rt_install_3": "serveslotd 3 installed into /private/tmp/serveslot-launchd/runtime (any, signed: 5628b1cd44382c7f); previous 2",
-  "rt_update_json_3": "{\"event\": \"rolled_back\", \"tried\": \"3\", \"running\": \"2\", \"reason\": \"the new runtime stopped during its trial\", \"unix_time\": 1796501573}\n",
+  "rt_plugin_gap_ms": 64.3,
+  "rt_install_3": "serveslotd 3 installed into /private/tmp/serveslot-launchd/runtime (any, signed: ccaf687f35c8056d); previous 2",
+  "rt_update_json_3": "{\"event\": \"rolled_back\", \"tried\": \"3\", \"running\": \"2\", \"reason\": \"the new runtime stopped during its trial\", \"unix_time\": 1796501869}\n",
   "rt_runs": [
    1,
    2
   ],
   "rt_exe_3": "/private/tmp/serveslot-launchd/runtime/serveslotd/2/serveslotd",
-  "serveslotd_log_tail": "veslotd: ticker Running { pid: 4355 } (restarts 0)\nserveslotd: crasher Backoff (restarts 0)\nserveslotd: crasher Running { pid: 4374 } (restarts 1)\nserveslotd: crasher Backoff (restarts 1)\nserveslotd: crasher Running { pid: 4405 } (restarts 2)\nserveslotd: crasher Backoff (restarts 2)\nserveslotd: crasher Running { pid: 4432 } (restarts 3)\nserveslotd: crasher Backoff (restarts 3)\nserveslotd: runtime 2: healthy, kept\nserveslotd: crasher Running { pid: 4595 } (restarts 4)\nserveslotd: crasher Failed(\"5 consecutive failures, last: Code(1)\") (restarts 4)\nserveslotd: runtime 2 -> 3 (serveslotd 3-bad): restarting\nserveslotd: runtime 3: on trial for 3 s\nerror: Not a directory (os error 20)\nserveslotd: runtime 3: the new runtime stopped during its trial; rolling back to 2\nserveslotd: beat Running { pid: 4720 } (restarts 0)\nserveslotd: crasher Running { pid: 4721 } (restarts 0)\nserveslotd: fast Running { pid: 4722 } (restarts 0)\nserveslotd: pkg Running { pid: 4723 } (restarts 0)\nserveslotd: ticker Running { pid: 4724 } (restarts 0)\nserveslotd: crasher Backoff (restarts 0)\nserveslotd: crasher Running { pid: 4747 } (restarts 1)\nserveslotd: crasher Backoff (restarts 1)\nserveslotd: crasher Running { pid: 4777 } (restarts 2)\nserveslotd: crasher Backoff (restarts 2)\nserveslotd: crasher Running { pid: 4804 } (restarts 3)\nserveslotd: crasher Backoff (restarts 3)\nserveslotd: crasher Running { pid: 4851 } (restarts 4)\nserveslotd: crasher Failed(\"5 consecutive failures, last: Code(1)\") (restarts 4)\n"
+  "serveslotd_log_tail": "ts 0)\nserveslotd: pkg Running { pid: 5514 } (restarts 0)\nserveslotd: ticker Running { pid: 5515 } (restarts 0)\nserveslotd: crasher Backoff (restarts 0)\nserveslotd: crasher Running { pid: 5533 } (restarts 1)\nserveslotd: crasher Backoff (restarts 1)\nserveslotd: crasher Running { pid: 5562 } (restarts 2)\nserveslotd: crasher Backoff (restarts 2)\nserveslotd: crasher Running { pid: 5711 } (restarts 3)\nserveslotd: crasher Backoff (restarts 3)\nserveslotd: runtime 2: healthy, kept\nserveslotd: crasher Running { pid: 5766 } (restarts 4)\nserveslotd: crasher Failed(\"5 consecutive failures, last: Code(1)\") (restarts 4)\nserveslotd: runtime 2 -> 3 (serveslotd 3-bad): restarting\nserveslotd: runtime 3: on trial for 3 s\nerror: Not a directory (os error 20)\nserveslotd: runtime 3: the new runtime stopped during its trial; rolling back to 2\nserveslotd: beat Running { pid: 5899 } (restarts 0)\nserveslotd: crasher Running { pid: 5900 } (restarts 0)\nserveslotd: fast Running { pid: 5901 } (restarts 0)\nserveslotd: pkg Running { pid: 5903 } (restarts 0)\nserveslotd: ticker Running { pid: 5905 } (restarts 0)\nserveslotd: crasher Backoff (restarts 0)\nserveslotd: crasher Running { pid: 5928 } (restarts 1)\nserveslotd: crasher Backoff (restarts 1)\nserveslotd: crasher Running { pid: 5948 } (restarts 2)\nserveslotd: crasher Backoff (restarts 2)\nserveslotd: crasher Running { pid: 5985 } (restarts 3)\nserveslotd: crasher Backoff (restarts 3)\nserveslotd: crasher Running { pid: 6032 } (restarts 4)\nserveslotd: stopping\n",
+  "rt_plugin_gap_ms_runs": {
+   "47563914461": 178.8,
+   "47564411060": 64.3
+  },
+  "rt_plugin_gap_note": "debug build, GitHub Actions macos-15 VM, measured from unified log timestamps (last line of old plugin process to 'tick 0' of the new one); two runs, noisy"
  }
 }
