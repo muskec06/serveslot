@@ -80,10 +80,29 @@ producer writes each record K times; on the shared ring it writes it once.
 | Unix stream sockets | 3 899 | 0.383 |
 | gRPC client streams | 3 136 | 1.060 |
 | Edgeslot ring (SDK today, each consumer copies out) | 21 990 | 0.134 |
-| shared memory read in place (needs Edgeslot E-2) | 33 872 | 0.098 |
+| shared memory read in place (hand-written; not yet the SDK path) | 33 872 | 0.098 |
 
 With one consumer the ring moves 1.8x a Unix socket; with four, 5.6x (8.7x
 in place) and 7-11x gRPC. `serveslot-bench fanout` reproduces it.
+
+Lossless topics (`lossless = true`) read in place through the SDK
+(`Subscriber::recv_with`). One producer, one consumer, maximum rate, same VM
+(results/2026-12-05-x86-ipc-kayipsiz.json, medians of 3; the consumer sums
+every 8-byte word):
+
+| 4 MB records | MB/s | CPU s per GB |
+| --- | --- | --- |
+| Unix stream socket | 3 999 | 0.428 |
+| Edgeslot ring, lossy, consumer copies out | 6 269 | 0.230 |
+| shared memory read in place (hand-written) | 10 231 | 0.159 |
+| **SDK lossless topic, `recv_with` (0 copies)** | **11 065** | **0.152** |
+
+A consumer that scans every byte with a slow loop sees less of this. In
+`scripts/large_records.py`, under `serveslotd`, copying the record out first
+is faster on this VM: 1 327 vs 940 MB/s at 4 MiB. A Unix socket reaches
+1 171 MB/s there. With `lossless = true` nothing is lost either way, while
+a lossy ring dropped 1 014 records at 4 MiB × 400/s
+(results/2026-12-05-x86-kayipsiz.json).
 
 Media pipeline (1080p RGB frames, 6.2 MB: source -> native filter -> summary,
 three processes, lossless), measured on a 4-vCPU Xeon VM
@@ -96,12 +115,11 @@ socket, 84-88 fps ring and gRPC); the transport shows in CPU and latency:
 | Unix stream socket | 16.3 | 14.3 ms |
 | gRPC client stream / unary | 24.7 / 26.6 | 18.7 / 24.0 ms |
 | Edgeslot ring (SDK today, 1 copy) | 13.7 | 13.8 ms |
-| shared memory read in place (0 copies; needs Edgeslot E-2) | 13.0 | 12.5 ms |
+| shared memory read in place (0 copies, hand-written) | 13.0 | 12.5 ms |
 
 The ring paths here use the Edgeslot core ring directly with credit flow
-control; through `serveslotd` manifests, records up to 64 MiB flow
-(`docs/BENCHMARKS.md`), but lossless delivery waits for request E-2
-(`docs/plans/edgeslot-istekleri.md`). At maximum rate the ring paths queue
+control. Through `serveslotd` manifests, records of up to 64 MiB flow, and
+a lossless topic gives the same flow control (`docs/BENCHMARKS.md`). At maximum rate the ring paths queue
 up to 8 frames, so their latency there (~185 ms) measures queue depth, not
 the transport.
 

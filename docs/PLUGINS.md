@@ -32,17 +32,23 @@ record_size = 4096              # bytes, up to 64 MiB
 topic = "camera/clean"
 record_size = 4096
 capacity = 64                   # ring slots (power of two, 2..1024); only the publisher sets it
+lossless = true                 # wait for the slowest subscriber instead of dropping (publisher only)
 
 [health]
 stable_seconds = 30             # a new installed version must run this long, or it is rolled back
 ```
 
 One publisher per topic; any number of subscribers. A subscriber reads
-from the newest record on; a slow subscriber loses old records (counted as
-`lost`) rather than slowing the publisher. Size the ring (`capacity`) for
+from the newest record on. By default a slow subscriber loses old records
+(counted as `lost`) rather than slowing the publisher. With `lossless =
+true`, the publisher instead waits for the slowest subscriber. Such a
+subscriber reads records in place, without a copy: Rust
+`Subscriber::recv_with(|bytes| ..)`. Under the C and Python SDKs, which
+still speak protocol 3, it reads lossy. A subscriber that exits or crashes
+stops holding back the publisher. A subscriber installed while serveslotd
+runs reads lossy until serveslotd restarts. Size the ring (`capacity`) for
 the bursts a subscriber must absorb; `record_size × capacity` is at most
-1 GiB. A lossless mode, where the publisher waits for the slowest
-subscriber, is planned (Edgeslot request E-2). The full field reference is
+1 GiB. The full field reference is
 Edgeslot's `docs/MANIFEST.md` (same format, pinned rev); `serveslotd check
 <folder>` validates every manifest in a folder.
 

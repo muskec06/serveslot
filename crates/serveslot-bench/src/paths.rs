@@ -38,19 +38,25 @@ pub enum Path {
     /// (0 copies). Not in the SDK: the upper bound a zero-copy read API
     /// would give.
     ShmInplace,
+    /// Edgeslot product API, lossless topic (E-2): the producer fills the
+    /// slot in place (`send_with`) and waits for the consumer through the
+    /// ring's own cursors; the consumer reads in place (`recv_with`, 0
+    /// copies). No bench-side credit.
+    RingLossless,
     /// gRPC, one unary call per record (go-plugin's usual call).
     GrpcUnary,
     /// gRPC client-streaming call (best case for gRPC).
     GrpcStream,
 }
 
-pub const ALL: [Path; 6] = [
+pub const ALL: [Path; 7] = [
     Path::UnixStream,
     Path::UnixSeqpacket,
     Path::Pipe,
     Path::RingCopy,
     Path::Ring,
     Path::ShmInplace,
+    Path::RingLossless,
 ];
 
 /// Competitor paths (faz-0/03a): run with `--paths`.
@@ -65,6 +71,7 @@ impl Path {
             Path::RingCopy => "edgeslot-ring-copy",
             Path::Ring => "edgeslot-ring",
             Path::ShmInplace => "shm-inplace",
+            Path::RingLossless => "edgeslot-lossless",
             Path::GrpcUnary => "grpc-unary",
             Path::GrpcStream => "grpc-stream",
         }
@@ -80,7 +87,7 @@ impl Path {
             Path::UnixStream | Path::UnixSeqpacket | Path::Pipe => "2 (user->kernel->user)",
             Path::RingCopy => "2 (buf->shm->buf)",
             Path::Ring => "1 (shm->buf)",
-            Path::ShmInplace => "0",
+            Path::ShmInplace | Path::RingLossless => "0",
             Path::GrpcUnary | Path::GrpcStream => {
                 ">=4 (buf->message, encode->frame, user->kernel->user, decode)"
             }
@@ -142,6 +149,16 @@ pub fn topic_info(size: usize) -> TopicInfo {
         capacity,
         ring_len: layout::ring_len(record_size, capacity) as u64,
         signal_len: layout::SIGNAL_LEN as u64,
+        ..TopicInfo::default()
+    }
+}
+
+/// A lossless topic with one cursor slot; the consumer holds cursor 0.
+pub fn lossless_info(size: usize) -> TopicInfo {
+    TopicInfo {
+        lossless: true,
+        signal_len: layout::SIGNAL_LEN_LOSSLESS as u64,
+        ..topic_info(size)
     }
 }
 
@@ -177,6 +194,18 @@ pub fn setup(path: Path, size: usize) -> io::Result<Setup> {
             let child = vec![ring.try_clone()?, sig.try_clone()?, ctl.try_clone()?];
             (vec![ring, sig, ctl], child)
         }
+        Path::RingLossless => {
+            let info = lossless_info(size);
+            let ring = memfd("ring", info.ring_len)?;
+            let sig = memfd("signal", info.signal_len)?;
+            rustix::io::pwrite(
+                &sig,
+                &1u32.to_le_bytes(),
+                layout::SIGNAL_OFF_NCURSORS as u64,
+            )?;
+            let child = vec![ring.try_clone()?, sig.try_clone()?];
+            (vec![ring, sig], child)
+        }
         Path::ShmInplace => {
             let cap = topic_info(size).capacity as u64;
             let ring = memfd("inplace", CTL_LEN + cap * size as u64)?;
@@ -207,6 +236,7 @@ pub enum Producer {
         cap: u64,
         size: usize,
     },
+    Lossless(Publisher),
     Grpc(crate::grpc::GrpcClient, Vec<u8>),
 }
 
@@ -237,6 +267,16 @@ impl Producer {
                     cap: info.capacity as u64,
                     buf: (path == Path::RingCopy).then_some(buf),
                 }
+            }
+            Path::RingLossless => {
+                let mut it = fds.into_iter();
+                let mut p = Publisher::from_fds(
+                    it.next().unwrap(),
+                    it.next().unwrap(),
+                    lossless_info(size),
+                )?;
+                p.set_send_timeout(Some(Duration::from_secs(5)));
+                Producer::Lossless(p)
             }
             Path::ShmInplace => {
                 let cap = topic_info(size).capacity as u64;
@@ -305,6 +345,10 @@ impl Producer {
                 }
                 Ok(())
             }
+            Producer::Lossless(p) => {
+                p.send_with(p.record_size(), write)?;
+                Ok(())
+            }
             Producer::Inplace { m, cap, size } => {
                 let (ack, pwait) = (m.u32_at(CTL_ACK), m.u32_at(CTL_PWAIT));
                 let cap = *cap;
@@ -337,6 +381,7 @@ pub enum Consumer {
         size: usize,
         next: u64,
     },
+    Lossless(Subscriber),
     Grpc(crate::grpc::GrpcServer, usize),
 }
 
@@ -361,6 +406,18 @@ impl Consumer {
                     buf,
                     next: 0,
                 }
+            }
+            Path::RingLossless => {
+                let info = TopicInfo {
+                    cursor: Some(0),
+                    ..lossless_info(size)
+                };
+                let mut it = fds.into_iter();
+                Consumer::Lossless(Subscriber::from_fds(
+                    it.next().unwrap(),
+                    it.next().unwrap(),
+                    info,
+                )?)
             }
             Path::ShmInplace => {
                 let cap = topic_info(size).capacity as u64;
@@ -420,6 +477,13 @@ impl Consumer {
                 *next += 1;
                 sys::publish(ctl.u32_at(CTL_ACK), ctl.u32_at(CTL_PWAIT), *next as u32);
                 Ok(Some(r))
+            }
+            Consumer::Lossless(s) => {
+                let r = s.recv_with_timeout(Duration::from_secs(5), |b| f(b, sys::now_ns()));
+                if s.lost() > 0 {
+                    return Err(io::Error::other(format!("lossless: lost {}", s.lost())));
+                }
+                Ok(r)
             }
             Consumer::Inplace { m, cap, size, next } => {
                 let (wseq, cwait) = (m.u32_at(CTL_WSEQ), m.u32_at(CTL_CWAIT));

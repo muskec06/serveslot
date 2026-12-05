@@ -104,7 +104,7 @@ fn media_pipeline_runs_on_every_path() {
     let json = std::fs::read_to_string(&out_file).unwrap();
     let _ = std::fs::remove_file(&out_file);
     assert!(!json.contains("\"failed\""), "{text}");
-    assert_eq!(json.matches("\"status\": \"ok\"").count(), 12, "{text}");
+    assert_eq!(json.matches("\"status\": \"ok\"").count(), 14, "{text}");
 }
 
 #[test]

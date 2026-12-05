@@ -39,7 +39,7 @@ of 3; with K = 4 the 5 processes share 4 vCPUs.
 | Unix stream (producer writes K times) | 4603 | 4503 | 3899 | 0.383 |
 | gRPC stream (K streams) | 2047 | 2651 | 3136 | 1.060 |
 | Edgeslot ring, subscribers copy out | 8415 | 15771 | 21990 | 0.134 |
-| shared memory read in place (E-2) | 9558 | 22483 | 33872 | 0.098 |
+| shared memory read in place (hand-written) | 9558 | 22483 | 33872 | 0.098 |
 
 MB/s counts every consumer's copy (K × records × size). Socket delivery
 stays flat because the producer's K writes are the bottleneck; the ring's
@@ -47,22 +47,43 @@ grows with K because the record is written once.
 
 ## Large records through serveslotd
 
-`python3 scripts/large_records.py`; `results/2026-12-05-x86-buyuk-kayit.json`.
-The same `serveslot-stage` binaries, source → sink at a fixed rate, as
-plugins under `serveslotd` (manifest topic, capacity 8) and as two plain
-processes over a Unix socket; CPU of both processes over 5 s.
+`python3 scripts/large_records.py`; `results/2026-12-05-x86-kayipsiz.json`.
+The same `serveslot-stage` binaries run source → sink, as plugins under
+`serveslotd` and as two plain processes over a Unix socket. The manifest
+topic has capacity 8. The source writes each record in place. The sink
+checks every byte with a byte loop, and latency is taken after that pass.
+The rate is fixed, or as fast as the slower side allows. CPU is that of
+both processes over 5 s.
 
-| record, rate | serveslotd ring: CPU, p50 / p99 | Unix socket: CPU, p50 / p99 |
+| record, rate | ring, lossy (copy out) | lossless, in place | lossless, copy out | Unix socket |
+| --- | --- | --- | --- | --- |
+| 1 MiB, 400/s: CPU ms/rec, p99 | 0.94, 1.3 ms | 1.05, 1.3 ms | 0.95, 1.2 ms | 1.22, 1.8 ms |
+| 4 MiB, 100/s: CPU ms/rec, p99 | 4.0, 5.8 ms | 5.5, 6.4 ms | 4.0, 4.9 ms | 5.2, 7.8 ms |
+| 4 MiB, 400/s | 1 014 records lost | 0 lost (source slowed to 1 004 MB/s) | 0 lost, 1 317 MB/s | 0 lost, 1 155 MB/s |
+| 1 MiB, full speed: MB/s | — | 1 108 | 1 541 | 1 242 |
+| 4 MiB, full speed: MB/s | — | 940 | 1 327 | 1 171 |
+
+A lossless topic loses nothing. A lossy ring drops records once the sink
+falls behind. With this byte-by-byte sink, reading in place is slower than
+copying the record out first. A likely cause, not profiled: the record was just
+written by another core, and `memcpy` may fetch those cache lines faster
+than the byte loop does. An in-process test without the fresh writes
+shows in place faster. A
+sink that reads 8-byte words is the other way round. In the IPC benchmark
+(`results/2026-12-05-x86-ipc-kayipsiz.json`, one consumer, maximum rate),
+`edgeslot-lossless` (SDK `recv_with`, 0 copies) moves 11 065 MB/s at 4 MB:
+
+| 4 MB records | MB/s | CPU s/GB |
 | --- | --- | --- |
-| 1 MiB, 100/s | 10.2 %, 0.34 / 0.86 ms | 12.6 %, 0.44 / 1.00 ms |
-| 1 MiB, 400/s | 38.8 %, 0.29 / 0.46 ms | 48.6 %, 0.37 / 0.98 ms |
-| 4 MiB, 100/s | 38.6 %, 1.1 / 3.2 ms | 46.6 %, 1.2 / 2.5 ms |
-| 4 MiB, 400/s | 127 %, 703 records lost | 122 %, 3.4 / 6.0 ms, none lost |
+| Unix stream | 3 999 | 0.428 |
+| Edgeslot ring, lossy, copy out | 6 269 | 0.230 |
+| shared memory in place (hand-written) | 10 231 | 0.159 |
+| SDK lossless topic, `recv_with` | 11 065 | 0.152 |
 
-Most CPU is the stages' own work (fill and read every byte); the ring
-saves about 20 % of it while the sink keeps up. At 4 MiB × 400/s the sink
-falls behind: the ring (lossy by design today) drops records, a socket
-slows the source instead. A lossless mode (E-2) is needed for that case.
+So both read modes stay in the SDK: `recv_with` (in place) and `recv`
+(copy out). Measure your own consumer to choose. At full speed the queue
+fills all 8 slots, so ring latency there is queue depth, not transport
+time.
 
 ## A media pipeline
 
@@ -81,8 +102,9 @@ processes, lossless, median of 3.
 
 The work is compute-bound, so frame rate differs little; the transport
 shows in CPU and latency. The ring paths use the core ring directly
-(memfds) with credit flow control, which manifests do not offer yet (E-2);
-reading in place is not in the SDK yet either.
+(memfds) with credit flow control. A manifest topic with `lossless = true`
+now gives the same flow control. That SDK path (`edgeslot-lossless`) is in
+the pipeline's default set, but this table predates it: not measured yet.
 
 ## Native code vs WebAssembly
 
@@ -133,5 +155,5 @@ lost (1.1 %), none corrupted.
 - Bare metal (all numbers are from one VM).
 - ARM64 servers, macOS, Windows.
 - cgroup v2 timings (the v2 run is emulated).
-- Zero-copy reads and a lossless mode through the SDK (E-2).
+- Fan-out (K consumers) through the SDK's lossless topic.
 - Extism and wasmtime in the media pipeline.

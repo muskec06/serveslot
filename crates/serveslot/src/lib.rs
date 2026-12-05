@@ -146,6 +146,8 @@ impl Host {
                             capacity: t.capacity,
                             ring_len: t.ring_len,
                             signal_len: t.signal_len,
+                            lossless: t.lossless,
+                            cursor: None,
                         },
                     },
                 );

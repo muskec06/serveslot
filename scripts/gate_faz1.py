@@ -13,9 +13,10 @@ Criteria (docs/steps/faz-1/10*.md):
      at 30 fps than the Unix socket and gRPC (serveslot-bench pipeline);
   6. the commands in the docs run on a clean clone (scripts/doc_check.py);
   7. records above 64 KiB through serveslotd manifests (Edgeslot E-1);
-  8. zero-copy reads through the product API, lossless mode (Edgeslot E-2).
-A criterion that needs an Edgeslot core change not yet made is "pending";
-the gate passes only when every criterion passes.
+  8. zero-copy reads through the product API, lossless mode (Edgeslot E-2):
+     nothing lost, and at full speed more MB/s than a Unix socket
+     (scripts/large_records.py).
+The gate passes only when every criterion passes.
 
 usage: sudo python3 scripts/gate_faz1.py [--out results/<date>-x86-gate-faz1.json] [--quick]
 """
@@ -103,11 +104,30 @@ def main():
         "status": "pass" if r.returncode == 0 else "fail",
         "summary": (r.stdout.strip().splitlines() or [""])[-1]}
 
-    plan = "docs/plans/edgeslot-istekleri.md"
+    r = sh(["cargo", "test", "-q", "--release", "-p", "serveslot-stage", "--test", "large", "--",
+            "four_mib_records_flow_under_serveslotd"], capture_output=True, text=True)
     crit["7 records > 64 KiB through manifests"] = {
-        "status": "pending", "needs": f"Edgeslot E-1 ({plan}); steps faz-1/02, 07b"}
-    crit["8 zero-copy read through the product API"] = {
-        "status": "pending", "needs": f"Edgeslot E-2 ({plan}); step faz-1/03"}
+        "status": "pass" if r.returncode == 0 else "fail",
+        "test": "serveslot-stage/large four_mib_records_flow_under_serveslotd (4 MiB, capacity 4)"}
+
+    r = sh(["cargo", "test", "-q", "--release", "-p", "serveslot-stage", "--test", "large", "--",
+            "lossless_topic_at_full_speed_loses_nothing"], capture_output=True, text=True)
+    big = TMP / "large-records.json"
+    sh([sys.executable, "scripts/large_records.py", "--out", big], stdout=subprocess.DEVNULL)
+    rows = json.loads(big.read_text())["rows"] if big.exists() else []
+    row = {(x["mode"], x["size"], x["rate"]): x for x in rows}
+    checks = {"lossless test (1 MiB, full speed, 0 lost)": r.returncode == 0}
+    for size in (1 << 20, 4 << 20):
+        so = row.get(("unix-socket", size, 0))
+        ll = [row.get((m, size, 0)) for m in ("serveslotd-lossless", "serveslotd-lossless-copy")]
+        checks[f"{size >> 20} MiB full speed: lossless 0 lost, 0 bad, faster read mode > socket MB/s"] = bool(
+            so and all(ll) and all(x["lost"] == 0 and x["bad"] == 0 for x in ll)
+            and max(x["mb_per_s"] for x in ll) > so["mb_per_s"])
+        paced = row.get(("serveslotd-lossless", size, 400))
+        checks[f"{size >> 20} MiB 400/s: lossless 0 lost"] = bool(paced and paced["lost"] == 0)
+    crit["8 zero-copy read through the product API, lossless mode"] = {
+        "status": "pass" if all(checks.values()) else "fail", "checks": checks,
+        "full_speed": {f"{m} {s >> 20} MiB": x["mb_per_s"] for (m, s, rt), x in row.items() if rt == 0}}
 
     status = [c["status"] for c in crit.values()]
     verdict = "passed" if all(s == "pass" for s in status) else (

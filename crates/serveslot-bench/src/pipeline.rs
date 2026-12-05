@@ -27,11 +27,12 @@ use crate::{filter_fn, sys};
 
 /// 1920 x 1080 x 3 bytes (RGB24).
 pub const FRAME_1080P: usize = 1920 * 1080 * 3;
-const DEFAULT_PATHS: [Path; 6] = [
+const DEFAULT_PATHS: [Path; 7] = [
     Path::UnixStream,
     Path::RingCopy,
     Path::Ring,
     Path::ShmInplace,
+    Path::RingLossless,
     Path::GrpcUnary,
     Path::GrpcStream,
 ];

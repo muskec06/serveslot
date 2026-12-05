@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Large records through serveslotd vs a Unix socket (faz-1/02).
+"""Large records through serveslotd vs a Unix socket (faz-1/02, 03).
 
 The same static serveslot-stage binaries move 1 MiB and 4 MiB records at a
-fixed rate from a source to a sink: once as plugins under `serveslotd run`
-(manifest topic with capacity 8: the shared-memory ring, Edgeslot E-1), once
-as two plain processes over a Unix stream socket. Measured over 5 s after a
+fixed rate from a source to a sink: as plugins under `serveslotd run`
+(manifest topic with capacity 8: the shared-memory ring, Edgeslot E-1),
+lossy and lossless (Edgeslot E-2: the source waits for the sink, which reads
+records in place), and as two plain processes over a Unix stream socket. Measured over 5 s after a
 1 s warm-up: CPU of both processes (from /proc), records lost (the ring is
 lossy without credit; a socket blocks instead), latency p50/p99 (sink).
 
@@ -27,7 +28,7 @@ import docker_compare as dc  # noqa: E402  (build())
 
 TICK = os.sysconf("SC_CLK_TCK")
 SIZES = [1 << 20, 4 << 20]
-RATES = [100, 400]
+RATES = [100, 400, 0]  # records/s; 0 = as fast as the slower side allows
 SECS = 5
 
 
@@ -57,12 +58,16 @@ def measure(d, size, rate, n, stage):
     while not res.exists() and time.time() < end:
         time.sleep(0.1)
     r = json.loads(res.read_text()) if res.exists() else {}
+    span = (r.get("last_unix_ms", 0) - r.get("first_unix_ms", 0)) / 1e3
+    thr = (n - 1) / span if span > 0 else 0
+    per_s = rate or thr
     return {"cpu_percent": round((c1 - c0) / TICK / (t1 - t0) * 100, 1),
-            "cpu_ms_per_record": round((c1 - c0) / TICK / ((t1 - t0) * rate) * 1e3, 3),
+            "cpu_ms_per_record": round((c1 - c0) / TICK / ((t1 - t0) * per_s) * 1e3, 3) if per_s else None,
+            "records_per_s": round(thr, 1), "mb_per_s": round(thr * size / 1e6, 1),
             "lost": r.get("lost"), "bad": r.get("bad"), "p50_us": r.get("p50_us"), "p99_us": r.get("p99_us")}
 
 
-def run_serveslot(bins, size, rate, n):
+def run_serveslot(bins, size, rate, n, lossless=False, copy=False):
     with tempfile.TemporaryDirectory() as t:
         d = Path(t)
         os.chmod(d, 0o755)
@@ -71,9 +76,10 @@ def run_serveslot(bins, size, rate, n):
         (d / "out").mkdir()
         os.chmod(d / "out", 0o777)
         for name, args, topic in (
-            ("src", ["src", str(size), str(1_000_000 // rate), "--topic", "big"],
-             f'[[publish]]\ntopic = "big"\nrecord_size = {size}\ncapacity = 8\n'),
-            ("sink", ["sink", str(size), str(n), str(d / "out/r.json"), "--topic", "big"],
+            ("src", ["src", str(size), str(1_000_000 // rate if rate else 0), "--topic", "big"],
+             f'[[publish]]\ntopic = "big"\nrecord_size = {size}\ncapacity = 8\n'
+             + ("lossless = true\n" if lossless else "")),
+            ("sink", ["sink", str(size), str(n), str(d / "out/r.json"), "--topic", "big"] + (["--copy"] if copy else []),
              f'[needs]\nwrite = ["{d / "out"}"]\n\n[[subscribe]]\ntopic = "big"\nrecord_size = {size}\n')):
             (d / "slots" / name).mkdir(parents=True)
             (d / "slots" / name / "slot.toml").write_text(
@@ -96,7 +102,7 @@ def run_socket(bins, size, rate, n):
         (d / "out").mkdir()
         sock = str(d / "s.sock")
         sink = subprocess.Popen([str(stage), "sink", str(size), str(n), str(d / "out/r.json"), "--socket", sock])
-        src = subprocess.Popen([str(stage), "src", str(size), str(1_000_000 // rate), "--socket", sock])
+        src = subprocess.Popen([str(stage), "src", str(size), str(1_000_000 // rate if rate else 0), "--socket", sock])
         try:
             return measure(d, size, rate, n, stage)
         finally:
@@ -113,18 +119,23 @@ def main():
     rows = []
     for size in SIZES:
         for rate in RATES:
-            n = rate * (SECS + 3)
-            for mode, fn in (("serveslotd-ring", run_serveslot), ("unix-socket", run_socket)):
+            n = rate * (SECS + 3) if rate else (20000 if size <= 1 << 20 else 6000)
+            for mode, fn in (("serveslotd-ring", run_serveslot),
+                             ("serveslotd-lossless", lambda *x: run_serveslot(*x, lossless=True)),
+                             ("serveslotd-lossless-copy", lambda *x: run_serveslot(*x, lossless=True, copy=True)),
+                             ("unix-socket", run_socket)):
+                if rate == 0 and mode == "serveslotd-ring":
+                    continue  # a lossy ring at full speed measures loss, not transfer
                 r = fn(bins, size, rate, n)
                 r.update(mode=mode, size=size, rate=rate)
                 rows.append(r)
-                print(f"{mode:<16} {size >> 20} MiB {rate:>4}/s  cpu {r['cpu_percent']:>6}%  "
-                      f"{r['cpu_ms_per_record']:>7} ms/rec  lost {r['lost']}  bad {r['bad']}  "
+                print(f"{mode:<25} {size >> 20} MiB {rate or 'max':>4}/s  {r['mb_per_s']:>7} MB/s  cpu {r['cpu_percent']:>6}%  "
+                      f"{r['cpu_ms_per_record']} ms/rec  lost {r['lost']}  bad {r['bad']}  "
                       f"p50 {r['p50_us']} us  p99 {r['p99_us']} us", flush=True)
     out = {"bench": "large-records", "machine": {"arch": platform.machine(), "kernel": platform.release(),
                                                  "cpus": os.cpu_count()},
-           "workload": f"serveslot-stage src -> sink, fixed rate, {SECS} s CPU window after 1 s; the source fills every byte, the sink reads every byte",
-           "settings": "serveslotd-ring: plugins under serveslotd (default sandbox; as root the plugins run as nobody), topic capacity 8, lossy ring; unix-socket: the same binaries as plain processes over a Unix stream socket",
+           "workload": f"serveslot-stage src -> sink, fixed rate, {SECS} s CPU window after 1 s; the source fills every byte, the sink reads every byte (latency taken after the read pass)",
+           "settings": "serveslotd-ring: plugins under serveslotd (default sandbox; as root the plugins run as nobody), topic capacity 8, lossy ring, the source writes in place (send_with), the sink copies each record out; serveslotd-lossless: the same with lossless = true, the sink reads in place (recv_with, zero copy); serveslotd-lossless-copy: lossless, the sink copies each record out first (--copy); unix-socket: the same binaries as plain processes over a Unix stream socket",
            "rows": rows}
     if a.out:
         Path(a.out).write_text(json.dumps(out, indent=1) + "\n")
