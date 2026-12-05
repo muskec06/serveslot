@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-1/10-faz1-kapisi (02–04, 06b, 07b ertelendi, D-015)
-**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** Edgeslot E-1/E-2 bekleniyor → faz-1/02 (sonra 03, 04, 06b, 07b, 10b). Çekirdeksiz adım kalmadı.
+**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-04 faz-0 faz sonu](reports/2026-12-04-faz-0-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013)
 
@@ -33,25 +33,20 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [07b-medya-hatti-serveslotd](steps/faz-1/07b-medya-hatti-serveslotd.md) | ertelendi | E-1, E-2 |
 | [08-cgroup-v2-olcum](steps/faz-1/08-cgroup-v2-olcum.md) | tamam | 7742db2 |
 | [09-belgeler](steps/faz-1/09-belgeler.md) | tamam | 7061632 |
-| [10-faz1-kapisi](steps/faz-1/10-faz1-kapisi.md) | bekliyor | |
+| [10a-faz1-ara-kapi](steps/faz-1/10a-faz1-ara-kapi.md) | tamam | 802e5da |
+| [10b-faz1-kapisi](steps/faz-1/10b-faz1-kapisi.md) | bekliyor | 02–04, 06b, 07b sonrası |
 
 Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Kullanıcıdan beklenen
 - GitHub repo adını `hostslot` → `serveslot` yapmak (Settings → General → Repository name); oturum proxy'si repo ayarı yazamıyor (D-014). Eski adres yönlendirir.
-- Edgeslot'ta etkin oturum varken çekirdek istekleri (docs/plans/edgeslot-istekleri.md) bekliyor; eşgüdüm kullanıcıda.
+- Edgeslot çekirdek istekleri E-1..E-5 (docs/plans/edgeslot-istekleri.md): Edgeslot'ta başka oturum etkin; ya o oturuma sıraya alınmalı ya da bu oturuma çekirdekte çalışma izni verilmeli. Kalan tüm Faz 1 adımları buna bağlı.
+- Faz 2 (macOS) için deneme makinesi: Mac (Remote Control) ya da ücretli CI (docs/plans/faz-2-taslak.md).
 - Kararlar devredildi (2026-12-04). Lisans/yayın sonra (D-001); marka tescili araştırması kullanıcıda.
 
 ## Denenip alınmayanlar (en fazla 5 satır; eskiler history'ye)
 
 ## Devir notları (son 3)
-
-### faz-1/07a-medya-hatti-olcum — tamam (d3f1e38)
-- Ne var: crates/serveslot-bench/src/pipeline.rs (`pipeline`, `pipe-sink/filter/src` süreçleri); paths.rs `Producer::send_with`; tests/quick.rs hat testi; README tablosu
-- Çalıştır: `target/release/serveslot-bench pipeline --out results/<tarih>-x86-medya-hatti.json` (~6 dk)
-- Ölçüm (results/2026-12-04-x86-medya-hatti.json, Xeon 4 vCPU VM): CPU ms/çerçeve halka 13.7, soket 16.3, gRPC 24.7–26.6, yerinde 13.0; 30 fps p50 13.8/14.3/18.7–24.0 ms; en yüksek hız 84–88 vs 79 fps
-- Karar: 07 bölündü; 07b (serveslotd altında) E-1/E-2'yi bekliyor. Ara rapor: docs/reports/2026-12-05-faz-1-ara.md
-- Açık: en yüksek hızda halka gecikmesi (~185 ms) kuyruk derinliği (8 yuva); iş işlem ağırlıklı.
 
 ### faz-1/08-cgroup-v2-olcum — tamam (7742db2)
 - Ne var: scripts/cgroup_v2_check.py (qemu + Debian 13 bulut imajı, cloud-init), scripts/vm/cgroup_v2_test.sh (VM içi denetimler); serveslot-stage `hog`, `spin`
@@ -66,4 +61,11 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Çalıştır: `python3 scripts/doc_check.py` (3/3)
 - Karar: belgeler İngilizce; manifest başvurusu Edgeslot docs/MANIFEST.md'ye yönlendirilir (kopya yok).
 - Açık: sdk_path.sh artık sembolik bağdan çağrılabiliyor (readlink -f).
+
+### faz-1/10a-faz1-ara-kapi — tamam (802e5da)
+- Ne var: scripts/gate_faz1.py (8 ölçüt; çekirdeğe bağlı olanlar "pending"); docs/steps/faz-1/10b; docs/plans/faz-2-taslak.md; rapor docs/reports/2026-12-05-faz-1-ara-kapi.md
+- Çalıştır: `sudo python3 scripts/gate_faz1.py` (~25 dk)
+- Ölçüm (results/2026-12-05-x86-gate-faz1.json, Xeon 4 vCPU VM): 6 PASS, 2 PENDING (E-1, E-2); medya hattı halka 14.5 / soket 16.0 / gRPC 23.4–27.3 CPU ms/çerçeve
+- Karar: D-019 (kapı 10a/10b; Faz 2 başlamaz).
+- Açık: halka–soket farkı dar (~%10); ölçüt kırılgan olabilir.
 
