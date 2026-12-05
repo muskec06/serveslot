@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-1/06b serveslotd kendini güncelleme (çekirdek bu repoda, D-023). Sonra 10b.
-**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-1/10b Faz 1 kapısı (ölçüt 5'e serveslotd medya hattı eklenecek).
+**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-05 faz-1 ara (2)](reports/2026-12-05-faz-1-ara-2.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013)
 
@@ -28,7 +28,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [04-gunluk-kancasi](steps/faz-1/04-gunluk-kancasi.md) | tamam | 67de85b |
 | [05-sdk-c-python](steps/faz-1/05-sdk-c-python.md) | tamam | e327e30 |
 | [06a-paket-geri-alma](steps/faz-1/06a-paket-geri-alma.md) | tamam | da24144 |
-| [06b-kendini-guncelleme](steps/faz-1/06b-kendini-guncelleme.md) | bekliyor | |
+| [06b-kendini-guncelleme](steps/faz-1/06b-kendini-guncelleme.md) | tamam | c71431a |
 | [07a-medya-hatti-olcum](steps/faz-1/07a-medya-hatti-olcum.md) | tamam | d3f1e38 |
 | [07c-dagitim-olcum](steps/faz-1/07c-dagitim-olcum.md) | tamam | 642d5ae |
 | [07b-medya-hatti-serveslotd](steps/faz-1/07b-medya-hatti-serveslotd.md) | tamam | 3d853d6 |
@@ -47,6 +47,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Devir notları (son 3)
 
+### faz-1/06b-kendini-guncelleme — tamam (c71431a)
+- Ne var: serveslotd lib.rs `run_with_runtime(dir, cfg, stop, runtime_root, log)` + `exec_self`; main.rs `--runtime-root`; packaging/serveslotd-runtime.conf (drop-in, `current` bağlantısından başlatır); tests/runtime_update.rs; systemd_check.py çalışma zamanı bölümü
+- Sonraki adımın kullanacağı: `sudo python3 scripts/systemd_check.py` 16 ölçüt (kapı ölçütü olarak kullanılabilir)
+- Çalıştır: `cargo test -p serveslotd --test runtime_update -- --nocapture`
+- Ölçüm: systemd altında eklenti kesintisi 28.6–30.4 ms (3 koşu), aynı pid, 0 yeniden başlatma; çöken sürüm 1 systemd yeniden başlatmasıyla geri alındı (x86 4 vCPU VM; results/2026-12-05-x86-systemd-check.json)
+- Karar: D-025
+- Açık: eklentiler devredilmiyor, durdurulup yeniden başlıyor; ilk açılıştaki geri almada exec başarısız olursa kötü ikili çalışmaya devam eder (uç durum)
+
 ### faz-1/04-gunluk-kancasi — tamam (67de85b)
 - Ne var: serveslot-core logfile.rs (`LineSink`, `RotatingLog::pump(src, sink)`), supervisor `Config.line_sink`; serveslotd systemd.rs `journal_sink()`; LogFollower kaldırıldı
 - Sonraki adımın kullanacağı: `Config { line_sink: Some(LineSink::new(|name, line| ..)), .. }` (gömülü kip de kullanabilir)
@@ -61,11 +69,3 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Çalıştır: `bash scripts/check.sh` (99 test yeşil); `python3 scripts/doc_check.py` 3/3
 - Karar: D-023 (D-003/015/016/021'in yerine). Ortam değişkenleri SERVESLOT_*, paket imza etiketi `serveslot .slot v1`; bench yol adları `ring`, `ring-copy`, `ring-lossless`.
 - Açık: edgeslotd CLI'sini çalıştıran çekirdek testleri (check_cli, install, live_update, package, rollback, runtime_update, supervisor) alınmadı; serveslotd testleri paket/geri almayı kapsıyor, supervisor testi 04/06b'de serveslotd'ye taşınmalı.
-
-### faz-1/07b-medya-hatti-serveslotd — tamam (3d853d6)
-- Ne var: crates/serveslot-bench/src/plugin.rs (`plugin-src/filter/sink`, kayıpsız konu, yerinde okuma); scripts/media_serveslotd.py; tests/media_plugins.rs; rapor docs/reports/2026-12-05-faz-1-ara-2.md
-- Sonraki adımın kullanacağı: `python3 scripts/media_serveslotd.py --out ...` satırı `serveslotd-lossless` (10b ölçüt 5)
-- Çalıştır: `python3 scripts/media_serveslotd.py --out results/<tarih>-x86-medya-serveslotd.json` (~8 dk)
-- Ölçüm (results/2026-12-05-x86-medya-serveslotd.json, Xeon 4 vCPU VM, aynı koşu): serveslotd 72.1 fps / 16.3 CPU ms/çerçeve / 30 fps p50 15.7 ms; doğrudan kayıpsız 71.0 / 16.1 / 15.8; soket 64.0 / 19.8 / 19.0
-- Karar: yok (daemon+sanal alan ek maliyeti gürültü içinde).
-- Açık: CPU ölçüm yöntemi farklı (/proc penceresi vs getrusage); VM bugün 07a'dan yavaş.
