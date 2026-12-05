@@ -247,3 +247,12 @@ pub fn probe_mount_namespace() -> bool {
     }
     matches!(cmd.spawn(), Err(e) if e.raw_os_error() == Some(SUPPORTED))
 }
+
+/// PDEATHSIG stops plugins with the runtime on Linux: nothing to record.
+pub fn record_plugin(_dir: &std::path::Path, _pid: Pid) {}
+
+pub fn forget_plugin(_dir: &std::path::Path) {}
+
+pub fn stop_leftover(_dir: &std::path::Path) -> Option<u32> {
+    None
+}

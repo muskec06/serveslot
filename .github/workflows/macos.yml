@@ -35,6 +35,11 @@ jobs:
         run: |
           set -o pipefail
           cargo test -p serveslot-core --no-fail-fast 2>&1 | tee core-tests.txt
+      - name: launchd check (serveslotd as a LaunchDaemon)
+        if: always()
+        run: |
+          cargo build -p serveslotd
+          sudo python3 scripts/launchd_check.py --bin target/debug/serveslotd --out launchd-check.json
       - name: Build probe (each crate, errors as annotations)
         if: always()
         continue-on-error: true
@@ -49,3 +54,4 @@ jobs:
           path: |
             macos-build.json
             core-tests.txt
+            launchd-check.json

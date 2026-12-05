@@ -129,3 +129,61 @@ pub fn probe_mount_namespace() -> bool {
 pub fn probe_net_namespace() -> bool {
     false
 }
+
+// ---- leftover plugins of a runtime that was killed --------------------------
+//
+// Without PDEATHSIG a plugin outlives a runtime killed with SIGKILL. Each
+// plugin's main pid and start time are recorded in its state folder; the
+// next runtime stops that process group before starting the plugin again.
+// The start time guards against a reused pid.
+
+const PID_FILE: &str = "pid";
+
+/// `(pgid, start seconds, start microseconds)` of a live process.
+#[allow(unsafe_code)]
+fn identity(pid: u32) -> Option<(u32, u64, u64)> {
+    // SAFETY: all-zero is valid for this plain C struct; the kernel writes
+    // at most the given size.
+    let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
+    let size = std::mem::size_of::<libc::proc_bsdinfo>() as i32;
+    let n = unsafe {
+        libc::proc_pidinfo(
+            pid as i32,
+            libc::PROC_PIDTBSDINFO,
+            0,
+            (&mut info as *mut libc::proc_bsdinfo).cast(),
+            size,
+        )
+    };
+    (n == size).then_some((info.pbi_pgid, info.pbi_start_tvsec, info.pbi_start_tvusec))
+}
+
+/// Records a started plugin (its main pid leads its process group).
+pub fn record_plugin(dir: &std::path::Path, pid: Pid) {
+    let raw = pid.as_raw_nonzero().get() as u32;
+    if let Some((_, sec, usec)) = identity(raw) {
+        let _ = std::fs::write(dir.join(PID_FILE), format!("{raw} {sec} {usec}\n"));
+    }
+}
+
+/// Forgets a plugin that was stopped or reaped.
+pub fn forget_plugin(dir: &std::path::Path) {
+    let _ = std::fs::remove_file(dir.join(PID_FILE));
+}
+
+/// Stops the process group of a plugin left running by a previous runtime;
+/// returns its pid.
+pub fn stop_leftover(dir: &std::path::Path) -> Option<u32> {
+    let text = std::fs::read_to_string(dir.join(PID_FILE)).ok()?;
+    forget_plugin(dir);
+    let mut it = text.split_whitespace().map(|v| v.parse::<u64>().ok());
+    let (pid, sec, usec) = (it.next()??, it.next()??, it.next()??);
+    let pid = u32::try_from(pid).ok()?;
+    let (pgid, s, u) = identity(pid)?;
+    if pgid != pid || s != sec || u != usec {
+        return None; // pid reused by something else
+    }
+    let p = Pid::from_raw(pid as i32)?;
+    rustix::process::kill_process_group(p, rustix::process::Signal::KILL).ok()?;
+    Some(pid)
+}

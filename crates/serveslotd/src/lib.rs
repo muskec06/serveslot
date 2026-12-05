@@ -2,6 +2,7 @@
 //! `serveslot-core`. Everything `serveslotd run` does is
 //! here so it can be tested in-process.
 
+pub mod launchd;
 pub mod package;
 pub mod systemd;
 
@@ -95,7 +96,7 @@ pub fn run_with_runtime(
     let mut runtime = runtime.map(|(rt, _)| rt);
     let mut cfg = cfg;
     if cfg.line_sink.is_none() {
-        cfg.line_sink = systemd::journal_sink();
+        cfg.line_sink = systemd::journal_sink().or_else(launchd::syslog_sink);
     }
     let (mut sup, warnings) = start(dir, cfg)?;
     for w in warnings {

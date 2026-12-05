@@ -24,8 +24,8 @@ use crate::limits::{self, Mode, Prepared};
 use crate::logfile::{LineSink, RotatingLog};
 use crate::manifest::{Loaded, Net};
 use crate::platform::child::{
-    become_subreaper, cloexec_pipe, mark_inherited_cloexec, probe_mount_namespace,
-    probe_net_namespace, protect_from_oom_killer, ChildSetup,
+    become_subreaper, cloexec_pipe, forget_plugin, mark_inherited_cloexec, probe_mount_namespace,
+    probe_net_namespace, protect_from_oom_killer, record_plugin, stop_leftover, ChildSetup,
 };
 
 /// Supervisor settings.
@@ -291,6 +291,12 @@ impl Supervisor {
         let name = loaded.manifest.name.clone();
         let work = self.cfg.state_dir.join(&name).join("work");
         fs::create_dir_all(&work)?;
+        // A plugin a killed runtime left behind (macOS has no PDEATHSIG).
+        if let Some(pid) = stop_leftover(&self.cfg.state_dir.join(&name)) {
+            eprintln!(
+                "serveslotd: {name}: stopped plugin process {pid} left by a previous runtime"
+            );
+        }
         if let Some(uid) = self.isolation.uid {
             let gid = run_as_gid(self.cfg.run_as);
             rustix::fs::chown(
@@ -422,6 +428,7 @@ impl Supervisor {
             }
             let _ = rustix::process::kill_process_group(pid, Signal::KILL);
             s.dead_groups.push(pid);
+            forget_plugin(&self.cfg.state_dir.join(&s.loaded.manifest.name));
         }
         s.state = State::Stopped;
     }
@@ -592,6 +599,7 @@ impl Supervisor {
         };
         match spawn_plugin(&env, slot) {
             Ok(pid) => {
+                record_plugin(&self.cfg.state_dir.join(&slot.loaded.manifest.name), pid);
                 slot.pid = Some(pid);
                 slot.started = Instant::now();
                 slot.oom_before = limits::oom_kills(&slot.prepared);
@@ -636,6 +644,7 @@ impl Supervisor {
         let cfg = &self.cfg;
         let slot = &mut self.slots[i];
         let pid = slot.pid.take().expect("running slot has a pid");
+        forget_plugin(&cfg.state_dir.join(&slot.loaded.manifest.name));
         // The plugin is its process group: clear out anything it left behind.
         let _ = rustix::process::kill_process_group(pid, Signal::KILL);
         slot.dead_groups.push(pid);

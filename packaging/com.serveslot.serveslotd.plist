@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Serveslot plugin host as a macOS launchd daemon (docs/SERVER.md).
+     Install: sudo cp com.serveslot.serveslotd.plist /Library/LaunchDaemons/
+              sudo launchctl bootstrap system /Library/LaunchDaemons/com.serveslot.serveslotd.plist
+     KeepAlive restarts serveslotd when it exits; plugins it left running
+     are stopped by the next serveslotd (macOS has no PDEATHSIG).
+     Plugin output also goes to the unified log (SERVESLOT_SYSLOG=1):
+     log show --predicate 'process == "serveslotd"' -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.serveslot.serveslotd</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/local/bin/serveslotd</string>
+        <string>run</string>
+        <string>/usr/local/var/serveslot/slots</string>
+        <string>--state-dir</string>
+        <string>/usr/local/var/serveslot/state</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>SERVESLOT_SYSLOG</key>
+        <string>1</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>1</integer>
+    <!-- SIGTERM, then SIGKILL after this long; serveslotd stops plugins itself. -->
+    <key>ExitTimeOutSeconds</key>
+    <integer>30</integer>
+    <key>StandardOutPath</key>
+    <string>/usr/local/var/log/serveslotd.log</string>
+    <key>StandardErrorPath</key>
+    <string>/usr/local/var/log/serveslotd.log</string>
+</dict>
+</plist>
