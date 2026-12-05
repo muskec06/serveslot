@@ -6,6 +6,7 @@
 //! Each measurement runs in a fresh consumer process that spawns its own
 //! producer, so CPU time and peak RSS belong to that run alone.
 
+mod fanout;
 mod filter_fn;
 mod grpc;
 mod paths;
@@ -507,11 +508,20 @@ fn wasm_cmd(args: &[String]) -> Result<(), String> {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if matches!(
+        args.first().map(String::as_str),
+        Some("produce" | "pipe-src" | "pipe-filter" | "fanout-cons")
+    ) {
+        sys::die_with_parent();
+    }
     let internal = match args.first().map(String::as_str) {
         Some("produce") => Some(produce(&args[1..])),
         Some("consume") => Some(consume(&args[1..])),
         Some("wasm") => Some(wasm_cmd(&args[1..])),
         Some("pipeline") => Some(pipeline::run(&args[1..])),
+        Some("fanout") => Some(fanout::run(&args[1..])),
+        Some("fanout-run") => Some(fanout::run_one(&args[1..])),
+        Some("fanout-cons") => Some(fanout::cons(&args[1..])),
         Some("pipe-sink") => Some(pipeline::sink(&args[1..])),
         Some("pipe-filter") => Some(pipeline::filter(&args[1..])),
         Some("pipe-src") => Some(pipeline::src(&args[1..])),

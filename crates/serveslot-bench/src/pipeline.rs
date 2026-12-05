@@ -56,7 +56,7 @@ fn usage_line(stage: &str, u: &sys::Usage) -> String {
 }
 
 /// Spawns `exe <args> <child fds>` with stdout piped.
-fn spawn(args: &[&str], setup: paths::Setup) -> Result<(Child, Vec<std::os::fd::OwnedFd>), String> {
+fn spawn(args: &[&str], setup: paths::Setup) -> Result<Child, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let child = Command::new(exe)
         .args(args)
@@ -65,7 +65,7 @@ fn spawn(args: &[&str], setup: paths::Setup) -> Result<(Child, Vec<std::os::fd::
         .spawn()
         .map_err(|e| e.to_string())?;
     drop(setup.child_fds);
-    Ok((child, setup.mine))
+    Ok(child)
 }
 
 /// Waits for a stage child; returns its stdout (errors if it failed).
@@ -115,9 +115,13 @@ pub fn filter(args: &[String]) -> Result<(), String> {
     };
     let path = Path::from_name(path_s).ok_or("unknown path")?;
     let (size, n): (usize, u64) = (parse(size_s, "size")?, parse(n_s, "n")?);
-    let setup = paths::setup(path, size).map_err(|e| e.to_string())?;
-    let (child, mine) = spawn(&["pipe-src", path_s, size_s, n_s, interval_s], setup)?;
-    let mut input = Consumer::open(path, size, mine).map_err(|e| e.to_string())?;
+    let mut setup = paths::setup(path, size).map_err(|e| e.to_string())?;
+    // Subscribe before the source exists: a ring subscriber starts at the
+    // newest record, so one opened late could miss records the source wrote
+    // while it waits for credit (deadlock).
+    let mut input =
+        Consumer::open(path, size, std::mem::take(&mut setup.mine)).map_err(|e| e.to_string())?;
+    let child = spawn(&["pipe-src", path_s, size_s, n_s, interval_s], setup)?;
     let mut out = Producer::open(path, size, fds(f)?).map_err(|e| e.to_string())?;
     let u0 = sys::usage();
     for seq in 0..n {
@@ -150,9 +154,10 @@ pub fn sink(args: &[String]) -> Result<(), String> {
     };
     let path = Path::from_name(path_s).ok_or("unknown path")?;
     let (size, n): (usize, u64) = (parse(size_s, "size")?, parse(n_s, "n")?);
-    let setup = paths::setup(path, size).map_err(|e| e.to_string())?;
-    let (child, mine) = spawn(&["pipe-filter", path_s, size_s, n_s, interval_s], setup)?;
-    let mut input = Consumer::open(path, size, mine).map_err(|e| e.to_string())?;
+    let mut setup = paths::setup(path, size).map_err(|e| e.to_string())?;
+    let mut input =
+        Consumer::open(path, size, std::mem::take(&mut setup.mine)).map_err(|e| e.to_string())?;
+    let child = spawn(&["pipe-filter", path_s, size_s, n_s, interval_s], setup)?;
     let u0 = sys::usage();
     let mut lat = Vec::with_capacity(n as usize);
     let (mut first, mut last) = (0u64, 0u64);

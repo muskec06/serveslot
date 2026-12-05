@@ -106,3 +106,28 @@ fn media_pipeline_runs_on_every_path() {
     assert!(!json.contains("\"failed\""), "{text}");
     assert_eq!(json.matches("\"status\": \"ok\"").count(), 12, "{text}");
 }
+
+#[test]
+fn fan_out_delivers_to_every_consumer() {
+    let out = Command::new(env!("CARGO_BIN_EXE_serveslot-bench"))
+        .args([
+            "fanout",
+            "--size",
+            "64k",
+            "--records",
+            "300",
+            "--reps",
+            "1",
+            "--consumers",
+            "1,3",
+        ])
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success() && !text.contains("failed"),
+        "{text}\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(text.lines().count(), 1 + 4 * 2, "{text}");
+}

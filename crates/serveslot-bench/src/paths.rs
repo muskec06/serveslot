@@ -127,7 +127,7 @@ const CTL_WSEQ: usize = 8; // records published (shm-inplace only)
 const CTL_CWAIT: usize = 12; // consumer sleeps on WSEQ
 const CTL_LEN: u64 = 4096;
 
-fn memfd(name: &str, len: u64) -> io::Result<OwnedFd> {
+pub fn memfd(name: &str, len: u64) -> io::Result<OwnedFd> {
     let fd = rustix::fs::memfd_create(name, MemfdFlags::CLOEXEC)?;
     rustix::fs::ftruncate(&fd, len)?;
     Ok(fd)

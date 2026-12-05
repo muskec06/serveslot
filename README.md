@@ -67,7 +67,23 @@ bash scripts/bench_rakip.sh           # vs gRPC (go-plugin style) -> results/<da
 sudo python3 scripts/docker_compare.py --out results/<date>-x86-docker-kiyas.json   # vs Docker
 bash scripts/bench_wasm.sh            # same filter native vs wasmtime/Extism -> results/<date>-x86-wasm-kiyas*.json
 target/release/serveslot-bench pipeline --out results/<date>-x86-medya-hatti.json   # media pipeline
+target/release/serveslot-bench fanout --out results/<date>-x86-dagitim.json         # one producer, K consumers
 ```
+
+Fan-out, where Serveslot is strongest: one producer, every record to K
+consumer processes, 1 MB records, lossless, same 4-vCPU Xeon VM
+(results/2026-12-05-x86-dagitim.json, medians of 3). A socket or gRPC
+producer writes each record K times; on the shared ring it writes it once.
+
+| delivered, K = 4 consumers | MB/s | CPU s per GB delivered |
+| --- | --- | --- |
+| Unix stream sockets | 3 899 | 0.383 |
+| gRPC client streams | 3 136 | 1.060 |
+| Edgeslot ring (SDK today, each consumer copies out) | 21 990 | 0.134 |
+| shared memory read in place (needs Edgeslot E-2) | 33 872 | 0.098 |
+
+With one consumer the ring moves 1.8x a Unix socket; with four, 5.6x (8.7x
+in place) and 7-11x gRPC. `serveslot-bench fanout` reproduces it.
 
 Media pipeline (1080p RGB frames, 6.2 MB: source -> native filter -> summary,
 three processes, lossless), measured on a 4-vCPU Xeon VM

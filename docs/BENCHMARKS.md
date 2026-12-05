@@ -26,6 +26,25 @@ carry 1 MiB messages with default buffers. Below 64 KiB the advantage is
 smaller: see `results/2026-12-04-x86-ipc-kiyas.json` (all sizes from 4 KiB).
 gRPC: tonic 0.14 over a Unix socketpair, 64 MiB max message, adaptive window.
 
+## One producer, many consumers
+
+`target/release/serveslot-bench fanout`; `results/2026-12-05-x86-dagitim.json`.
+One producer process fills each 1 MB record once; K consumer processes
+each receive every record and read every byte; lossless (sockets and gRPC
+by backpressure, shared paths by credit from the slowest consumer). Median
+of 3; with K = 4 the 5 processes share 4 vCPUs.
+
+| path | K = 1 MB/s | K = 2 | K = 4 | CPU s/GB, K = 4 |
+| --- | --- | --- | --- | --- |
+| Unix stream (producer writes K times) | 4603 | 4503 | 3899 | 0.383 |
+| gRPC stream (K streams) | 2047 | 2651 | 3136 | 1.060 |
+| Edgeslot ring, subscribers copy out | 8415 | 15771 | 21990 | 0.134 |
+| shared memory read in place (E-2) | 9558 | 22483 | 33872 | 0.098 |
+
+MB/s counts every consumer's copy (K × records × size). Socket delivery
+stays flat because the producer's K writes are the bottleneck; the ring's
+grows with K because the record is written once.
+
 ## A media pipeline
 
 `target/release/serveslot-bench pipeline`;

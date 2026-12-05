@@ -96,6 +96,12 @@ pub fn raw(fd: &OwnedFd) -> String {
     fd.as_raw_fd().to_string()
 }
 
+/// A child process of the benchmark: die with the parent, so a failed
+/// consumer never leaves its producer blocked on credit forever.
+pub fn die_with_parent() {
+    let _ = rustix::process::set_parent_process_death_signal(Some(rustix::process::Signal::KILL));
+}
+
 /// Takes ownership of an fd number passed on the command line.
 pub fn take(arg: &str) -> io::Result<OwnedFd> {
     let n = arg
