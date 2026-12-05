@@ -31,7 +31,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [05b-macos-c-python-sdk](steps/faz-2/05b-macos-c-python-sdk.md) | tamam | 97b958a |
 | [06a-macos-servis](steps/faz-2/06a-macos-servis.md) | tamam | a82a6bf |
 | [06b-macos-paket-guncelleme](steps/faz-2/06b-macos-paket-guncelleme.md) | tamam | 5574adc |
-| [07a-macos-ipc-kiyas](steps/faz-2/07a-macos-ipc-kiyas.md) | tamam | HASH |
+| [07a-macos-ipc-kiyas](steps/faz-2/07a-macos-ipc-kiyas.md) | tamam | add2e42 |
 | [07b-macos-hat-wasm-kiyas](steps/faz-2/07b-macos-hat-wasm-kiyas.md) | bekliyor | |
 | [08-faz2-kapisi](steps/faz-2/08-faz2-kapisi.md) | bekliyor | |
 
@@ -45,7 +45,7 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Devir notları (son 3)
 
-### faz-2/07a-macos-ipc-kiyas — tamam (HASH)
+### faz-2/07a-macos-ipc-kiyas — tamam (add2e42)
 - Ne var: serveslot-bench macOS'ta (sys.rs `socket_pair`/`pipe`/`sockbuf`, POSIX shm, ulock, seqpacket atlanır); CI `bench` işi (elle tetiklenir); docs/BENCHMARKS.md "macOS (Apple Silicon)"
 - Sonraki adımın kullanacağı: macos.yml `bench` işi (07b medya hattı/Wasm adımlarını buna ekler); `SERVESLOT_BENCH_SOCKBUF`
 - Çalıştır: `gh api -X POST repos/muskec06/serveslot/actions/workflows/macos.yml/dispatches -f ref=<dal>`
