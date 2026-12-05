@@ -11,4 +11,4 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-rustix = { version = "1.1.6", features = ["net", "fs"] }
+rustix = { version = "1.1.6", features = ["net", "fs", "thread", "time"] }

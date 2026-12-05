@@ -7,8 +7,8 @@ use std::mem::MaybeUninit;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 
 use rustix::net::{
-    RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, ReturnFlags, SendAncillaryBuffer,
-    SendAncillaryMessage, SendFlags,
+    RecvAncillaryBuffer, RecvAncillaryMessage, ReturnFlags, SendAncillaryBuffer,
+    SendAncillaryMessage,
 };
 
 use crate::msg::{Msg, MAX_FRAME};
@@ -18,12 +18,7 @@ pub const MAX_FDS: usize = 4;
 
 /// Creates a connected control socket pair (both ends close-on-exec).
 pub fn pair() -> io::Result<(OwnedFd, OwnedFd)> {
-    Ok(rustix::net::socketpair(
-        rustix::net::AddressFamily::UNIX,
-        rustix::net::SocketType::SEQPACKET,
-        rustix::net::SocketFlags::CLOEXEC,
-        None,
-    )?)
+    crate::platform::control_pair()
 }
 
 /// Sends one message with `fds` attached.
@@ -39,7 +34,7 @@ pub fn send(sock: impl AsFd, msg: &Msg, fds: &[BorrowedFd<'_>]) -> io::Result<()
             &sock,
             &[IoSlice::new(&bytes)],
             &mut control,
-            SendFlags::NOSIGNAL,
+            crate::platform::SEND_FLAGS,
         ) {
             Err(rustix::io::Errno::INTR) => continue,
             r => break r?,
@@ -61,7 +56,7 @@ pub fn recv(sock: impl AsFd) -> io::Result<Option<(Msg, Vec<OwnedFd>)>> {
             &sock,
             &mut [IoSliceMut::new(&mut buf)],
             &mut control,
-            RecvFlags::CMSG_CLOEXEC,
+            crate::platform::RECV_FLAGS,
         ) {
             Err(rustix::io::Errno::INTR) => continue,
             r => break r?,

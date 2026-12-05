@@ -11,7 +11,7 @@ Faz 1 kapısı (10b) geçmeden başlanmaz. Adım dosyaları 10b'de bu taslaktan 
 | No | Adım | Not |
 | --- | --- | --- |
 | 01 | macos-ortam | deneme makinesi, araç zinciri, `cargo test` çalışıyor mu (derleme açık hata vermeli) |
-| 02 | platform-arayuzu | çekirdekte Linux'a özgü kod arayüz arkasına (memfd, futex, Landlock, seccomp, cgroup) |
+| 02 | platform-arayuzu (02a proto+sdk, 02b çekirdek) | çekirdekte Linux'a özgü kod arayüz arkasına (memfd, futex, Landlock, seccomp, cgroup) |
 | 03 | macos-bellek-ve-sinyal | shm_open/mmap + SCM_RIGHTS fd geçişi; futex yerine `os_sync_wait_on_address` (macOS 14.4+) ya da `__ulock` |
 | 04 | macos-sandbox | Seatbelt (`sandbox_init`) profili manifestten; yetki = fd ilkesi korunur |
 | 05 | macos-sinirlar | cgroup yok: RLIMIT + `task_policy`; çökme izolasyonu testi |

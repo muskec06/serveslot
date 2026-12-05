@@ -23,7 +23,8 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | Adım | Durum | Commit |
 | --- | --- | --- |
 | [01-macos-ortam](steps/faz-2/01-macos-ortam.md) | tamam | e2ef2f0 |
-| [02-platform-arayuzu](steps/faz-2/02-platform-arayuzu.md) | bekliyor | |
+| [02a-platform-arayuzu-proto-sdk](steps/faz-2/02a-platform-arayuzu-proto-sdk.md) | tamam | (bu commit) |
+| [02b-platform-arayuzu-cekirdek](steps/faz-2/02b-platform-arayuzu-cekirdek.md) | bekliyor | |
 | [03-macos-bellek-ve-sinyal](steps/faz-2/03-macos-bellek-ve-sinyal.md) | bekliyor | |
 | [04-macos-sandbox](steps/faz-2/04-macos-sandbox.md) | bekliyor | |
 | [05-macos-sinirlar](steps/faz-2/05-macos-sinirlar.md) | bekliyor | |

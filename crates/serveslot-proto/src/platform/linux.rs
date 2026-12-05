@@ -1,0 +1,63 @@
+//! Linux: `SOCK_SEQPACKET` socket pairs, sealed memfds and futexes.
+
+use std::io;
+use std::os::fd::OwnedFd;
+use std::sync::atomic::AtomicU32;
+use std::time::Duration;
+
+use rustix::fs::{MemfdFlags, SealFlags};
+use rustix::net::{RecvFlags, SendFlags};
+use rustix::thread::futex;
+
+/// Flags for every `sendmsg` on a control socket: no `SIGPIPE` when the
+/// peer is gone (the call fails with `EPIPE` instead).
+pub const SEND_FLAGS: SendFlags = SendFlags::NOSIGNAL;
+
+/// Flags for every `recvmsg` on a control socket: received fds are
+/// close-on-exec from the start.
+pub const RECV_FLAGS: RecvFlags = RecvFlags::CMSG_CLOEXEC;
+
+/// A connected pair of control sockets that keep message boundaries; both
+/// ends close-on-exec.
+pub fn control_pair() -> io::Result<(OwnedFd, OwnedFd)> {
+    Ok(rustix::net::socketpair(
+        rustix::net::AddressFamily::UNIX,
+        rustix::net::SocketType::SEQPACKET,
+        rustix::net::SocketFlags::CLOEXEC,
+        None,
+    )?)
+}
+
+/// An anonymous shared memory object of `len` bytes, close-on-exec. With
+/// `fixed`, its size is sealed: nobody can shrink it under a mapping
+/// (SIGBUS) or grow it.
+pub fn shared_memory(name: &str, len: u64, fixed: bool) -> io::Result<OwnedFd> {
+    let flags = if fixed {
+        MemfdFlags::CLOEXEC | MemfdFlags::ALLOW_SEALING
+    } else {
+        MemfdFlags::CLOEXEC
+    };
+    let fd = rustix::fs::memfd_create(format!("serveslot:{name}"), flags)?;
+    rustix::fs::ftruncate(&fd, len)?;
+    if fixed {
+        rustix::fs::fcntl_add_seals(&fd, SealFlags::SHRINK | SealFlags::GROW | SealFlags::SEAL)?;
+    }
+    Ok(fd)
+}
+
+/// Blocks while `word` holds `expected`, at most `timeout` (no limit with
+/// `None`). Spurious wake-ups are possible: callers re-check their state.
+#[inline]
+pub fn wait(word: &AtomicU32, expected: u32, timeout: Option<Duration>) {
+    let ts = timeout.map(|t| rustix::time::Timespec {
+        tv_sec: t.as_secs() as i64,
+        tv_nsec: i64::from(t.subsec_nanos()),
+    });
+    let _ = futex::wait(word, futex::Flags::empty(), expected, ts.as_ref());
+}
+
+/// Wakes every process waiting on `word` (any process mapping it).
+#[inline]
+pub fn wake_all(word: &AtomicU32) {
+    let _ = futex::wake(word, futex::Flags::empty(), i32::MAX as u32);
+}

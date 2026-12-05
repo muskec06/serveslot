@@ -18,9 +18,9 @@ use std::os::fd::{AsFd, OwnedFd};
 use std::sync::atomic::{fence, AtomicU32, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use rustix::thread::futex;
 use serveslot_proto::layout::{self, *};
 use serveslot_proto::msg::Flow;
+use serveslot_proto::platform;
 
 use crate::map::Mapping;
 
@@ -121,7 +121,7 @@ fn wake_publisher(signal: &Mapping) {
     if signal.u32_at(SIGNAL_OFF_PWAIT).load(Ordering::SeqCst) > 0 {
         let release = signal.u32_at(SIGNAL_OFF_RELEASE);
         release.fetch_add(1, Ordering::SeqCst);
-        let _ = futex::wake(release, futex::Flags::empty(), i32::MAX as u32);
+        platform::wake_all(release);
     }
 }
 
@@ -136,11 +136,7 @@ pub fn release_cursor(signal: impl AsFd, signal_len: u64, index: u32) -> io::Res
     m.u64_at(cursor_offset(index as usize))
         .store(0, Ordering::SeqCst);
     m.u32_at(SIGNAL_OFF_RELEASE).fetch_add(1, Ordering::SeqCst);
-    let _ = futex::wake(
-        m.u32_at(SIGNAL_OFF_RELEASE),
-        futex::Flags::empty(),
-        i32::MAX as u32,
-    );
+    platform::wake_all(m.u32_at(SIGNAL_OFF_RELEASE));
     Ok(())
 }
 
@@ -226,11 +222,7 @@ impl Publisher {
             // Re-check after announcing ourselves: a subscriber that moved
             // its cursor either is visible here or sees the waiter.
             if seq >= self.scan() {
-                let ts = rustix::time::Timespec {
-                    tv_sec: wait.as_secs() as i64,
-                    tv_nsec: i64::from(wait.subsec_nanos()),
-                };
-                let _ = futex::wait(s.release(), futex::Flags::empty(), seen, Some(&ts));
+                platform::wait(s.release(), seen, Some(wait));
             }
             s.pwait().fetch_sub(1, Ordering::SeqCst);
             self.joins_seen = s.joins().load(Ordering::SeqCst);
@@ -265,7 +257,7 @@ impl Publisher {
         s.write_seq().store(seq.wrapping_add(1), Ordering::SeqCst);
         s.notify().fetch_add(1, Ordering::SeqCst);
         if s.waiters().load(Ordering::SeqCst) > 0 {
-            let _ = futex::wake(s.notify(), futex::Flags::empty(), i32::MAX as u32);
+            platform::wake_all(s.notify());
         }
         Ok(seq)
     }
@@ -494,11 +486,7 @@ impl Subscriber {
             // Re-check after announcing ourselves so a concurrent send
             // either sees the waiter or is visible here.
             if self.s.write_seq().load(Ordering::SeqCst) <= self.next {
-                let ts = rustix::time::Timespec {
-                    tv_sec: left.as_secs() as i64,
-                    tv_nsec: i64::from(left.subsec_nanos()),
-                };
-                let _ = futex::wait(self.s.notify(), futex::Flags::empty(), seen, Some(&ts));
+                platform::wait(self.s.notify(), seen, Some(left));
             }
             self.s.waiters().fetch_sub(1, Ordering::SeqCst);
         }
@@ -511,7 +499,7 @@ impl Drop for Subscriber {
         if let Some(c) = self.cursor {
             self.s.cursor(c).store(0, Ordering::SeqCst);
             self.s.release().fetch_add(1, Ordering::SeqCst);
-            let _ = futex::wake(self.s.release(), futex::Flags::empty(), i32::MAX as u32);
+            platform::wake_all(self.s.release());
         }
     }
 }
@@ -522,7 +510,6 @@ pub(crate) mod tests {
 
     /// Creates a ring the way the runtime does, for in-process tests.
     pub fn topic(record_size: u32, capacity: u32) -> (OwnedFd, OwnedFd, TopicInfo) {
-        use rustix::fs::{memfd_create, MemfdFlags};
         let info = TopicInfo {
             record_size,
             capacity,
@@ -530,10 +517,8 @@ pub(crate) mod tests {
             signal_len: SIGNAL_LEN_LOSSLESS as u64,
             ..TopicInfo::default()
         };
-        let ring = memfd_create("t", MemfdFlags::CLOEXEC).unwrap();
-        rustix::fs::ftruncate(&ring, info.ring_len).unwrap();
-        let sig = memfd_create("s", MemfdFlags::CLOEXEC).unwrap();
-        rustix::fs::ftruncate(&sig, info.signal_len).unwrap();
+        let ring = platform::shared_memory("t", info.ring_len, false).unwrap();
+        let sig = platform::shared_memory("s", info.signal_len, false).unwrap();
         (ring, sig, info)
     }
 

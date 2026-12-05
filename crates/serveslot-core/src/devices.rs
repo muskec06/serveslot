@@ -275,7 +275,9 @@ impl FakeDevices {
                         return;
                     }
                     let reply = handler(&me, &buf[..n.0]);
-                    if rustix::net::send(&rt, &reply, rustix::net::SendFlags::NOSIGNAL).is_err() {
+                    if rustix::net::send(&rt, &reply, serveslot_proto::platform::SEND_FLAGS)
+                        .is_err()
+                    {
                         return;
                     }
                 }

@@ -2,7 +2,7 @@
 
 **Amaç:** Halka ve kontrol kanalı macOS'ta çalışsın.
 
-**Önkoşul:** 02.
+**Önkoşul:** 02a, 02b.
 
 **Oku:** crates/serveslot-sdk/src/{map.rs, ring.rs}; crates/serveslot-proto/src/wire.rs.
 

@@ -2,12 +2,14 @@
 //!
 //! - [`msg`]: control messages and their length-prefixed binary encoding.
 //! - [`wire`]: sending/receiving messages (and file descriptors) over the
-//!   plugin's `SOCK_SEQPACKET` control socket.
+//!   plugin's control socket.
+//! - [`platform`]: OS primitives (control socket, shared memory, wait/wake).
 //! - [`layout`]: byte layout of the shared-memory topic rings.
 
 pub mod fake;
 pub mod layout;
 pub mod msg;
+pub mod platform;
 pub mod wire;
 
 /// Protocol version spoken over the plugin control socket. Version 4 adds

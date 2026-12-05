@@ -51,7 +51,7 @@ impl AsFd for Serial {
 }
 
 fn fake_call(fd: &OwnedFd, req: &[u8], reply: &mut [u8]) -> io::Result<usize> {
-    rustix::net::send(fd, req, rustix::net::SendFlags::NOSIGNAL)?;
+    rustix::net::send(fd, req, serveslot_proto::platform::SEND_FLAGS)?;
     let (n, _) = rustix::net::recv(fd, &mut *reply, rustix::net::RecvFlags::empty())?;
     match reply.first() {
         _ if n == 0 => Err(io::Error::new(

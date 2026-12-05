@@ -1,0 +1,67 @@
+{
+ "bench": "platform-interface-ab",
+ "step": "faz-2/02a",
+ "date": "2026-12-05",
+ "machine": {
+  "arch": "x86_64",
+  "kernel": "6.18.44-fc-v1252",
+  "cpus": 4,
+  "note": "Xeon 2.3 GHz 4 vCPU VM"
+ },
+ "settings": "base = serveslot-bench built at d7c95c7, new = with serveslot_proto::platform; alternated base/new, 3 rounds, 1 rep each: fanout --paths ring --consumers 4 (1 MB records, MB/s delivered), --max-only --paths ring-lossless --sizes 4m (MB/s), pipeline --fps 0 --paths ring-lossless (CPU ms/frame, lower is better)",
+ "rounds": {
+  "base": {
+   "fanout_k4_ring": [
+    17204.3,
+    20358.5,
+    19786.7
+   ],
+   "ipc_4m_lossless": [
+    14227.2,
+    14169.4,
+    12946.0
+   ],
+   "pipe_lossless_cpu": [
+    16.444,
+    16.245,
+    15.774
+   ]
+  },
+  "new": {
+   "fanout_k4_ring": [
+    23015.9,
+    21921.9,
+    22843.5
+   ],
+   "ipc_4m_lossless": [
+    9816.9,
+    14309.4,
+    15915.6
+   ],
+   "pipe_lossless_cpu": [
+    15.748,
+    16.193,
+    15.508
+   ]
+  }
+ },
+ "median": {
+  "fanout_k4_ring": {
+   "base": 19786.7,
+   "new": 22843.5
+  },
+  "ipc_4m_lossless": {
+   "base": 14169.4,
+   "new": 14309.4
+  },
+  "pipe_lossless_cpu": {
+   "base": 16.245,
+   "new": 15.748
+  }
+ },
+ "ratio_new_over_base": {
+  "fanout_k4_ring": 1.154,
+  "ipc_4m_lossless": 1.01,
+  "pipe_lossless_cpu": 0.969
+ }
+}

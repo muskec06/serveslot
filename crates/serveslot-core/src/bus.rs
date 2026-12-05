@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::io;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 
-use rustix::fs::{MemfdFlags, OFlags, SealFlags};
+use rustix::fs::OFlags;
 use serveslot_proto::layout::{self, *};
 
 use crate::manifest::Loaded;
@@ -34,14 +34,7 @@ fn round_to_page(v: usize) -> u64 {
 }
 
 fn sealed_memfd(name: &str, len: u64) -> io::Result<OwnedFd> {
-    let fd = rustix::fs::memfd_create(
-        format!("serveslot:{name}"),
-        MemfdFlags::CLOEXEC | MemfdFlags::ALLOW_SEALING,
-    )?;
-    rustix::fs::ftruncate(&fd, len)?;
-    // Fixed size: nobody can shrink it under a mapping (SIGBUS) or grow it.
-    rustix::fs::fcntl_add_seals(&fd, SealFlags::SHRINK | SealFlags::GROW | SealFlags::SEAL)?;
-    Ok(fd)
+    serveslot_proto::platform::shared_memory(name, len, true)
 }
 
 impl Topic {
