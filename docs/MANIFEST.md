@@ -65,6 +65,15 @@ Limits use a cgroup v2 group per plugin. Without cgroup v2 the runtime
 warns once and limits memory with `RLIMIT_DATA` only (no CPU limit);
 `serveslotd features` tells what this machine has.
 
+On macOS there are no cgroups and `RLIMIT_DATA` does not cap `mmap`, so
+the runtime watches each plugin: every supervisor tick (50 ms) it reads
+the main process's physical footprint and kills the plugin's process
+group once it is over `memory_mb` (exit reported as out of memory, then
+restarted like any crash). A fast allocator can overshoot by what it
+allocates in one tick, and children of the plugin are not counted.
+`cpu_percent` is not enforced on macOS. The sandbox (`strict`) uses
+Seatbelt there: files and network as on Linux, no system call filter.
+
 ## `[needs]`: devices and access
 
 The runtime opens each device itself and hands the plugin an open file

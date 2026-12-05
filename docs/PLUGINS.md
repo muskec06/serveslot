@@ -52,7 +52,8 @@ the bursts a subscriber must absorb; `record_size × capacity` is at most
 `docs/MANIFEST.md`; `serveslotd check
 <folder>` validates every manifest in a folder.
 
-Without cgroup v2 the limits fall back to `RLIMIT_DATA` (memory only).
+Without cgroup v2 the limits fall back to `RLIMIT_DATA` (memory only);
+on macOS the runtime enforces `memory_mb` itself (see MANIFEST.md).
 `scripts/cgroup_v2_check.py` checks the cgroup v2 behaviour in a VM.
 
 ## SDKs

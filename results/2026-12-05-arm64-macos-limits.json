@@ -1,0 +1,42 @@
+{
+ "step": "faz-2/05",
+ "date": "2026-12-05",
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47542947408",
+ "machine": {
+  "system": "macOS 15.8.2",
+  "arch": "arm64",
+  "runner": "GitHub Actions macos-15"
+ },
+ "tests": {
+  "serveslotd tests/smoke.rs": {
+   "passed": 3,
+   "failed": 0,
+   "covers": "chain source->sink; kill -9 source: only source restarts, sink keeps pid and data"
+  },
+  "serveslot tests/embedded.rs": {
+   "passed": 4,
+   "failed": 0,
+   "covers": "host app keeps running while plugin crashes; restart reported; C program over the C ABI (libserveslot.dylib)"
+  },
+  "serveslotd tests/runtime_update.rs": {
+   "passed": 1,
+   "failed": 0
+  },
+  "serveslot-core tests/limits.rs": {
+   "passed": 1,
+   "failed": 0,
+   "covers": "hog (memory_mb=32, allocates up to 4096 MB) killed by the footprint watchdog, Exit::OutOfMemory; neighbour untouched"
+  },
+  "serveslot-core lib/sandbox/bus/devices": {
+   "passed": "42/4/2/7",
+   "failed": 0
+  }
+ },
+ "measure": {
+  "runtime update plugin gap ms": 133.0,
+  "note": "debug build, one run, CI VM; Linux x86 VM: 35-44 ms (not comparable machines)"
+ },
+ "still_failing": [
+  "serveslot-core tests/sdks.rs: C/Python SDKs (faz-2/05b)"
+ ]
+}
