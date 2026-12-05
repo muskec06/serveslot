@@ -39,7 +39,6 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Kullanıcıdan beklenen
-- GitHub repo adını `hostslot` → `serveslot` yapmak (Settings → General → Repository name); oturum proxy'si repo ayarı yazamıyor (D-014). Eski adres yönlendirir.
 - Edgeslot çekirdek istekleri E-1..E-5 (docs/plans/edgeslot-istekleri.md): Edgeslot'ta başka oturum etkin; ya o oturuma sıraya alınmalı ya da bu oturuma çekirdekte çalışma izni verilmeli. Kalan tüm Faz 1 adımları buna bağlı.
 - Faz 2 (macOS) için deneme makinesi: Mac (Remote Control) ya da ücretli CI (docs/plans/faz-2-taslak.md).
 - Kararlar devredildi (2026-12-04). Lisans/yayın sonra (D-001); marka tescili araştırması kullanıcıda.
