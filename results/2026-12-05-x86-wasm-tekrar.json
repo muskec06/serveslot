@@ -1,0 +1,130 @@
+{
+ "bench": "wasm-vs-native-repeat",
+ "date": "2026-12-05",
+ "machine": {
+  "arch": "x86_64",
+  "kernel": "6.18.44-fc-v1252",
+  "cpus": 4,
+  "note": "Xeon 2.3 GHz 4 vCPU VM"
+ },
+ "settings": "same filter (gain 1.5), ns per record, median of 3 reps per process; wasmtime and native (target-cpu=native) run in separate processes one after the other (scripts/bench_wasm.sh)",
+ "runs": [
+  {
+   "run": "gate_faz1 run (gate0 criterion 3)",
+   "rows": [
+    {
+     "size": 4096,
+     "wasmtime_ns": 238,
+     "native_cpu_native_ns": 120,
+     "speedup": 1.98
+    },
+    {
+     "size": 65536,
+     "wasmtime_ns": 2872,
+     "native_cpu_native_ns": 1617,
+     "speedup": 1.78
+    },
+    {
+     "size": 1048576,
+     "wasmtime_ns": 50347,
+     "native_cpu_native_ns": 35380,
+     "speedup": 1.42
+    },
+    {
+     "size": 4194304,
+     "wasmtime_ns": 224109,
+     "native_cpu_native_ns": 227833,
+     "speedup": 0.98
+    }
+   ]
+  },
+  {
+   "run": "bench_wasm.sh --reps 3, rerun 1",
+   "rows": [
+    {
+     "size": 4096,
+     "wasmtime_ns": 202,
+     "native_cpu_native_ns": 126,
+     "speedup": 1.6
+    },
+    {
+     "size": 65536,
+     "wasmtime_ns": 2836,
+     "native_cpu_native_ns": 2308,
+     "speedup": 1.23
+    },
+    {
+     "size": 1048576,
+     "wasmtime_ns": 50360,
+     "native_cpu_native_ns": 34219,
+     "speedup": 1.47
+    },
+    {
+     "size": 4194304,
+     "wasmtime_ns": 304172,
+     "native_cpu_native_ns": 228044,
+     "speedup": 1.33
+    }
+   ]
+  },
+  {
+   "run": "bench_wasm.sh --reps 3, rerun 2",
+   "rows": [
+    {
+     "size": 4096,
+     "wasmtime_ns": 213,
+     "native_cpu_native_ns": 172,
+     "speedup": 1.24
+    },
+    {
+     "size": 65536,
+     "wasmtime_ns": 3208,
+     "native_cpu_native_ns": 2117,
+     "speedup": 1.52
+    },
+    {
+     "size": 1048576,
+     "wasmtime_ns": 50547,
+     "native_cpu_native_ns": 35394,
+     "speedup": 1.43
+    },
+    {
+     "size": 4194304,
+     "wasmtime_ns": 239788,
+     "native_cpu_native_ns": 239023,
+     "speedup": 1.0
+    }
+   ]
+  },
+  {
+   "run": "bench_wasm.sh --reps 3, rerun 3",
+   "rows": [
+    {
+     "size": 4096,
+     "wasmtime_ns": 365,
+     "native_cpu_native_ns": 133,
+     "speedup": 2.74
+    },
+    {
+     "size": 65536,
+     "wasmtime_ns": 3742,
+     "native_cpu_native_ns": 2124,
+     "speedup": 1.76
+    },
+    {
+     "size": 1048576,
+     "wasmtime_ns": 40160,
+     "native_cpu_native_ns": 34295,
+     "speedup": 1.17
+    },
+    {
+     "size": 4194304,
+     "wasmtime_ns": 370456,
+     "native_cpu_native_ns": 176730,
+     "speedup": 2.1
+    }
+   ]
+  }
+ ],
+ "finding": "at 4 MiB the ratio ranges 0.98-2.10 between runs (memory-bound, noisy VM); at 4 KiB-1 MiB native is 1.17-2.74x faster in every run"
+}

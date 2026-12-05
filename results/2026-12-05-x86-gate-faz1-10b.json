@@ -1,0 +1,146 @@
+{
+ "gate": "faz-1",
+ "date": "2026-12-05",
+ "quick": false,
+ "verdict": "failed",
+ "machine": {
+  "arch": "x86_64",
+  "kernel": "6.18.44-fc-v1252",
+  "cpus": 4
+ },
+ "criteria": {
+  "1 phase-0 criteria still hold": {
+   "status": "fail",
+   "criteria": {
+    "1 zero-copy ring vs std IPC (>=64 KiB)": true,
+    "2 zero-copy ring vs gRPC (>=64 KiB)": true,
+    "3 native compute vs WASM (same filter)": false,
+    "4 server mode: 100 plugins": true,
+    "5 systemd service": true,
+    "6 embedded mode: app survives plugin crashes": true
+   }
+  },
+  "2 C and Python plugins, C ABI": {
+   "status": "pass",
+   "tests": {
+    "serveslot-stage/polyglot": true,
+    "serveslot/embedded": true
+   }
+  },
+  "3 package rollback under systemd": {
+   "status": "pass",
+   "checks": {
+    "package: signed v1 installed and running": true,
+    "package: crashing v2 rolled back to v1": true,
+    "package: untrusted signer refused": true
+   }
+  },
+  "4 cgroup v2 limits and OOM isolation": {
+   "status": "pass",
+   "checks": {
+    "service active": true,
+    "cgroup per plugin under the service": true,
+    "memory.max = 32 MiB": true,
+    "cpu.max = 20%": true,
+    "spin process in its cgroup": true,
+    "spin held at <= 22% CPU": true,
+    "hog OOM-killed (twice: restarted in between)": true,
+    "runtime log names the OOM": true,
+    "ticker untouched (same pid, restarts 0)": true,
+    "spin untouched (same pid)": true,
+    "service still active": true,
+    "stop leaves no plugin process": true,
+    "plugin cgroups removed": true,
+    "test script finished": true
+   },
+   "info": {
+    "cgroup_fs": "cgroup2fs",
+    "systemd": "systemd 257 (257.13-1~deb13u1)",
+    "kernel": "6.12.118+deb13-cloud-amd64",
+    "cpus": "2",
+    "hog_cgroup": "/sys/fs/cgroup/system.slice/serveslotd.service/slot-hog",
+    "memory_max": "33554432",
+    "cpu_max": "20000 100000",
+    "spin_cpu_percent_x1000": "19884",
+    "hog_oom_kills": "5"
+   }
+  },
+  "5 media pipeline: ring vs socket and gRPC": {
+   "status": "pass",
+   "rows": [
+    {
+     "rival": "unix-stream",
+     "ring_cpu_ms_per_frame": 17.37,
+     "rival_cpu_ms_per_frame": 19.716,
+     "ring_p50_us_30fps": 17433.1,
+     "rival_p50_us_30fps": 18829.1,
+     "pass": true
+    },
+    {
+     "rival": "grpc-unary",
+     "ring_cpu_ms_per_frame": 17.37,
+     "rival_cpu_ms_per_frame": 34.158,
+     "ring_p50_us_30fps": 17433.1,
+     "rival_p50_us_30fps": 32520.5,
+     "pass": true
+    },
+    {
+     "rival": "grpc-stream",
+     "ring_cpu_ms_per_frame": 17.37,
+     "rival_cpu_ms_per_frame": 30.04,
+     "ring_p50_us_30fps": 17433.1,
+     "rival_p50_us_30fps": 25950.3,
+     "pass": true
+    },
+    {
+     "rival": "unix-stream (same run as serveslotd)",
+     "serveslotd_cpu_ms_per_frame": 16.392,
+     "rival_cpu_ms_per_frame": 19.219,
+     "serveslotd_p50_us_30fps": 15733.5,
+     "rival_p50_us_30fps": 18752.1,
+     "serveslotd_clean": true,
+     "pass": true
+    }
+   ],
+   "note": "rows 1-3: ring used directly (memfds); last row: plugins under serveslotd, lossless manifest topics"
+  },
+  "6 docs run on a clean clone": {
+   "status": "pass",
+   "summary": "doc-check: 3/3 blocks ok"
+  },
+  "7 records > 64 KiB through manifests": {
+   "status": "pass",
+   "test": "serveslot-stage/large four_mib_records_flow_under_serveslotd (4 MiB, capacity 4)"
+  },
+  "8 zero-copy read through the product API, lossless mode": {
+   "status": "pass",
+   "checks": {
+    "lossless test (1 MiB, full speed, 0 lost)": true,
+    "1 MiB full speed: lossless 0 lost, 0 bad, faster read mode > socket MB/s": true,
+    "1 MiB 400/s: lossless 0 lost": true,
+    "4 MiB full speed: lossless 0 lost, 0 bad, faster read mode > socket MB/s": true,
+    "4 MiB 400/s: lossless 0 lost": true
+   },
+   "full_speed": {
+    "serveslotd-lossless 1 MiB": 1104.1,
+    "serveslotd-lossless-copy 1 MiB": 1489.5,
+    "unix-socket 1 MiB": 1138.3,
+    "serveslotd-lossless 4 MiB": 980.1,
+    "serveslotd-lossless-copy 4 MiB": 1284.0,
+    "unix-socket 4 MiB": 1092.9
+   }
+  },
+  "9 journald hook and runtime self-update under systemd": {
+   "status": "pass",
+   "checks": {
+    "journal: ticker lines under its name": true,
+    "journal + restart: crasher restarted": true,
+    "runtime log: restarts reported": true,
+    "runtime: starts from its installed slot": true,
+    "runtime: v2 exec'd in place (same pid, no restart)": true,
+    "runtime: crashing v3 rolled back to v2": true,
+    "runtime: plugins running after rollback": true
+   }
+  }
+ }
+}

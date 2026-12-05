@@ -10,12 +10,17 @@ Criteria (docs/steps/faz-1/10*.md):
   3. a crashing package version is rolled back under systemd (from 1);
   4. cgroup v2: per-plugin limits and OOM isolation (scripts/cgroup_v2_check.py);
   5. media pipeline: the ring uses less CPU per frame and has lower latency
-     at 30 fps than the Unix socket and gRPC (serveslot-bench pipeline);
+     at 30 fps than the Unix socket and gRPC (serveslot-bench pipeline), and
+     so do the same stages as plugins under serveslotd (lossless manifest
+     topics) against the socket in the same run (scripts/media_serveslotd.py);
   6. the commands in the docs run on a clean clone (scripts/doc_check.py);
   7. records above 64 KiB through serveslotd manifests (E-1);
   8. zero-copy reads through the product API, lossless mode (E-2):
      nothing lost, and at full speed more MB/s than a Unix socket
-     (scripts/large_records.py).
+     (scripts/large_records.py);
+  9. under systemd: plugin lines reach journald through the core's line
+     hook, and the runtime updates itself from a signed slot (same pid) and
+     rolls back a version that dies (from 1, systemd_check.py).
 The gate passes only when every criterion passes.
 
 usage: sudo python3 scripts/gate_faz1.py [--out results/<date>-x86-gate-faz1.json] [--quick]
@@ -95,9 +100,28 @@ def main():
         ok &= good
         rows.append({"rival": rival, "ring_cpu_ms_per_frame": ring_cpu, "rival_cpu_ms_per_frame": riv_cpu,
                      "ring_p50_us_30fps": ring_lat, "rival_p50_us_30fps": riv_lat, "pass": good})
+    media = TMP / "media-serveslotd.json"
+    sh([sys.executable, "scripts/media_serveslotd.py", "--reps", "1" if a.quick else "3", "--out", media],
+       stdout=subprocess.DEVNULL)
+    mrows = json.loads(media.read_text())["rows"] if media.exists() else []
+    mm = {(x["path"], x["fps_target"]): x for x in mrows}
+    sd_max, so_max = mm.get(("serveslotd-lossless", "max")), mm.get(("unix-stream", "max"))
+    sd_30, so_30 = mm.get(("serveslotd-lossless", "30")), mm.get(("unix-stream", "30"))
+    if sd_max and so_max and sd_30 and so_30:
+        good = (sd_max["clean"] and sd_30["clean"]
+                and sd_max["median"]["cpu_ms_per_frame"] < so_max["median"]["cpu_ms_per_frame"]
+                and sd_30["median"]["p50_us"] < so_30["median"]["p50_us"])
+        rows.append({"rival": "unix-stream (same run as serveslotd)", "serveslotd_cpu_ms_per_frame":
+                     sd_max["median"]["cpu_ms_per_frame"], "rival_cpu_ms_per_frame": so_max["median"]["cpu_ms_per_frame"],
+                     "serveslotd_p50_us_30fps": sd_30["median"]["p50_us"], "rival_p50_us_30fps": so_30["median"]["p50_us"],
+                     "serveslotd_clean": sd_max["clean"] and sd_30["clean"], "pass": good})
+    else:
+        good = False
+        rows.append({"rival": "unix-stream (same run as serveslotd)", "pass": False, "error": "no result"})
+    ok &= good
     crit["5 media pipeline: ring vs socket and gRPC"] = {
         "status": "pass" if ok else "fail", "rows": rows,
-        "note": "ring used directly (memfds); through serveslotd manifests: criterion 7"}
+        "note": "rows 1-3: ring used directly (memfds); last row: plugins under serveslotd, lossless manifest topics"}
 
     r = sh([sys.executable, "scripts/doc_check.py"], capture_output=True, text=True)
     crit["6 docs run on a clean clone"] = {
@@ -128,6 +152,13 @@ def main():
     crit["8 zero-copy read through the product API, lossless mode"] = {
         "status": "pass" if all(checks.values()) else "fail", "checks": checks,
         "full_speed": {f"{m} {s >> 20} MiB": x["mb_per_s"] for (m, s, rt), x in row.items() if rt == 0}}
+
+    keys = [k for k in sd if k.startswith(("journal", "runtime"))]
+    need = ("runtime: v2 exec'd in place (same pid, no restart)", "runtime: crashing v3 rolled back to v2",
+            "journal: ticker lines under its name")
+    crit["9 journald hook and runtime self-update under systemd"] = {
+        "status": "pass" if all(n in sd for n in need) and all(sd[k] for k in keys) else "fail",
+        "checks": {k: sd[k] for k in keys}}
 
     status = [c["status"] for c in crit.values()]
     verdict = "passed" if all(s == "pass" for s in status) else (
