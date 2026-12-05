@@ -12,7 +12,7 @@ fn main() -> std::io::Result<()> {
         std::process::exit(2);
     };
     let crash_after: u64 = a.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
-    let client = edgeslot_sdk::Client::from_env()?;
+    let client = serveslot_sdk::Client::from_env()?;
     let mut sub = client.subscriber(input)?;
     let mut publ = client.publisher(output)?;
     let mut buf = vec![0u8; sub.record_size()];

@@ -1,5 +1,7 @@
 # Edgeslot çekirdeğine istekler (Serveslot'tan)
 
+> D-023 (2026-12-05): Serveslot artık Edgeslot'a bağlı değil; aşağıdaki işler bu repoda serveslot-core üzerinde yapılır. Bu dosya tarihçe olarak kalır.
+
 D-003: çekirdek değişikliği önce Edgeslot'ta yapılır, sonra Serveslot rev'i yükseltilir. 2026-12-04'te
 Edgeslot'ta başka bir oturum etkin (Faz 4, filo ajanı); çakışmamak için istekler burada sıraya girer (D-015).
 Uygulanınca satır "yapıldı (<edgeslot commit>)" olur.

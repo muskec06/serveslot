@@ -1,0 +1,5 @@
+name = "b"
+version = "1"
+exec = "b"
+[needs]
+serial = [{ path = "/dev/ttyS0", baud = 9600 }]

@@ -13,7 +13,7 @@
 //! # Ok::<(), std::io::Error>(())
 //! ```
 //!
-//! The supervisor (Edgeslot core, D-003) runs on a background thread of the
+//! The supervisor (serveslot-core) runs on a background thread of the
 //! application. A plugin that crashes is restarted alone; the application
 //! gets [`Event`]s and keeps running.
 
@@ -29,9 +29,9 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-pub use edgeslot_sdk::{Publisher, Subscriber, TopicInfo};
-pub use edgeslotd::supervisor::{Config, Exit, RunAs, State, Status};
-use edgeslotd::{manifest, supervisor::Supervisor};
+pub use serveslot_core::supervisor::{Config, Exit, RunAs, State, Status};
+use serveslot_core::{manifest, supervisor::Supervisor};
+pub use serveslot_sdk::{Publisher, Subscriber, TopicInfo};
 
 /// Something that happened to a plugin.
 #[derive(Debug, Clone, PartialEq, Eq)]

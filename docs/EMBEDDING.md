@@ -27,7 +27,7 @@ while let Ok(ev) = host.events().try_recv() {
 host.stop(); // also on drop
 ```
 
-`Host::builder(..).config(cfg)` takes the Edgeslot supervisor `Config`
+`Host::builder(..).config(cfg)` takes the `serveslot-core` supervisor `Config`
 (backoff, restart limits, cgroups, user). A working example with a plugin
 that crashes on purpose: `crates/serveslot/src/bin/serveslot-demo-frames.rs`.
 

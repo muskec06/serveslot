@@ -1,5 +1,5 @@
 //! IPC benchmark: producer process -> consumer process, fixed-size records,
-//! over standard IPC and over the Edgeslot shared-memory ring.
+//! over standard IPC and over the shared-memory ring.
 //!
 //! `serveslot-bench [--quick] [--reps N] [--paths a,b] [--sizes 4k,1m] [--out f.json]`
 //! prints a table; `--out` writes the JSON (machine info + every sample).
@@ -464,7 +464,7 @@ fn wasm_cmd(args: &[String]) -> Result<(), String> {
             let name = if path == Path::ShmInplace {
                 "serveslot-process-shm-inplace"
             } else {
-                "serveslot-process-edgeslot-ring"
+                "serveslot-process-ring"
             };
             match run_point(path, size, Mode::Max, reps, quick) {
                 Outcome::Samples(s) => {
@@ -685,8 +685,8 @@ fn main() -> ExitCode {
         let json = format!(
             "{{\n\"bench\": \"ipc\",\n\"version\": \"{}\",\n\"quick\": {quick},\n\"reps\": {reps},\n\"warmup_reps\": 1,\n\
              \"fixed_rate\": \"min(200 MB/s, 10000 rec/s)\",\n\
-             \"settings\": \"default socket buffers and 64 KiB pipe; rings sized as the Edgeslot runtime does (layout::default_capacity); \
-             ring paths use credit flow control (lossless), the Edgeslot ring itself has none\",\n\
+             \"settings\": \"default socket buffers and 64 KiB pipe; rings sized as the runtime does (layout::default_capacity); \
+             ring paths use credit flow control (lossless), the lossy ring itself has none\",\n\
              \"machine\": {},\n\"points\": [\n{}\n]\n}}\n",
             env!("CARGO_PKG_VERSION"),
             machine_json(),

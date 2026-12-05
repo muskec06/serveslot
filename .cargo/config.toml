@@ -1,3 +1,3 @@
 [net]
-# Use the git CLI (and its credentials) to fetch the Edgeslot git dependency.
+# Use the git CLI (and its credentials) for any git dependency.
 git-fetch-with-cli = true

@@ -23,8 +23,8 @@ fn all_paths_deliver_small_records() {
         "unix-stream",
         "unix-seqpacket",
         "pipe",
-        "edgeslot-ring-copy",
-        "edgeslot-ring",
+        "ring-copy",
+        "ring",
         "shm-inplace",
     ] {
         assert!(json.contains(&format!("\"path\": \"{p}\"")), "{p} missing");

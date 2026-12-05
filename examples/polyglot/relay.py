@@ -3,20 +3,20 @@
 
 `relay.py <in-topic> <out-topic> <tag-index> <tag>` forwards every record,
 writing byte <tag> at <tag-index> and checking the body (every byte after
-offset 24 == seq as u8). edgeslot.py (pinned Edgeslot rev, see
-scripts/sdk_path.sh) must sit next to this file.
+offset 24 == seq as u8). sdk/python/serveslot_plugin.py must sit next to this
+file.
 """
 
 import sys
 
-import edgeslot
+import serveslot_plugin
 
 
 def main():
     src, dst, at, tag = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4], 0)
     if not 16 <= at < 24:
         sys.exit("relay.py: tag index must be 16..23")
-    c = edgeslot.Client()
+    c = serveslot_plugin.Client()
     sub, pub = c.subscribe(src), c.publish(dst)
     print(f"ready py relay {c.name}: {src} -> {dst}", flush=True)
     n = bad = 0

@@ -1,0 +1,180 @@
+//! The sandbox (Landlock, seccomp, network namespace): what a plugin did
+//! not declare is refused, what it declared works. Assertions that need a
+//! kernel feature are skipped (with a note) where it is missing, e.g. under
+//! qemu-user.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use serveslot_core::manifest::{self, Loaded};
+use serveslot_core::supervisor::{Config, RunAs, Supervisor};
+
+const TESTEE: &str = env!("CARGO_BIN_EXE_serveslot-testee");
+const EACCES: &str = "err13";
+const EPERM: &str = "err1";
+
+fn tmp(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("serveslot-sbx-{}-{name}", std::process::id()));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn plugin(dir: &Path, name: &str, args: &[&str], extra: &str) -> Loaded {
+    let pdir = dir.join("plugins").join(name);
+    fs::create_dir_all(&pdir).unwrap();
+    let args: Vec<String> = args.iter().map(|a| format!("{a:?}")).collect();
+    let text = format!(
+        "name = {name:?}\nversion = \"1\"\nexec = {TESTEE:?}\nargs = [{}]\n{extra}",
+        args.join(", ")
+    );
+    let file = pdir.join("slot.toml");
+    fs::write(&file, &text).unwrap();
+    Loaded {
+        manifest: manifest::parse(&file, &text).unwrap(),
+        file,
+    }
+}
+
+/// Runs the plugins and returns each one's `probe ...` line.
+fn probe(dir: &Path, plugins: Vec<Loaded>) -> (Supervisor, Vec<String>) {
+    let names: Vec<String> = plugins.iter().map(|p| p.manifest.name.clone()).collect();
+    let cfg = Config {
+        state_dir: dir.join("state"),
+        stop_grace: Duration::from_millis(200),
+        cgroup: false,
+        run_as: RunAs::Same,
+        ..Config::default()
+    };
+    let (mut sup, _) = Supervisor::new(cfg, plugins).unwrap();
+    sup.start_all();
+    let mut lines = Vec::new();
+    for n in names {
+        let end = Instant::now() + Duration::from_secs(10);
+        loop {
+            sup.tick();
+            let log = fs::read_to_string(sup.log_path(&n)).unwrap_or_default();
+            if let Some(l) = log.lines().find(|l| l.starts_with("probe ")) {
+                lines.push(l.to_string());
+                break;
+            }
+            assert!(Instant::now() < end, "{n}: {log}\n{:?}", sup.status());
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+    (sup, lines)
+}
+
+fn field<'a>(line: &'a str, key: &str) -> &'a str {
+    line.split_whitespace()
+        .find_map(|kv| kv.strip_prefix(key)?.strip_prefix('='))
+        .unwrap_or_else(|| panic!("{key} missing in {line}"))
+}
+
+#[test]
+fn files_outside_declared_paths_are_refused() {
+    let d = tmp("fs");
+    let secret = d.join("secret.txt");
+    fs::write(&secret, "s").unwrap();
+    let outside = d.join("outside");
+    fs::create_dir_all(&outside).unwrap();
+    let (s, o) = (secret.to_str().unwrap(), outside.to_str().unwrap());
+    let plugins = vec![
+        plugin(&d, "closed", &["fs-probe", s, o], ""),
+        plugin(
+            &d,
+            "granted",
+            &["fs-probe", s, o],
+            &format!("[needs]\nread = [{s:?}]\nwrite = [{o:?}]\n"),
+        ),
+    ];
+    let (mut sup, lines) = probe(&d, plugins);
+    let (closed, granted) = (&lines[0], &lines[1]);
+    // Own work dir (and TMPDIR, which points there) always work.
+    for l in [closed, granted] {
+        assert_eq!(field(l, "work"), "ok", "{l}");
+        assert_eq!(field(l, "tmpdir"), "ok", "{l}");
+    }
+    assert_eq!(field(granted, "read"), "ok", "{granted}");
+    assert_eq!(field(granted, "write"), "ok", "{granted}");
+    if sup.isolation().sandbox.landlock_abi == 0 {
+        eprintln!("SKIP refusal checks: Landlock unavailable");
+    } else {
+        assert_eq!(field(closed, "read"), EACCES, "{closed}");
+        assert_eq!(field(closed, "write"), EACCES, "{closed}");
+    }
+    sup.shutdown();
+}
+
+#[test]
+fn network_needs_to_be_declared() {
+    let d = tmp("net");
+    let plugins = vec![
+        plugin(&d, "offline", &["net-probe"], ""),
+        plugin(&d, "online", &["net-probe"], "[needs]\nnet = \"open\"\n"),
+    ];
+    let (mut sup, lines) = probe(&d, plugins);
+    let (off, on) = (&lines[0], &lines[1]);
+    assert_eq!(field(on, "tcp"), "ok", "{on}");
+    assert_eq!(field(on, "udp"), "ok", "{on}");
+    // Local IPC stays available either way.
+    assert_eq!(field(off, "unix"), "ok", "{off}");
+    if !sup.isolation().sandbox.seccomp {
+        eprintln!("SKIP refusal checks: seccomp unavailable");
+    } else {
+        assert_eq!(field(off, "tcp"), EPERM, "{off}");
+        assert_eq!(field(off, "udp"), EPERM, "{off}");
+    }
+    sup.shutdown();
+}
+
+#[test]
+fn dangerous_syscalls_are_refused_ordinary_ones_work() {
+    let d = tmp("sys");
+    let (mut sup, lines) = probe(&d, vec![plugin(&d, "sys", &["sys-probe"], "")]);
+    let l = &lines[0];
+    assert_eq!(field(l, "thread"), "ok", "{l}");
+    assert_eq!(field(l, "spawn"), "ok", "{l}");
+    // Without the filter chroot works for root and fails for others.
+    if sup.isolation().sandbox.seccomp {
+        assert_eq!(field(l, "chroot"), EPERM, "{l}");
+    } else {
+        eprintln!("SKIP refusal check: seccomp unavailable");
+    }
+    sup.shutdown();
+}
+
+#[test]
+fn sandbox_can_be_switched_off() {
+    let d = tmp("off");
+    let secret = d.join("secret.txt");
+    fs::write(&secret, "s").unwrap();
+    let p = plugin(
+        &d,
+        "free",
+        &["fs-probe", secret.to_str().unwrap(), "/nonexistent"],
+        "",
+    );
+    let cfg = Config {
+        state_dir: d.join("state"),
+        cgroup: false,
+        run_as: RunAs::Same,
+        sandbox: false,
+        ..Config::default()
+    };
+    let (mut sup, _) = Supervisor::new(cfg, vec![p]).unwrap();
+    assert_eq!(sup.isolation().sandbox, Default::default());
+    sup.start_all();
+    let end = Instant::now() + Duration::from_secs(10);
+    let log = loop {
+        sup.tick();
+        let log = fs::read_to_string(sup.log_path("free")).unwrap_or_default();
+        if log.contains("\nprobe ") || Instant::now() > end {
+            break log;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    assert!(log.contains("read=ok"), "{log}");
+    sup.shutdown();
+}

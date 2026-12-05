@@ -2,7 +2,7 @@
 //! Used by the smoke test; not part of the product.
 
 fn main() -> std::io::Result<()> {
-    let client = edgeslot_sdk::Client::from_env()?;
+    let client = serveslot_sdk::Client::from_env()?;
     let mut out = client.publisher("demo/count")?;
     println!("ready source pid {}", std::process::id());
     let mut n: u64 = 0;

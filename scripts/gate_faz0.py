@@ -2,7 +2,7 @@
 """Phase 0 gate (faz-0/06): re-runs the comparisons and checks the gate.
 
 Criteria (docs/PROJECT.md "Kapı ayrıntısı", step 06):
-  1. records >= 64 KiB: the Edgeslot ring (best of ring / ring-copy, the
+  1. records >= 64 KiB: the core ring (best of ring / ring-copy, the
      paths the SDK offers today) moves more MB/s with less CPU per GB than
      unix-stream, unix-seqpacket and pipe (where those can carry the size);
   2. same against gRPC (unary and client streaming);
@@ -47,7 +47,7 @@ def ipc_criteria(pts, sizes, rivals):
     """Per size: ring beats every rival in MB/s and CPU/GB."""
     rows, ok = [], True
     for size in sizes:
-        rings = [pts.get((r, size)) for r in ("edgeslot-ring", "edgeslot-ring-copy")]
+        rings = [pts.get((r, size)) for r in ("ring", "ring-copy")]
         rings = [r for r in rings if r and r["status"] == "ok"]
         best = max(rings, key=lambda r: r["median"]["mb_s"])
         for rival in rivals:
@@ -85,7 +85,7 @@ def main():
     sizes = [64 << 10, 1 << 20, 4 << 20]
     ipc = tmp / "ipc.json"
     run([BENCH, "--max-only", *reps, "--sizes", "64k,1m,4m", "--paths",
-         "unix-stream,unix-seqpacket,pipe,edgeslot-ring-copy,edgeslot-ring,grpc-unary,grpc-stream",
+         "unix-stream,unix-seqpacket,pipe,ring-copy,ring,grpc-unary,grpc-stream",
          "--out", ipc], stdout=subprocess.DEVNULL)
     pts = points(ipc)
     ok, rows = ipc_criteria(pts, sizes, ["unix-stream", "unix-seqpacket", "pipe"])

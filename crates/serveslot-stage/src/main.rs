@@ -39,12 +39,12 @@ fn now_ns() -> u64 {
 }
 
 enum Out {
-    Bus(edgeslot_sdk::Publisher),
+    Bus(serveslot_sdk::Publisher),
     Sock(UnixStream),
 }
 
 enum In {
-    Bus(edgeslot_sdk::Subscriber),
+    Bus(serveslot_sdk::Subscriber),
     Sock(UnixStream),
 }
 
@@ -61,7 +61,7 @@ fn src(size: usize, interval: Duration, socket: Option<&str>, topic: &str) -> io
                 }
             }
         }
-        None => Out::Bus(edgeslot_sdk::Client::from_env()?.publisher(topic)?),
+        None => Out::Bus(serveslot_sdk::Client::from_env()?.publisher(topic)?),
     };
     let mut buf = vec![0u8; size];
     let start = Instant::now();
@@ -96,7 +96,7 @@ fn sink(size: usize, n: usize, result: &str, socket: Option<&str>, topic: &str) 
             let l = UnixListener::bind(p)?;
             In::Sock(l.accept()?.0)
         }
-        None => In::Bus(edgeslot_sdk::Client::from_env()?.subscriber(topic)?),
+        None => In::Bus(serveslot_sdk::Client::from_env()?.subscriber(topic)?),
     };
     // --copy: copy each record out before reading it, even when it could
     // be read in place (to compare the two).

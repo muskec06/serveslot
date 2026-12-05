@@ -1,12 +1,12 @@
 //! `keygen`, `pack`, `inspect`, `unpack`, `install`: thin wrappers over the
-//! Edgeslot core's package, signing and install code (faz-1/06a) with
+//! the core's package, signing and install code (faz-1/06a) with
 //! Serveslot's default folders. Rollback of a bad plugin version is done by
 //! the running daemon (`Supervisor::sync_installed`, see `crate::run`).
 
 use std::path::PathBuf;
 
-use edgeslotd::package;
-use edgeslotd::sign::{self, Signer, Trust};
+use serveslot_core::package;
+use serveslot_core::sign::{self, Signer, Trust};
 
 /// Where `install` puts slots unless `--root` says otherwise; `serveslotd
 /// run` is pointed at the same folder by packaging/serveslotd.service.
@@ -72,7 +72,7 @@ pub fn command(args: &[String]) -> Option<Result<String, String>> {
         ("inspect", [file], None) => package::inspect(file).map(|p| package::describe(&p)),
         ("install", [file], None) => trust().and_then(|t| {
             let root = root.unwrap_or_else(|| PathBuf::from(DEFAULT_ROOT));
-            edgeslotd::install::install(file, &root, &t).map(|i| {
+            serveslot_core::install::install(file, &root, &t).map(|i| {
                 format!(
                     "{} {} installed into {} ({}, signed: {}){}",
                     i.name,

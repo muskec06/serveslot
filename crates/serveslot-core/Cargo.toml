@@ -1,0 +1,21 @@
+[package]
+name = "serveslot-core"
+description = "Serveslot core: manifests, supervisor, sandbox, topic bus, packages"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serveslot-proto = { path = "../serveslot-proto" }
+serveslot-sdk = { path = "../serveslot-sdk" }
+# Package signatures: no dependencies with default features off.
+ed25519-compact = { version = "2.6.1", default-features = false, features = ["std", "opt_size"] }
+libc = "0.2"
+rustix = { version = "1.1.6", features = ["process", "pipe", "fs", "thread", "net", "mm", "param", "mount", "termios", "pty", "system"] }
+serde = { version = "1.0.229", features = ["derive"] }
+signal-hook = { version = "0.4.6", default-features = false }
+toml = { version = "1.0.7", default-features = false, features = ["parse", "serde"] }

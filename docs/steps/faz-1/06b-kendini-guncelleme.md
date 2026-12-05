@@ -2,10 +2,9 @@
 
 **Amaç:** Çalışma zamanının imzalı paketle güncellenmesi, çökerse önceki sürüme dönmesi.
 
-**Önkoşul:** Edgeslot isteği E-5 (docs/plans/edgeslot-istekleri.md): `selfupdate` çalışma zamanı adı
-ve `--version` öneki sabit `edgeslotd`; çekirdekte parametre olmalı (D-003). O gelene kadar ertelendi (D-015).
+**Önkoşul:** yok (D-023: çekirdek bu repoda; selfupdate'teki çalışma zamanı adı artık `serveslotd`).
 
-**Oku:** Edgeslot crates/edgeslotd/src/selfupdate.rs, docs/PACKAGE.md "Updating the runtime".
+**Oku:** crates/serveslot-core/src/selfupdate.rs, docs/PACKAGE.md "Updating the runtime".
 
 **Yapılacaklar**
 - `serveslotd run ... --runtime-root <dir>`; packaging/serveslotd.service'in `current` bağlantısından başlatılan biçimi.

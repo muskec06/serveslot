@@ -1,7 +1,7 @@
 //! Language independence (faz-1/05): under serveslotd a Rust source feeds a
 //! C relay, the C relay feeds a Python relay and the Python relay feeds a Rust
 //! sink, all over the shared-memory bus. The C and Python plugins use the
-//! SDK files of the pinned Edgeslot rev (scripts/sdk_path.sh). The test is
+//! single-file SDKs in `sdk/`. The test is
 //! skipped (with a message) when `cc` or `python3` is missing.
 
 use std::fs;
@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use edgeslotd::supervisor::RunAs;
+use serveslot_core::supervisor::RunAs;
 use serveslotd::Config;
 
 const STAGE: &str = env!("CARGO_BIN_EXE_serveslot-stage");
@@ -25,16 +25,7 @@ fn which(tool: &str) -> Option<PathBuf> {
 }
 
 fn sdk() -> PathBuf {
-    let out = Command::new("bash")
-        .arg(format!("{ROOT}/scripts/sdk_path.sh"))
-        .output()
-        .expect("sdk_path.sh");
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
+    Path::new(ROOT).join("sdk")
 }
 
 fn slot(slots: &Path, name: &str, exec: &Path, args: &[&str], extra: &str) {
@@ -76,13 +67,13 @@ fn rust_c_python_rust_chain() {
         .unwrap();
     assert!(ok.success(), "cc relay.c");
     // The sandbox lets a plugin read its own slot folder: the script and
-    // edgeslot.py live there, as in Edgeslot's docs/PLUGINS.md.
+    // serveslot_plugin.py live there, as docs/PLUGINS.md says.
     let slots = d.join("slots");
     fs::create_dir_all(slots.join("pyrelay")).unwrap();
     fs::copy(ex.join("relay.py"), slots.join("pyrelay/relay.py")).unwrap();
     fs::copy(
-        sdk.join("python/edgeslot.py"),
-        slots.join("pyrelay/edgeslot.py"),
+        sdk.join("python/serveslot_plugin.py"),
+        slots.join("pyrelay/serveslot_plugin.py"),
     )
     .unwrap();
     let result = d.join("result.json");

@@ -10,8 +10,8 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-edgeslot-sdk.workspace = true
+serveslot-sdk.workspace = true
 
 [dev-dependencies]
 serveslotd = { path = "../serveslotd" }
-edgeslotd.workspace = true
+serveslot-core.workspace = true

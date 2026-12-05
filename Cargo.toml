@@ -1,6 +1,14 @@
 [workspace]
 resolver = "2"
-members = ["crates/serveslotd", "crates/serveslot", "crates/serveslot-bench", "crates/serveslot-stage"]
+members = [
+    "crates/serveslot-proto",
+    "crates/serveslot-sdk",
+    "crates/serveslot-core",
+    "crates/serveslotd",
+    "crates/serveslot",
+    "crates/serveslot-bench",
+    "crates/serveslot-stage",
+]
 # WASM guests build for wasm32 separately (scripts/bench_wasm.sh).
 exclude = ["crates/serveslot-bench/guest"]
 
@@ -14,10 +22,10 @@ rust-version = "1.80"
 unsafe_code = "deny"
 
 [workspace.dependencies]
-# Core comes from Edgeslot at a pinned rev (D-003). Core changes land in Edgeslot first.
-edgeslotd = { git = "https://github.com/muskec06/edgeslot", rev = "06b72dcc777489e518e24fab0e435048a1b19543" }
-edgeslot-proto = { git = "https://github.com/muskec06/edgeslot", rev = "06b72dcc777489e518e24fab0e435048a1b19543" }
-edgeslot-sdk = { git = "https://github.com/muskec06/edgeslot", rev = "06b72dcc777489e518e24fab0e435048a1b19543" }
+# Core crates live in this repository (D-023).
+serveslot-core = { path = "crates/serveslot-core" }
+serveslot-proto = { path = "crates/serveslot-proto" }
+serveslot-sdk = { path = "crates/serveslot-sdk" }
 
 [profile.release]
 lto = true

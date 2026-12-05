@@ -1,7 +1,6 @@
 # Serveslot — Claude Code kuralları
 
-Serveslot, Edgeslot'un (muskec06/edgeslot) küçük kart için kurduğu modelin sunucu ve
-masaüstü sürümüdür: her eklenti ayrı süreçte, native hızda çalışır; kaynaklara
+Serveslot, sunucu ve masaüstü için bir eklenti sunucusudur: her eklenti ayrı süreçte, native hızda çalışır; kaynaklara
 yalnızca manifestte bildirdiği kadar erişir (yetki = dosya tanımlayıcısı); eklentiler
 paylaşımlı bellek üzerinden kopyasız konuşur; paketler imzalı, kötü sürüm otomatik
 geri alınır. Konum: "native hızda, kopyasız veri akışlı, çökme izole eklenti sunucusu".
@@ -18,8 +17,9 @@ Ayrıntı: docs/PROJECT.md (baştan sona okunmaz).
 ## Temel kurallar
 - Eklenti = herhangi bir çalıştırılabilir dosya; çalışma zamanıyla Unix soketi üzerinden
   konuşur; dil bağımsızdır (SDK'lar kolaylıktır).
-- Çekirdek Edgeslot crate'lerinden gelir (git bağımlılığı, sabit rev; D-003). Çekirdekte
-  gereken değişiklik önce Edgeslot'a yapılır, sonra rev yükseltilir; çatallama yok.
+- Çekirdek bu repodadır (crates/serveslot-core, -proto, -sdk; D-023). Serveslot'un
+  muskec06/edgeslot ile bağı yoktur: bağımlılık, ortak dal, oradan istek veya oraya
+  değişiklik yapılmaz. Çekirdek değişikliği doğrudan burada yapılır.
 - Platform sırası: Linux sunucu → Linux masaüstü → macOS → Windows. Platforma özgü kod
   bir arayüzün arkasındadır; desteklenmeyen platformda derleme açık hata verir.
 - Bir eklenti çökerse yalnızca o yeniden başlar; gömülü kipte ana uygulama ayakta kalır; testi vardır.
@@ -110,5 +110,5 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   İngilizce. STATUS, devir notları, kararlar, adım dosyaları ve raporlar Türkçe.
 
 ## Mevcut faz
-Faz 1 — Linux sunucu ve masaüstü ürünü: Edgeslot çekirdeğinde büyük kayıt ve kopyasız okuma, SDK'lar,
+Faz 1 — Linux sunucu ve masaüstü ürünü: çekirdekte büyük kayıt ve kopyasız okuma, SDK'lar,
 imzalı paket/geri alma, belgeler ve ölçülü bir gerçek iş yükü örneği (medya hattı). Faz 0 kapısı geçti (D-013).

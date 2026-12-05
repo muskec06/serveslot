@@ -14,7 +14,7 @@ A producer process fills every byte of each record, a consumer process reads
 every byte; lossless (credit flow control on the shared-memory paths);
 median of 3 runs after a warm-up, as fast as possible.
 
-| record | Edgeslot ring | Unix stream | pipe | gRPC stream | gRPC unary |
+| record | Core ring | Unix stream | pipe | gRPC stream | gRPC unary |
 | --- | --- | --- | --- | --- | --- |
 | 64 KiB | 9006 MB/s, 0.20 CPU s/GB | 3843, 0.41 | 1979, 0.67 | 1745, 1.16 | 420, 2.94 |
 | 1 MiB | 11523, 0.16 | 5069, 0.34 | 1661, 0.58 | 2081, 1.03 | 1198, 1.17 |
@@ -38,7 +38,7 @@ of 3; with K = 4 the 5 processes share 4 vCPUs.
 | --- | --- | --- | --- | --- |
 | Unix stream (producer writes K times) | 4603 | 4503 | 3899 | 0.383 |
 | gRPC stream (K streams) | 2047 | 2651 | 3136 | 1.060 |
-| Edgeslot ring, subscribers copy out | 8415 | 15771 | 21990 | 0.134 |
+| Core ring, subscribers copy out | 8415 | 15771 | 21990 | 0.134 |
 | shared memory read in place (hand-written) | 9558 | 22483 | 33872 | 0.098 |
 
 MB/s counts every consumer's copy (K × records × size). Socket delivery
@@ -71,12 +71,12 @@ than the byte loop does. An in-process test without the fresh writes
 shows in place faster. A
 sink that reads 8-byte words is the other way round. In the IPC benchmark
 (`results/2026-12-05-x86-ipc-kayipsiz.json`, one consumer, maximum rate),
-`edgeslot-lossless` (SDK `recv_with`, 0 copies) moves 11 065 MB/s at 4 MB:
+`ring-lossless` (SDK `recv_with`, 0 copies) moves 11 065 MB/s at 4 MB:
 
 | 4 MB records | MB/s | CPU s/GB |
 | --- | --- | --- |
 | Unix stream | 3 999 | 0.428 |
-| Edgeslot ring, lossy, copy out | 6 269 | 0.230 |
+| Core ring, lossy, copy out | 6 269 | 0.230 |
 | shared memory in place (hand-written) | 10 231 | 0.159 |
 | SDK lossless topic, `recv_with` | 11 065 | 0.152 |
 
@@ -97,7 +97,7 @@ processes, lossless, median of 3.
 | Unix stream | 79.3 | 16.3 | 14.3 ms |
 | gRPC stream | 86.3 | 24.7 | 18.7 ms |
 | gRPC unary | 87.7 | 26.6 | 24.0 ms |
-| Edgeslot ring, SDK today (1 copy) | 84.3 | 13.7 | 13.8 ms |
+| Core ring, SDK today (1 copy) | 84.3 | 13.7 | 13.8 ms |
 | shared memory read in place (0 copies) | 88.2 | 13.0 | 12.5 ms |
 
 The work is compute-bound, so frame rate differs little; the transport

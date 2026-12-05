@@ -2,7 +2,7 @@
 //! (`sd_notify` protocol) and plugin logs forwarded to journald with the
 //! plugin's name as `SYSLOG_IDENTIFIER`.
 //!
-//! The Edgeslot core writes each plugin's stdout/stderr to
+//! The core writes each plugin's stdout/stderr to
 //! `<state>/<name>/plugin.log` (rotated to `plugin.log.1`). [`LogFollower`]
 //! follows those files and forwards complete lines (D-011); the files stay
 //! as they are.

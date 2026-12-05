@@ -4,7 +4,7 @@
 use std::fs;
 use std::time::{Duration, Instant};
 
-use edgeslotd::supervisor::RunAs;
+use serveslot_core::supervisor::RunAs;
 use serveslotd::Config;
 
 const BENCH: &str = env!("CARGO_BIN_EXE_serveslot-bench");

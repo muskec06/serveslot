@@ -12,7 +12,7 @@
 
 use std::time::Duration;
 
-use edgeslot_sdk::Client;
+use serveslot_sdk::Client;
 
 use crate::{filter_fn, paths, sys};
 

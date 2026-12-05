@@ -9,9 +9,10 @@ copying. A plugin that crashes is restarted alone; an application that
 embeds Serveslot keeps running. Packages are signed and a bad version is
 rolled back automatically.
 
-It is the server and desktop counterpart of
-[Edgeslot](https://github.com/muskec06/edgeslot), the runtime for small
-Linux boards, and builds on Edgeslot's core crates.
+The core lives in this repository: `serveslot-core` (manifests,
+supervisor, sandbox, topic bus, packages), `serveslot-proto` (wire
+protocol, `docs/PROTOCOL.md`) and `serveslot-sdk` (Rust plugins); C and
+Python plugin SDKs are single files in `sdk/`.
 
 Phase 0 measures whether the zero-copy path and native speed actually beat
 the usual choices (Unix sockets, gRPC plugins, WebAssembly, containers) for
@@ -20,9 +21,7 @@ performance claims.
 
 ## Build
 
-Needs stable Rust (1.80+) and git access to the Edgeslot repository: the core
-crates are a git dependency pinned to one revision in `Cargo.toml`, fetched with
-the git CLI (`.cargo/config.toml`).
+Needs stable Rust (1.80+); every crate is in this repository.
 
 ```sh
 cargo build --release                 # target/release/serveslotd
@@ -40,10 +39,10 @@ Server install and the systemd unit: `docs/SERVER.md`.
 
 ## Plugins in any language
 
-A plugin is any executable that speaks the Edgeslot protocol over its Unix
-socket. Rust uses the `edgeslot-sdk` crate; C and Python use the single-file
-SDKs of the pinned Edgeslot rev (`bash scripts/sdk_path.sh` prints their
-folder; `edgeslot.py` goes into the plugin's slot folder). Example relays:
+A plugin is any executable that speaks the Serveslot protocol over its Unix
+socket (`docs/PROTOCOL.md`). Rust uses the `serveslot-sdk` crate; C and
+Python use the single-file SDKs in `sdk/` (`serveslot_plugin.py` goes into
+the plugin's slot folder). Example relays:
 `examples/polyglot/relay.c`, `examples/polyglot/relay.py`; the test
 `crates/serveslot-stage/tests/polyglot.rs` runs Rust -> C -> Python -> Rust.
 
@@ -79,7 +78,7 @@ producer writes each record K times; on the shared ring it writes it once.
 | --- | --- | --- |
 | Unix stream sockets | 3 899 | 0.383 |
 | gRPC client streams | 3 136 | 1.060 |
-| Edgeslot ring (SDK today, each consumer copies out) | 21 990 | 0.134 |
+| Core ring (SDK today, each consumer copies out) | 21 990 | 0.134 |
 | shared memory read in place (hand-written; not yet the SDK path) | 33 872 | 0.098 |
 
 With one consumer the ring moves 1.8x a Unix socket; with four, 5.6x (8.7x
@@ -93,7 +92,7 @@ every 8-byte word):
 | 4 MB records | MB/s | CPU s per GB |
 | --- | --- | --- |
 | Unix stream socket | 3 999 | 0.428 |
-| Edgeslot ring, lossy, consumer copies out | 6 269 | 0.230 |
+| Core ring, lossy, consumer copies out | 6 269 | 0.230 |
 | shared memory read in place (hand-written) | 10 231 | 0.159 |
 | **SDK lossless topic, `recv_with` (0 copies)** | **11 065** | **0.152** |
 
@@ -114,10 +113,10 @@ socket, 84-88 fps ring and gRPC); the transport shows in CPU and latency:
 | --- | --- | --- |
 | Unix stream socket | 16.3 | 14.3 ms |
 | gRPC client stream / unary | 24.7 / 26.6 | 18.7 / 24.0 ms |
-| Edgeslot ring (SDK today, 1 copy) | 13.7 | 13.8 ms |
+| Core ring (SDK today, 1 copy) | 13.7 | 13.8 ms |
 | shared memory read in place (0 copies, hand-written) | 13.0 | 12.5 ms |
 
-The ring paths here use the Edgeslot core ring directly with credit flow
+The ring paths here use the core ring directly with credit flow
 control. At maximum rate they queue up to 8 frames, so their latency there
 (~185 ms) measures queue depth, not the transport.
 
@@ -133,7 +132,7 @@ slower that day):
 | SDK lossless ring, memfds handed over directly | 71.0 | 16.1 | 15.8 ms |
 | **plugins under serveslotd** | **72.1** | **16.3** | **15.7 ms** |
 
-Manifests use the Edgeslot `slot.toml` format. Each plugin runs as its own
+Manifests are `slot.toml` files (`docs/MANIFEST.md`). Each plugin runs as its own
 process; a plugin that dies is restarted alone. Stop with SIGTERM or SIGINT.
 
 Docs: `docs/PLUGINS.md` (writing plugins), `docs/EMBEDDING.md` (Rust and C),

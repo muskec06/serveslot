@@ -5,9 +5,9 @@
 //! consumer reads the same slot.
 //!
 //! Paths: `unix-stream` (K socketpairs), `grpc-stream` (K client streams),
-//! `edgeslot-ring` (one Edgeslot core ring, K SDK subscribers that copy the
+//! `ring` (one core ring, K SDK subscribers that copy the
 //! record out: what the SDK offers today), `shm-inplace` (one ring, K
-//! consumers reading in place: what a zero-copy read API gives, Edgeslot
+//! consumers reading in place: what a zero-copy read API gives,
 //! E-2). Credit flow control on the shared paths: the producer waits until
 //! the slowest consumer has freed the slot.
 //!
@@ -23,9 +23,9 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-use edgeslot_sdk::map::Mapping;
-use edgeslot_sdk::{Publisher, Subscriber};
 use rustix::net::{AddressFamily, SocketFlags, SocketType};
+use serveslot_sdk::map::Mapping;
+use serveslot_sdk::{Publisher, Subscriber};
 
 use crate::paths::{self, Path};
 use crate::sys;
@@ -494,7 +494,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         let json = format!(
             "{{\"bench\": \"fan-out\", \"machine\": {}, \"record_bytes\": {size}, \"records\": {records}, \"reps\": {reps}, \
              \"quick\": {quick},\n \"workload\": \"one producer process fills every record once; K consumer processes each receive every record and read every byte; lossless (sockets/gRPC by backpressure, shared paths by credit from the slowest consumer); delivered = K x records x size; median of reps after 1 warm-up\",\n \
-             \"note\": \"edgeslot-ring = Edgeslot core ring used directly, subscribers copy out (SDK today); shm-inplace = consumers read slots in place (needs Edgeslot E-2 in the SDK)\",\n \
+             \"note\": \"ring = core ring used directly, subscribers copy out (SDK today); shm-inplace = consumers read slots in place (needs E-2 in the SDK)\",\n \
              \"points\": [\n  {}\n ]}}\n",
             crate::machine_json(),
             points.join(",\n  ")

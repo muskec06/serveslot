@@ -1,0 +1,14 @@
+[package]
+name = "serveslot-sdk"
+description = "Convenience SDK for writing Serveslot plugins in Rust"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serveslot-proto = { path = "../serveslot-proto" }
+rustix = { version = "1.1.6", features = ["mm", "thread", "fs", "net", "time", "process"] }

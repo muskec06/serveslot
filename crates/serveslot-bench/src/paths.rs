@@ -12,11 +12,11 @@ use std::os::unix::net::UnixStream;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use edgeslot_proto::layout;
-use edgeslot_sdk::map::Mapping;
-use edgeslot_sdk::{Publisher, Subscriber, TopicInfo};
 use rustix::fs::MemfdFlags;
 use rustix::net::{AddressFamily, RecvFlags, SendFlags, SocketFlags, SocketType};
+use serveslot_proto::layout;
+use serveslot_sdk::map::Mapping;
+use serveslot_sdk::{Publisher, Subscriber, TopicInfo};
 
 use crate::sys;
 
@@ -28,17 +28,17 @@ pub enum Path {
     UnixSeqpacket,
     /// Anonymous pipe (default 64 KiB buffer).
     Pipe,
-    /// Edgeslot ring: producer fills a private buffer, `Publisher::send`
+    /// Core ring: producer fills a private buffer, `Publisher::send`
     /// copies it in; subscriber copies out (2 copies). Credit flow control.
     RingCopy,
-    /// Edgeslot ring: producer fills the slot in place (`send_with`);
+    /// Core ring: producer fills the slot in place (`send_with`);
     /// subscriber copies out (`recv`, 1 copy). The best today's SDK offers.
     Ring,
     /// Same memfd ring idea, but the consumer reads the slot in place
     /// (0 copies). Not in the SDK: the upper bound a zero-copy read API
     /// would give.
     ShmInplace,
-    /// Edgeslot product API, lossless topic (E-2): the producer fills the
+    /// SDK, lossless topic (E-2): the producer fills the
     /// slot in place (`send_with`) and waits for the consumer through the
     /// ring's own cursors; the consumer reads in place (`recv_with`, 0
     /// copies). No bench-side credit.
@@ -68,10 +68,10 @@ impl Path {
             Path::UnixStream => "unix-stream",
             Path::UnixSeqpacket => "unix-seqpacket",
             Path::Pipe => "pipe",
-            Path::RingCopy => "edgeslot-ring-copy",
-            Path::Ring => "edgeslot-ring",
+            Path::RingCopy => "ring-copy",
+            Path::Ring => "ring",
             Path::ShmInplace => "shm-inplace",
-            Path::RingLossless => "edgeslot-lossless",
+            Path::RingLossless => "ring-lossless",
             Path::GrpcUnary => "grpc-unary",
             Path::GrpcStream => "grpc-stream",
         }
@@ -140,7 +140,7 @@ pub fn memfd(name: &str, len: u64) -> io::Result<OwnedFd> {
     Ok(fd)
 }
 
-/// Ring parameters as the Edgeslot runtime would choose them.
+/// Ring parameters as the runtime would choose them.
 pub fn topic_info(size: usize) -> TopicInfo {
     let record_size = size as u32;
     let capacity = layout::default_capacity(record_size);

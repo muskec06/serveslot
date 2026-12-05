@@ -14,7 +14,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now serveslotd
 ```
 
 Each plugin is a folder under `/var/lib/serveslot/slots/<name>/` with a
-`slot.toml` (Edgeslot manifest format). Validate before starting:
+`slot.toml` (`docs/MANIFEST.md`). Validate before starting:
 `serveslotd check /var/lib/serveslot/slots`.
 
 ## What the unit does
@@ -46,7 +46,7 @@ running. Restart counts appear in the runtime log.
 ## Packages and rollback
 
 Plugins can be shipped as signed `.slot` packages (format and guarantees:
-Edgeslot docs/PACKAGE.md). The service watches `/var/lib/serveslot/slots`,
+docs/PACKAGE.md). The service watches `/var/lib/serveslot/slots`,
 where `install` puts them:
 
 ```sh
@@ -61,7 +61,7 @@ second. A version that crashes during probation (`[health] stable_seconds`,
 default 30) is rolled back to the previous one; the outcome is in
 `/var/lib/serveslot/slots/<name>/update.json`. Packages signed by an
 untrusted key are refused. Updating serveslotd itself through a package is
-not available yet (needs Edgeslot request E-5, docs/plans/edgeslot-istekleri.md).
+not wired into the service yet (step faz-1/06b).
 
 ## Checked
 

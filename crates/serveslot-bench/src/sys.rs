@@ -107,5 +107,5 @@ pub fn take(arg: &str) -> io::Result<OwnedFd> {
     let n = arg
         .parse()
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "bad fd number"))?;
-    edgeslot_sdk::map::inherited_fd(n)
+    serveslot_sdk::map::inherited_fd(n)
 }

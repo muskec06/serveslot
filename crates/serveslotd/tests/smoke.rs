@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use edgeslotd::supervisor::RunAs;
+use serveslot_core::supervisor::RunAs;
 use serveslotd::{Config, State, Status, Supervisor};
 
 const SOURCE: &str = env!("CARGO_BIN_EXE_serveslot-demo-source");

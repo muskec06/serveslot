@@ -498,38 +498,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9547879431a90e352a35863a54416d92898a787b9af09e6ae2e09a96bd78be80"
 
 [[package]]
-name = "edgeslot-proto"
-version = "0.0.1"
-source = "git+https://github.com/muskec06/edgeslot?rev=06b72dcc777489e518e24fab0e435048a1b19543#06b72dcc777489e518e24fab0e435048a1b19543"
-dependencies = [
- "rustix",
-]
-
-[[package]]
-name = "edgeslot-sdk"
-version = "0.0.1"
-source = "git+https://github.com/muskec06/edgeslot?rev=06b72dcc777489e518e24fab0e435048a1b19543#06b72dcc777489e518e24fab0e435048a1b19543"
-dependencies = [
- "edgeslot-proto",
- "rustix",
-]
-
-[[package]]
-name = "edgeslotd"
-version = "0.0.1"
-source = "git+https://github.com/muskec06/edgeslot?rev=06b72dcc777489e518e24fab0e435048a1b19543#06b72dcc777489e518e24fab0e435048a1b19543"
-dependencies = [
- "ed25519-compact",
- "edgeslot-proto",
- "edgeslot-sdk",
- "libc",
- "rustix",
- "serde",
- "signal-hook",
- "toml 1.2.3+spec-1.1.0",
-]
-
-[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1690,8 +1658,8 @@ dependencies = [
 name = "serveslot"
 version = "0.0.1"
 dependencies = [
- "edgeslot-sdk",
- "edgeslotd",
+ "serveslot-core",
+ "serveslot-sdk",
 ]
 
 [[package]]
@@ -1699,14 +1667,14 @@ name = "serveslot-bench"
 version = "0.0.1"
 dependencies = [
  "bytes",
- "edgeslot-proto",
- "edgeslot-sdk",
- "edgeslotd",
  "extism",
  "hyper-util",
  "libc",
  "prost",
  "rustix",
+ "serveslot-core",
+ "serveslot-proto",
+ "serveslot-sdk",
  "serveslotd",
  "tokio",
  "tokio-stream",
@@ -1718,11 +1686,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "serveslot-core"
+version = "0.0.1"
+dependencies = [
+ "ed25519-compact",
+ "libc",
+ "rustix",
+ "serde",
+ "serveslot-proto",
+ "serveslot-sdk",
+ "signal-hook",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
+name = "serveslot-proto"
+version = "0.0.1"
+dependencies = [
+ "rustix",
+]
+
+[[package]]
+name = "serveslot-sdk"
+version = "0.0.1"
+dependencies = [
+ "rustix",
+ "serveslot-proto",
+]
+
+[[package]]
 name = "serveslot-stage"
 version = "0.0.1"
 dependencies = [
- "edgeslot-sdk",
- "edgeslotd",
+ "serveslot-core",
+ "serveslot-sdk",
  "serveslotd",
 ]
 
@@ -1730,8 +1727,8 @@ dependencies = [
 name = "serveslotd"
 version = "0.0.1"
 dependencies = [
- "edgeslot-sdk",
- "edgeslotd",
+ "serveslot-core",
+ "serveslot-sdk",
  "signal-hook",
 ]
 

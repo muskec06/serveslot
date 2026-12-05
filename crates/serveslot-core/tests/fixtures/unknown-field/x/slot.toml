@@ -1,0 +1,6 @@
+name = "x"
+version = "1"
+exec = "x"
+[limits]
+memory_mb = 4
+swap_mb = 4

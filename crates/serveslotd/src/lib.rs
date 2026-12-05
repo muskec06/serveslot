@@ -1,5 +1,5 @@
-//! Serveslot daemon library: a thin server-side wrapper around the Edgeslot core
-//! (`edgeslotd` crate, pinned git rev; D-003). Everything `serveslotd run` does is
+//! Serveslot daemon library: a thin server-side wrapper around
+//! `serveslot-core`. Everything `serveslotd run` does is
 //! here so it can be tested in-process.
 
 pub mod package;
@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-pub use edgeslotd::supervisor::{Config, State, Status, Supervisor};
-use edgeslotd::{install, manifest};
+pub use serveslot_core::supervisor::{Config, State, Status, Supervisor};
+use serveslot_core::{install, manifest};
 
 /// Default state folder on servers.
 pub const DEFAULT_STATE_DIR: &str = "/var/lib/serveslot/state";
@@ -19,7 +19,7 @@ pub const TICK: Duration = Duration::from_millis(50);
 /// How often installed slots are checked for a new `current` version.
 pub const SYNC_EVERY: Duration = Duration::from_secs(1);
 
-/// Server defaults: Edgeslot's isolation defaults with Serveslot's state folder.
+/// Server defaults: the core's isolation defaults with Serveslot's state folder.
 pub fn server_config(state_dir: Option<PathBuf>) -> Config {
     Config {
         state_dir: state_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_STATE_DIR)),

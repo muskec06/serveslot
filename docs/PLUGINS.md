@@ -3,7 +3,7 @@
 A plugin is any executable. `serveslotd` starts it as its own process, in a
 sandbox that allows only what its manifest (`slot.toml`) declares, and
 restarts it alone if it crashes. Plugins exchange fixed-size records over
-shared-memory rings ("topics"); the bus speaks the Edgeslot protocol over a
+shared-memory rings ("topics"); the bus speaks the Serveslot protocol (`docs/PROTOCOL.md`) over a
 Unix socket the plugin inherits, so any language can join.
 
 ## The manifest
@@ -49,7 +49,7 @@ stops holding back the publisher. A subscriber installed while serveslotd
 runs reads lossy until serveslotd restarts. Size the ring (`capacity`) for
 the bursts a subscriber must absorb; `record_size × capacity` is at most
 1 GiB. The full field reference is
-Edgeslot's `docs/MANIFEST.md` (same format, pinned rev); `serveslotd check
+`docs/MANIFEST.md`; `serveslotd check
 <folder>` validates every manifest in a folder.
 
 Without cgroup v2 the limits fall back to `RLIMIT_DATA` (memory only).
@@ -59,14 +59,13 @@ Without cgroup v2 the limits fall back to `RLIMIT_DATA` (memory only).
 
 | Language | How | Example |
 | --- | --- | --- |
-| Rust | `edgeslot-sdk` crate (`Client::from_env()?.publisher(..)` / `.subscriber(..)`) | `crates/serveslot-stage` |
-| C | single header `edgeslot.h` (`es_init`, `es_publish`, `es_subscribe`, `es_send`, `es_recv`) | `examples/polyglot/relay.c` |
-| Python | single file `edgeslot.py`, standard library only | `examples/polyglot/relay.py` |
+| Rust | `serveslot-sdk` crate (`Client::from_env()?.publisher(..)` / `.subscriber(..)`) | `crates/serveslot-stage` |
+| C | single header `sdk/c/serveslot_plugin.h` (`ssp_init`, `ssp_publish`, `ssp_subscribe`, `ssp_send`, `ssp_recv`) | `examples/polyglot/relay.c` |
+| Python | single file `sdk/python/serveslot_plugin.py`, standard library only | `examples/polyglot/relay.py` |
 
-The C and Python SDK files are not copied into this repository: they come
-from the Edgeslot rev the core crates are pinned to (D-016).
-`bash scripts/sdk_path.sh` prints their folder. A Python plugin keeps its
-script and `edgeslot.py` in its own slot folder: the sandbox lets a plugin
+The C and Python SDKs are single files in `sdk/`. They speak protocol 3,
+so on a lossless topic they read lossy. A Python plugin keeps its script
+and `serveslot_plugin.py` in its own slot folder: the sandbox lets a plugin
 read its folder, not the rest of the file system.
 
 ## Four languages in one chain
@@ -78,11 +77,11 @@ repository root after `cargo build --release`, with `target/release` on
 
 <!-- doc-check expect="records": 200, "lost": 0, .*"bad": 0, "tags": "c1b2 -->
 ```sh
-SDK=$(bash scripts/sdk_path.sh)
+SDK=sdk
 STAGE=$(command -v serveslot-stage)
 mkdir -p slots/src slots/crelay slots/pyrelay slots/sink out && chmod 755 . slots && chmod 777 out
 cc -O2 -I "$SDK/c" -o slots/crelay/relay examples/polyglot/relay.c
-cp examples/polyglot/relay.py "$SDK/python/edgeslot.py" slots/pyrelay/
+cp examples/polyglot/relay.py "$SDK/python/serveslot_plugin.py" slots/pyrelay/
 topic() { printf '[[%s]]\ntopic = "%s"\nrecord_size = 4096\n\n' "$1" "$2"; }
 { printf 'name = "src"\nversion = "1"\nexec = "%s"\nargs = ["src", "4096", "2000", "--topic", "in"]\n\n' "$STAGE"
   topic publish in; } > slots/src/slot.toml

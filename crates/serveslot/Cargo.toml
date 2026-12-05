@@ -13,5 +13,5 @@ workspace = true
 crate-type = ["rlib", "cdylib", "staticlib"]
 
 [dependencies]
-edgeslotd.workspace = true
-edgeslot-sdk.workspace = true
+serveslot-core.workspace = true
+serveslot-sdk.workspace = true

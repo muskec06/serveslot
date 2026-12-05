@@ -1,12 +1,12 @@
 //! Records above the old 64 KiB limit through serveslotd manifests
-//! (faz-1/02, Edgeslot E-1): 4 MiB records with a 4-slot ring; a lossless
-//! topic at full speed loses nothing (faz-1/03, Edgeslot E-2).
+//! (faz-1/02, E-1): 4 MiB records with a 4-slot ring; a lossless
+//! topic at full speed loses nothing (faz-1/03, E-2).
 
 use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use edgeslotd::supervisor::RunAs;
+use serveslot_core::supervisor::RunAs;
 use serveslotd::Config;
 
 const STAGE: &str = env!("CARGO_BIN_EXE_serveslot-stage");

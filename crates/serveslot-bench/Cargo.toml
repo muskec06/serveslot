@@ -10,9 +10,9 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-edgeslot-proto.workspace = true
-edgeslot-sdk.workspace = true
-# Already in the tree via edgeslotd: memfd, socketpair, futex (rustix); getrusage (libc).
+serveslot-proto.workspace = true
+serveslot-sdk.workspace = true
+# Already in the tree via serveslot-core: memfd, socketpair, futex (rustix); getrusage (libc).
 libc = "0.2"
 rustix = { version = "1.1.6", features = ["fs", "net", "pipe", "thread", "time"] }
 # gRPC competitor (faz-0/03a, D-008): tonic + prost, codegen without protoc.
@@ -33,4 +33,4 @@ tonic-build = "0.14"
 
 [dev-dependencies]
 serveslotd = { path = "../serveslotd" }
-edgeslotd.workspace = true
+serveslot-core.workspace = true

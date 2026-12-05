@@ -1,0 +1,113 @@
+//! Shared-memory layout of one topic.
+//!
+//! A topic uses two memfds:
+//! - **ring**: a header and `capacity` fixed-size slots. Only the publisher
+//!   maps it writable; subscribers get a read-only fd.
+//! - **signal**: words every party may write: a notification counter
+//!   (futex word) and the number of sleeping subscribers; for lossless
+//!   topics also a release counter (the publisher's futex word), the number
+//!   of waiting publishers, a join counter, the number of cursor slots and
+//!   one cursor per subscriber (`next sequence + 1`, 0 = inactive).
+//!
+//! Signal page:
+//! ```text
+//! 0   u32 notify   4  u32 waiters   8  u32 release   12 u32 publisher waiting
+//! 16  u32 joins    20 u32 cursor slots in use (written by the runtime)
+//! 64  u64 cursor[MAX_CURSORS]
+//! ```
+//!
+//! Ring header (all little-endian, native atomics):
+//! ```text
+//! 0   u32 magic  u32 layout version  u32 record_size  u32 capacity
+//! 64  u64 write_seq   (sequence number of the next record to be written)
+//! ```
+//! Slot `seq % capacity` at `HEADER_LEN + index * slot_stride`:
+//! ```text
+//! 0   u64 stamp  (2*seq+1 while being written, 2*seq+2 when complete)
+//! 8   u32 len
+//! 16  data[record_size]
+//! ```
+//! Readers trust `record_size`/`capacity` from the runtime's grant message,
+//! never from the header, so a corrupt header cannot make them read out of
+//! bounds.
+
+pub const RING_MAGIC: u32 = 0x4553_4c52; // "ESLR"
+pub const LAYOUT_VERSION: u32 = 1;
+pub const HEADER_LEN: usize = 128;
+pub const OFF_MAGIC: usize = 0;
+pub const OFF_LAYOUT: usize = 4;
+pub const OFF_RECORD_SIZE: usize = 8;
+pub const OFF_CAPACITY: usize = 12;
+pub const OFF_WRITE_SEQ: usize = 64;
+pub const SLOT_HEADER: usize = 16;
+pub const SLOT_OFF_STAMP: usize = 0;
+pub const SLOT_OFF_LEN: usize = 8;
+
+pub const SIGNAL_OFF_NOTIFY: usize = 0;
+pub const SIGNAL_OFF_WAITERS: usize = 4;
+pub const SIGNAL_OFF_RELEASE: usize = 8;
+pub const SIGNAL_OFF_PWAIT: usize = 12;
+pub const SIGNAL_OFF_JOINS: usize = 16;
+pub const SIGNAL_OFF_NCURSORS: usize = 20;
+pub const SIGNAL_OFF_CURSORS: usize = 64;
+/// Lossless subscribers per topic.
+pub const MAX_CURSORS: usize = 256;
+/// Minimum signal length (lossy topics).
+pub const SIGNAL_LEN: usize = 64;
+/// Minimum signal length of a lossless topic.
+pub const SIGNAL_LEN_LOSSLESS: usize = SIGNAL_OFF_CURSORS + 8 * MAX_CURSORS;
+
+/// Offset of cursor `i` in the signal page.
+pub const fn cursor_offset(i: usize) -> usize {
+    SIGNAL_OFF_CURSORS + 8 * i
+}
+
+/// Target ring size used to pick a default capacity.
+pub const DEFAULT_RING_BYTES: usize = 256 * 1024;
+
+const fn round_up(v: usize, to: usize) -> usize {
+    v.div_ceil(to) * to
+}
+
+/// Bytes between slots (cache-line aligned).
+pub const fn slot_stride(record_size: u32) -> usize {
+    round_up(SLOT_HEADER + record_size as usize, 64)
+}
+
+/// Ring length in bytes, before rounding to the page size.
+pub const fn ring_len(record_size: u32, capacity: u32) -> usize {
+    HEADER_LEN + capacity as usize * slot_stride(record_size)
+}
+
+/// Offset of the slot holding sequence number `seq`.
+pub const fn slot_offset(record_size: u32, capacity: u32, seq: u64) -> usize {
+    HEADER_LEN + (seq % capacity as u64) as usize * slot_stride(record_size)
+}
+
+/// Power-of-two slot count near [`DEFAULT_RING_BYTES`], within 8..=1024.
+pub fn default_capacity(record_size: u32) -> u32 {
+    let fit = (DEFAULT_RING_BYTES / slot_stride(record_size)).max(1);
+    let pow2 = 1usize << (usize::BITS - 1 - fit.leading_zeros());
+    pow2.clamp(8, 1024) as u32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strides_are_cache_aligned() {
+        assert_eq!(slot_stride(8), 64);
+        assert_eq!(slot_stride(48), 64);
+        assert_eq!(slot_stride(49), 128);
+        assert_eq!(slot_stride(1024), 1088);
+    }
+
+    #[test]
+    fn capacity_is_bounded_power_of_two() {
+        assert_eq!(default_capacity(8), 1024);
+        assert_eq!(default_capacity(1024), 128);
+        assert_eq!(default_capacity(65536), 8);
+        assert_eq!(slot_offset(8, 4, 5), HEADER_LEN + 64);
+    }
+}

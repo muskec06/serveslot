@@ -122,7 +122,7 @@ def main():
               f"p50 {med['p50_us'] / 1e3:.1f} ms  clean {ok}", flush=True)
     direct = Path(tempfile.mkdtemp()) / "pipe.json"
     subprocess.run([str(bins / "serveslot-bench"), "pipeline", "--reps", str(a.reps), "--fps", "0,30",
-                    "--paths", "unix-stream,edgeslot-ring,edgeslot-lossless", "--out", str(direct)],
+                    "--paths", "unix-stream,ring,ring-lossless", "--out", str(direct)],
                    check=True, stdout=subprocess.DEVNULL)
     for p in json.loads(direct.read_text())["points"]:
         m = p.get("median") or {}

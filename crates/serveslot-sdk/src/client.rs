@@ -1,0 +1,203 @@
+//! Connection to the runtime over the inherited control socket.
+
+use std::io;
+use std::os::fd::OwnedFd;
+
+use serveslot_proto::msg::{DeviceKind, Kind, Msg};
+use serveslot_proto::{wire, CONTROL_FD_ENV, PROTOCOL_VERSION};
+
+use crate::devices::{DeviceInfo, Gpio, I2c, Serial};
+use crate::map::inherited_fd;
+use crate::ring::{Publisher, Subscriber, TopicInfo};
+
+/// A plugin's session with the runtime.
+pub struct Client {
+    sock: OwnedFd,
+    name: String,
+    devices: Vec<(DeviceInfo, Option<OwnedFd>)>,
+}
+
+impl Client {
+    /// Connects using the socket named by `SERVESLOT_CONTROL_FD`. Call once.
+    pub fn from_env() -> io::Result<Self> {
+        let raw = std::env::var(CONTROL_FD_ENV)
+            .map_err(|_| io::Error::new(io::ErrorKind::NotFound, "not started by serveslotd"))?
+            .parse()
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "bad control fd"))?;
+        Self::from_fd(inherited_fd(raw)?)
+    }
+
+    /// Performs the version handshake on an already connected socket.
+    pub fn from_fd(sock: OwnedFd) -> io::Result<Self> {
+        wire::send(
+            &sock,
+            &Msg::Hello {
+                version: PROTOCOL_VERSION,
+            },
+            &[],
+        )?;
+        match request_reply(&sock)? {
+            (
+                Msg::Welcome {
+                    version,
+                    name,
+                    devices: count,
+                },
+                _,
+            ) if version == PROTOCOL_VERSION => {
+                let mut devices = Vec::new();
+                for _ in 0..count {
+                    match request_reply(&sock)? {
+                        (
+                            Msg::Device {
+                                kind,
+                                backend,
+                                name,
+                                items,
+                            },
+                            fds,
+                        ) if fds.len() == 1 => {
+                            let info = DeviceInfo {
+                                kind,
+                                backend,
+                                name,
+                                items,
+                            };
+                            devices.push((info, fds.into_iter().next()));
+                        }
+                        (other, _) => return Err(unexpected(other)),
+                    }
+                }
+                Ok(Self {
+                    sock,
+                    name,
+                    devices,
+                })
+            }
+            (other, _) => Err(unexpected(other)),
+        }
+    }
+
+    /// Plugin name as known to the runtime.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Devices granted by the runtime (from the manifest's `needs`).
+    pub fn devices(&self) -> impl Iterator<Item = &DeviceInfo> {
+        self.devices.iter().map(|(d, _)| d)
+    }
+
+    fn take(&mut self, kind: DeviceKind, name: &str) -> io::Result<(DeviceInfo, OwnedFd)> {
+        for (info, fd) in &mut self.devices {
+            if info.kind == kind && info.name == name {
+                return fd.take().map(|fd| (info.clone(), fd)).ok_or_else(|| {
+                    io::Error::new(io::ErrorKind::AlreadyExists, "device already taken")
+                });
+            }
+        }
+        Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            format!("{kind:?} {name} is not declared in the manifest"),
+        ))
+    }
+
+    /// The serial port declared as `path` (once).
+    pub fn serial(&mut self, path: &str) -> io::Result<Serial> {
+        Ok(Serial::new(self.take(DeviceKind::Serial, path)?.1))
+    }
+
+    /// The I2C bus `bus` (once).
+    pub fn i2c(&mut self, bus: u32) -> io::Result<I2c> {
+        let (info, fd) = self.take(DeviceKind::I2c, &format!("i2c-{bus}"))?;
+        Ok(I2c::new(fd, &info))
+    }
+
+    /// The declared lines of GPIO chip `chip` (once).
+    pub fn gpio(&mut self, chip: &str) -> io::Result<Gpio> {
+        let (info, fd) = self.take(DeviceKind::Gpio, chip)?;
+        Ok(Gpio::new(fd, &info))
+    }
+
+    pub fn publisher(&self, topic: &str) -> io::Result<Publisher> {
+        let (ring, signal, info) = self.open(Kind::Publish, topic)?;
+        Publisher::from_fds(ring, signal, info)
+    }
+
+    pub fn subscriber(&self, topic: &str) -> io::Result<Subscriber> {
+        let (ring, signal, info) = self.open(Kind::Subscribe, topic)?;
+        Subscriber::from_fds(ring, signal, info)
+    }
+
+    /// A TCP connection to `addr`, which must appear verbatim under
+    /// `needs.connect` in the manifest. The runtime connects and hands
+    /// over the socket; the plugin itself needs no network access.
+    pub fn connect(&self, addr: &str) -> io::Result<std::net::TcpStream> {
+        wire::send(&self.sock, &Msg::Connect { addr: addr.into() }, &[])?;
+        match request_reply(&self.sock)? {
+            (Msg::Connected { .. }, fds) if fds.len() == 1 => {
+                Ok(std::net::TcpStream::from(fds.into_iter().next().unwrap()))
+            }
+            (other, _) => Err(unexpected(other)),
+        }
+    }
+
+    fn open(&self, kind: Kind, topic: &str) -> io::Result<(OwnedFd, OwnedFd, TopicInfo)> {
+        wire::send(
+            &self.sock,
+            &Msg::Open {
+                kind,
+                topic: topic.into(),
+            },
+            &[],
+        )?;
+        match request_reply(&self.sock)? {
+            (
+                Msg::Granted {
+                    record_size,
+                    capacity,
+                    ring_len,
+                    signal_len,
+                    flow,
+                    ..
+                },
+                fds,
+            ) if fds.len() == 2 => {
+                let mut fds = fds.into_iter();
+                let (ring, signal) = (fds.next().unwrap(), fds.next().unwrap());
+                let info = TopicInfo {
+                    record_size,
+                    capacity,
+                    ring_len,
+                    signal_len,
+                    ..TopicInfo::default()
+                }
+                .with_flow(flow);
+                Ok((ring, signal, info))
+            }
+            (other, _) => Err(unexpected(other)),
+        }
+    }
+}
+
+fn request_reply(sock: &OwnedFd) -> io::Result<(Msg, Vec<OwnedFd>)> {
+    wire::recv(sock)?.ok_or_else(|| io::Error::new(io::ErrorKind::UnexpectedEof, "runtime closed"))
+}
+
+fn unexpected(m: Msg) -> io::Error {
+    match m {
+        Msg::Error { code, message } => match code {
+            serveslot_proto::msg::ErrorCode::NotPermitted => {
+                io::Error::new(io::ErrorKind::PermissionDenied, message)
+            }
+            serveslot_proto::msg::ErrorCode::UnknownTopic => {
+                io::Error::new(io::ErrorKind::NotFound, message)
+            }
+            serveslot_proto::msg::ErrorCode::ConnectFailed => {
+                io::Error::new(io::ErrorKind::ConnectionRefused, message)
+            }
+            _ => io::Error::other(format!("{code:?}: {message}")),
+        },
+        other => io::Error::other(format!("unexpected reply: {other:?}")),
+    }
+}

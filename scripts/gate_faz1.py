@@ -12,8 +12,8 @@ Criteria (docs/steps/faz-1/10*.md):
   5. media pipeline: the ring uses less CPU per frame and has lower latency
      at 30 fps than the Unix socket and gRPC (serveslot-bench pipeline);
   6. the commands in the docs run on a clean clone (scripts/doc_check.py);
-  7. records above 64 KiB through serveslotd manifests (Edgeslot E-1);
-  8. zero-copy reads through the product API, lossless mode (Edgeslot E-2):
+  7. records above 64 KiB through serveslotd manifests (E-1);
+  8. zero-copy reads through the product API, lossless mode (E-2):
      nothing lost, and at full speed more MB/s than a Unix socket
      (scripts/large_records.py).
 The gate passes only when every criterion passes.
@@ -81,15 +81,15 @@ def main():
 
     pipe = TMP / "pipeline.json"
     sh([ROOT / "target/release/serveslot-bench", "pipeline", "--reps", "1" if a.quick else "3",
-        "--paths", "unix-stream,edgeslot-ring,grpc-unary,grpc-stream", "--out", pipe],
+        "--paths", "unix-stream,ring,grpc-unary,grpc-stream", "--out", pipe],
        stdout=subprocess.DEVNULL)
     pts = {(p["path"], p["fps_target"]): p for p in json.loads(pipe.read_text())["points"]}
     med = {k: v.get("median") for k, v in pts.items()}
     ok, rows = True, []
     for rival in ("unix-stream", "grpc-unary", "grpc-stream"):
-        ring_cpu = med[("edgeslot-ring", "max")]["cpu_ms_per_frame"]
+        ring_cpu = med[("ring", "max")]["cpu_ms_per_frame"]
         riv_cpu = med[(rival, "max")]["cpu_ms_per_frame"]
-        ring_lat = med[("edgeslot-ring", "30")]["p50_us"]
+        ring_lat = med[("ring", "30")]["p50_us"]
         riv_lat = med[(rival, "30")]["p50_us"]
         good = ring_cpu < riv_cpu and ring_lat < riv_lat
         ok &= good

@@ -3,8 +3,8 @@
 
 The same static serveslot-stage binaries move 1 MiB and 4 MiB records at a
 fixed rate from a source to a sink: as plugins under `serveslotd run`
-(manifest topic with capacity 8: the shared-memory ring, Edgeslot E-1),
-lossy and lossless (Edgeslot E-2: the source waits for the sink, which reads
+(manifest topic with capacity 8: the shared-memory ring, E-1),
+lossy and lossless (E-2: the source waits for the sink, which reads
 records in place), and as two plain processes over a Unix stream socket. Measured over 5 s after a
 1 s warm-up: CPU of both processes (from /proc), records lost (the ring is
 lossy without credit; a socket blocks instead), latency p50/p99 (sink).

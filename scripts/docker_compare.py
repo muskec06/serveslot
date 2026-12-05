@@ -5,7 +5,7 @@ src -> sink (serveslot-stage), 64 KiB records every --interval-us.
 Serveslot: serveslotd runs both stages as plugins on the shared-memory bus.
 Docker: two containers from a scratch image (--network none) talking over a
 Unix stream socket on a shared volume. Same static binary on both sides
-(the method of Edgeslot's scripts/docker_compare.py).
+(container comparison method).
 
 Measured per run: time from start to the first record at the sink, total
 RSS/PSS of everything that has to run (Serveslot: daemon + plugins; Docker:

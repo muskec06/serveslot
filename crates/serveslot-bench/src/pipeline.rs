@@ -10,7 +10,7 @@
 //!   records end-to-end latency (source stamp -> summary done).
 //!
 //! Each link is a `paths::Path`: copies per link as `Path::copies` says; the
-//! ring paths use the Edgeslot core ring directly (memfds handed to child
+//! ring paths use the core ring directly (memfds handed to child
 //! processes). The same stages as plugins under serveslotd: `plugin.rs`.
 //!
 //! `serveslot-bench pipeline [--paths a,b] [--frames N] [--fps F,..] [--reps R]
@@ -408,7 +408,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         let json = format!(
             "{{\"bench\": \"media-pipeline\", \"machine\": {}, \"frame_bytes\": {size}, \"frames_max_mode\": {frames}, \
              \"reps\": {reps}, \"quick\": {quick},\n \"workload\": \"source fills a frame -> filter (gain 1.5, native) -> sink (256-bin histogram of every byte, sampled check); three processes; lossless (credit flow control on memfd paths); latency = source stamp to summary done; median of reps after 1 warm-up\",\n \
-             \"note\": \"edgeslot-ring paths use the Edgeslot core ring directly (memfds), not serveslotd manifests (64 KiB record limit until E-1); shm-inplace reads slots in place, which the SDK cannot yet (E-2)\",\n \
+             \"note\": \"ring paths use the core ring directly (memfds), not serveslotd manifests (64 KiB record limit until E-1); shm-inplace reads slots in place, which the SDK cannot yet (E-2)\",\n \
              \"points\": [\n  {}\n ]}}\n",
             crate::machine_json(),
             points.join(",\n  ")
