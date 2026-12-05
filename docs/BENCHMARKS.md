@@ -163,6 +163,10 @@ threads constant, 329 crasher restarts, no other plugin restarted.
 
 `sudo python3 scripts/systemd_check.py` (systemd 255 in a container,
 `results/2026-12-04-x86-systemd-paket.json`): 12/12 checks, READY 57 ms.
+With the runtime's own update (`results/2026-12-05-x86-systemd-check.json`):
+16/16 checks; a new runtime version exec'd in place (same pid, 0 restarts),
+plugin gap 28.6–30.4 ms over three runs; a version that dies on start is
+rolled back after one systemd restart.
 `sudo python3 scripts/cgroup_v2_check.py` (Debian 13 VM, cgroup v2,
 emulated CPU: functional only, `results/2026-12-05-x86-cgroup-v2.json`): 14/14.
 

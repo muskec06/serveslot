@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 pub use serveslot_core::supervisor::{Config, State, Status, Supervisor};
-use serveslot_core::{install, manifest};
+use serveslot_core::{install, manifest, selfupdate};
 
 /// Default state folder on servers.
 pub const DEFAULT_STATE_DIR: &str = "/var/lib/serveslot/state";
@@ -58,8 +58,41 @@ pub fn run(
     dir: &Path,
     cfg: Config,
     stop: &AtomicBool,
+    log: impl FnMut(&str),
+) -> Result<(), Vec<String>> {
+    run_with_runtime(dir, cfg, stop, None, log)
+}
+
+/// [`run`], and with `runtime_root` the daemon follows its own installed
+/// slot (`<root>/serveslotd/current`, see [`serveslot_core::selfupdate`]):
+/// a new version that answers `--version` replaces this process by
+/// `execve` (same pid, same arguments; plugins are stopped first and
+/// started again by the new process); a version that stops during its
+/// trial is rolled back when the service manager starts it again.
+pub fn run_with_runtime(
+    dir: &Path,
+    cfg: Config,
+    stop: &AtomicBool,
+    runtime_root: Option<&Path>,
     mut log: impl FnMut(&str),
 ) -> Result<(), Vec<String>> {
+    let mut msgs = Vec::new();
+    let mut runtime = runtime_root.map(|root| {
+        let (rt, action) = selfupdate::Runtime::start(root, &mut msgs);
+        (rt, action)
+    });
+    for m in msgs.drain(..) {
+        log(&m);
+    }
+    if let Some((rt, selfupdate::Action::Exec(bin))) = &mut runtime {
+        // Rolling back before any plugin started.
+        let err = exec_self(bin);
+        rt.exec_failed(bin, &err, &mut msgs);
+        for m in msgs.drain(..) {
+            log(&m);
+        }
+    }
+    let mut runtime = runtime.map(|(rt, _)| rt);
     let mut cfg = cfg;
     if cfg.line_sink.is_none() {
         cfg.line_sink = systemd::journal_sink();
@@ -82,6 +115,23 @@ pub fn run(
             next_sync += SYNC_EVERY;
             for msg in sup.sync_installed(dir) {
                 log(&msg);
+            }
+            if let Some(rt) = &mut runtime {
+                let action = rt.poll(&mut msgs);
+                for m in msgs.drain(..) {
+                    log(&m);
+                }
+                if let selfupdate::Action::Exec(bin) = action {
+                    let _ = systemd::notify("RELOADING=1\nSTATUS=updating the runtime");
+                    sup.shutdown();
+                    let err = exec_self(&bin);
+                    rt.exec_failed(&bin, &err, &mut msgs);
+                    for m in msgs.drain(..) {
+                        log(&m);
+                    }
+                    sup.start_all();
+                    let _ = systemd::notify("READY=1");
+                }
             }
         }
         let now = sup.status();
@@ -111,4 +161,14 @@ pub fn run(
     log("stopping");
     sup.shutdown();
     Ok(())
+}
+
+/// Replaces this process by `bin` with the same arguments (pid kept).
+/// Returns only on failure, with the error text.
+fn exec_self(bin: &Path) -> String {
+    use std::os::unix::process::CommandExt;
+    let err = std::process::Command::new(bin)
+        .args(std::env::args_os().skip(1))
+        .exec();
+    err.to_string()
 }

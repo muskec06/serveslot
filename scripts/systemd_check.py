@@ -8,7 +8,10 @@ readiness (Type=notify), status text, watchdog pings, plugin lines in the
 journal under each plugin's name, crash restarts, data through the bus,
 clean stop (no plugin process left); then a signed package installed with
 `serveslotd install` while the service runs, and a crashing second version
-rolled back to the first (faz-1/06a).
+rolled back to the first (faz-1/06a); then the runtime started from its own
+signed slot (packaging/serveslotd-runtime.conf): a new version exec'd in
+place (same pid, plugin gap from the journal) and a version that dies on
+start rolled back by the next systemd start (faz-1/06b).
 
 usage: sudo python3 scripts/systemd_check.py [--out results/<date>-x86-systemd-check.json]
 Needs root and docker (starts dockerd when installed but not running).
@@ -38,6 +41,7 @@ CMD ["/lib/systemd/systemd"]
 SLOTS = {
     "ticker": ('["ticker", "200"]', ""),
     "crasher": ('["crash", "300"]', ""),
+    "beat": ('["ticker", "10"]', ""),
     "src": ('["src", "4096", "1000"]', '[[publish]]\ntopic = "chain/data"\nrecord_size = 4096\n'),
     "sink": ('["sink", "4096", "500", "/var/lib/serveslot/out/result.json"]',
              '[needs]\nwrite = ["/var/lib/serveslot/out"]\n\n'
@@ -70,6 +74,50 @@ def packages(bins, tmp):
             str(bins / "serveslot-stage"), "--sign", str(tmp / "release.key"))
         out.append(tmp / f"pkg-{version}.slot")
     return out
+
+
+def runtime_packages(bins, tmp):
+    """Three signed runtime versions: 1 and 2 are this serveslotd; 3 dies
+    on its first start (a wrapper that adds a bad --state-dir once) and must
+    be rolled back to 2 when systemd starts it again."""
+    sd = str(bins / "serveslotd")
+    (tmp / "bad").mkdir(exist_ok=True)
+    bad = tmp / "bad" / "serveslotd"
+    bad.write_text("#!/bin/sh\n"
+                   'if [ "$1" = --version ]; then echo serveslotd 3-bad; exit 0; fi\n'
+                   'if [ ! -e /tmp/rt3-ran ]; then touch /tmp/rt3-ran; '
+                   'exec /usr/local/bin/serveslotd "$@" --state-dir /dev/null/x; fi\n'
+                   'exec /usr/local/bin/serveslotd "$@"\n')
+    bad.chmod(0o755)
+    out = []
+    for version, binary in (("1", sd), ("2", sd), ("3", str(bad))):
+        d = tmp / f"rt-{version}"
+        d.mkdir(exist_ok=True)
+        (d / "slot.toml").write_text(f'name = "serveslotd"\nversion = "{version}"\nexec = "serveslotd"\n\n'
+                                     "[health]\nstable_seconds = 3\n")
+        run(sd, "pack", str(d), "-o", str(tmp / f"rt-{version}.slot"), "--bin", binary,
+            "--sign", str(tmp / "release.key"))
+        out.append(tmp / f"rt-{version}.slot")
+    return out
+
+
+def beat_gap_ms(since_us):
+    """Plugin gap across a runtime update: last 'beat' journal line of the
+    old plugin process to the first line of the next one (ms)."""
+    rows = []
+    for line in ex("journalctl", "-t", "beat", "-o", "json", "--no-pager", check=False).splitlines():
+        try:
+            j = json.loads(line)
+        except ValueError:
+            continue
+        ts = int(j["__REALTIME_TIMESTAMP"])
+        if ts >= since_us:
+            rows.append((ts, j.get("MESSAGE", "")))
+    # The ticker restarts at "tick 0" in the new plugin process.
+    for (t0, _), (t1, m1) in zip(rows, rows[1:]):
+        if m1 == "tick 0":
+            return round((t1 - t0) / 1000, 1)
+    return None
 
 
 def show(prop):
@@ -163,12 +211,59 @@ def main():
         checks["package: untrusted signer refused"] = "rc=1" in unsigned
         checks["stop leaves no plugin process"] = left.strip() in ("", "0")
         checks["stopped cleanly"] = show("Result") == "success"
+
+        # The runtime updates itself (faz-1/06b): started from its own slot.
+        rt = "/var/lib/serveslot/runtime"
+        for p in runtime_packages(bins, ptmp):
+            run("docker", "cp", str(p), f"{NAME}:/tmp/{p.name}")
+        info["rt_install_1"] = ex("serveslotd", "install", "/tmp/rt-1.slot", "--root", rt, check=False)
+        ex("mkdir", "-p", "/etc/systemd/system/serveslotd.service.d")
+        run("docker", "cp", str(ROOT / "packaging/serveslotd-runtime.conf"),
+            f"{NAME}:/etc/systemd/system/serveslotd.service.d/runtime.conf")
+        ex("systemctl", "daemon-reload")
+        ex("systemctl", "start", "serveslotd", check=False)
+        pid = show("MainPID")
+        exe = lambda: ex("readlink", f"/proc/{show('MainPID')}/exe", check=False)  # noqa: E731
+        checks["runtime: starts from its installed slot"] = (show("ActiveState") == "active"
+                                                             and "/runtime/serveslotd/1/" in exe())
+        time.sleep(2)
+        since = int(ex("date", "+%s%6N"))
+        info["rt_install_2"] = ex("serveslotd", "install", "/tmp/rt-2.slot", "--root", rt, check=False)
+        upd = ""
+        for _ in range(100):
+            upd = ex("cat", f"{rt}/serveslotd/update.json", check=False)
+            if '"event": "ok"' in upd and '"2"' in upd:
+                break
+            time.sleep(0.2)
+        info["rt_update_json_2"] = upd
+        info["rt_plugin_gap_ms"] = beat_gap_ms(since)
+        checks["runtime: v2 exec'd in place (same pid, no restart)"] = (
+            '"event": "ok"' in upd and show("MainPID") == pid and show("NRestarts") == "0"
+            and "/runtime/serveslotd/2/" in exe() and show("ActiveState") == "active")
+        info["rt_install_3"] = ex("serveslotd", "install", "/tmp/rt-3.slot", "--root", rt, check=False)
+        for _ in range(150):
+            upd = ex("cat", f"{rt}/serveslotd/update.json", check=False)
+            if "rolled_back" in upd:
+                break
+            time.sleep(0.2)
+        time.sleep(1)
+        info["rt_update_json_3"] = upd
+        info["rt_restarts"] = show("NRestarts")
+        cur = ex("readlink", f"{rt}/serveslotd/current", check=False)
+        checks["runtime: crashing v3 rolled back to v2"] = (
+            "rolled_back" in upd and cur == "2" and show("ActiveState") == "active"
+            and "/runtime/serveslotd/2/" in exe())
+        beat = ex("journalctl", "-t", "beat", "-n", "1", "-o", "cat", "--no-pager", check=False)
+        time.sleep(0.5)
+        checks["runtime: plugins running after rollback"] = beat != ex(
+            "journalctl", "-t", "beat", "-n", "1", "-o", "cat", "--no-pager", check=False)
+        ex("systemctl", "stop", "serveslotd")
     finally:
         run("docker", "rm", "-f", NAME, check=False)
     width = max(len(k) for k in checks)
     for k, v in checks.items():
         print(f"  {'ok  ' if v else 'FAIL'}  {k:<{width}}")
-    for k in ("systemd", "cgroup", "start_to_ready_ms", "status_text", "stop_ms"):
+    for k in ("systemd", "cgroup", "start_to_ready_ms", "status_text", "stop_ms", "rt_plugin_gap_ms", "rt_restarts"):
         print(f"  info  {k}: {info.get(k)}")
     out = {"check": "systemd", "machine": {"arch": platform.machine(), "kernel": platform.release()},
            "unit": "packaging/serveslotd.service", "checks": checks, "info": info,

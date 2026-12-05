@@ -61,15 +61,29 @@ The running daemon switches only that plugin to the new version within a
 second. A version that crashes during probation (`[health] stable_seconds`,
 default 30) is rolled back to the previous one; the outcome is in
 `/var/lib/serveslot/slots/<name>/update.json`. Packages signed by an
-untrusted key are refused. Updating serveslotd itself through a package is
-not wired into the service yet (step faz-1/06b).
+untrusted key are refused.
+
+serveslotd itself can be installed and updated the same way, into its own
+root, with the unit started from that root's `current` link:
+
+```sh
+sudo serveslotd install serveslotd.slot --root /var/lib/serveslot/runtime   # slot.toml: name = "serveslotd"
+sudo mkdir -p /etc/systemd/system/serveslotd.service.d
+sudo cp packaging/serveslotd-runtime.conf /etc/systemd/system/serveslotd.service.d/runtime.conf
+sudo systemctl daemon-reload && sudo systemctl restart serveslotd
+```
+
+A newer runtime installed there replaces the running one in place (same
+pid, plugins restarted, about 30 ms gap); one that dies during its trial
+is rolled back on systemd's next start. Details: docs/PACKAGE.md
+"Updating the runtime".
 
 ## Checked
 
 `sudo python3 scripts/systemd_check.py` boots systemd 255 in a container and
 checks readiness, watchdog, journald names, restarts, data flow, signed
-install, rollback of a crashing version and clean stop
-(results/2026-12-04-x86-systemd-paket.json). That machine runs cgroup v1.
+install, rollback of a crashing version, clean stop, and the runtime's own
+update and rollback (results/2026-12-05-x86-systemd-check.json). That machine runs cgroup v1.
 
 `sudo python3 scripts/cgroup_v2_check.py` boots Debian 13 (systemd 257,
 cgroup v2 only) in qemu and checks delegation: each plugin gets

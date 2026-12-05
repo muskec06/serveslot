@@ -1,7 +1,7 @@
-//! The runtime's own update (faz-2/05).
+//! The runtime's own update (faz-1/06b).
 //!
 //! The runtime is installed like a plugin, with `serveslotd install
-//! serveslotd.slot --root <runtime-root>` (D-056): `<runtime-root>/serveslotd/
+//! serveslotd.slot --root <runtime-root>`: `<runtime-root>/serveslotd/
 //! <version>/serveslotd` plus `current`/`previous`, and the service starts
 //! `<runtime-root>/serveslotd/current/serveslotd run ... --runtime-root
 //! <runtime-root>`.

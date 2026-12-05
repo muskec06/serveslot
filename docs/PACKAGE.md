@@ -135,7 +135,8 @@ new version is kept as is.
 ## Updating the runtime
 
 serveslotd is installed like a plugin, into its own root, and the service
-starts it through the `current` link (example: `packaging/serveslotd.service`):
+starts it through the `current` link (drop-in
+`packaging/serveslotd-runtime.conf` for `packaging/serveslotd.service`):
 
 ```sh
 serveslotd pack rt/ -o serveslotd.slot --sign release.key --bin ...   # rt/slot.toml: name = "serveslotd"
@@ -154,6 +155,8 @@ that it already started once on this trial, points `current` back at
 `previous` and execs that (`rolled_back`). After the trial it is kept (`ok`).
 
 Plugins are not handed over to the new process: they are stopped and
-started again. The gap measured by `tests/runtime_update.rs` (last plugin
-process gone until the new one runs) is printed as `MEASURE`; see the
-STATUS handoff notes for numbers.
+started again. Under systemd 255 (`scripts/systemd_check.py`, x86 4-vCPU
+VM, results/2026-12-05-x86-systemd-check.json) the gap between a plugin's
+last line from the old process and its first from the new one was
+28.6–30.4 ms over three runs; `crates/serveslotd/tests/runtime_update.rs`
+prints the same gap as `MEASURE` (35–44 ms, debug build).

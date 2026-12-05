@@ -5,14 +5,19 @@ use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
-const USAGE: &str = "usage: serveslotd [--version | --help]\n       serveslotd check <folder>\n       serveslotd run <folder> [--state-dir <dir>]   (folder: /var/lib/serveslot/slots for installed packages)";
+const USAGE: &str = "usage: serveslotd [--version | --help]\n       serveslotd check <folder>\n       serveslotd run <folder> [--state-dir <dir>] [--runtime-root <dir>]   (folder: /var/lib/serveslot/slots for installed packages)";
 
 fn run(args: &[String]) -> ExitCode {
     let mut dir = None;
     let mut state_dir = std::env::var_os("SERVESLOT_STATE_DIR").map(PathBuf::from);
+    let mut runtime_root: Option<PathBuf> = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
+            "--runtime-root" => match it.next() {
+                Some(v) => runtime_root = Some(v.into()),
+                None => return usage(),
+            },
             "--state-dir" => match it.next() {
                 Some(v) => state_dir = Some(v.into()),
                 None => return usage(),
@@ -30,7 +35,8 @@ fn run(args: &[String]) -> ExitCode {
         }
     }
     let cfg = serveslotd::server_config(state_dir);
-    match serveslotd::run(&dir, cfg, &stop, |m| eprintln!("serveslotd: {m}")) {
+    let log = |m: &str| eprintln!("serveslotd: {m}");
+    match serveslotd::run_with_runtime(&dir, cfg, &stop, runtime_root.as_deref(), log) {
         Ok(()) => ExitCode::SUCCESS,
         Err(errs) => {
             for e in errs {
