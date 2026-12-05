@@ -4,7 +4,7 @@
 
 **Önkoşul:** 03.
 
-**Oku:** crates/serveslot-core/src/{sandbox.rs, sandbox_tables.rs, manifest.rs}.
+**Oku:** crates/serveslot-core/src/platform/ (linux/sandbox.rs, linux/sandbox_tables.rs), manifest.rs.
 
 **Yapılacaklar**
 - Seatbelt (`sandbox_init` / SBPL profili) manifestten üretilir: okuma/yazma yolları, ağ yok varsayılanı.

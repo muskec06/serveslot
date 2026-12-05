@@ -1,0 +1,251 @@
+//! Linux: preparing a plugin process between fork and exec (session,
+//! cgroup, rlimit, private /dev, network namespace, user switch,
+//! PDEATHSIG, sandbox), probes for what this kernel allows, and process
+//! housekeeping that reads `/proc`.
+
+use std::ffi::CString;
+use std::fs;
+use std::io;
+use std::os::unix::process::CommandExt;
+use std::process::Command;
+
+use rustix::process::{Pid, Signal};
+
+/// oom_score_adj of plugins: under system-wide memory pressure the kernel
+/// kills a plugin (which is restarted) before the runtime or other programs.
+pub const PLUGIN_OOM_SCORE_ADJ: &[u8] = b"500";
+/// oom_score_adj the runtime asks for itself; lowering needs
+/// CAP_SYS_RESOURCE, so without it the runtime keeps its inherited value.
+const RUNTIME_OOM_SCORE_ADJ: &str = "-500";
+
+pub fn protect_from_oom_killer() {
+    let _ = fs::write("/proc/self/oom_score_adj", RUNTIME_OOM_SCORE_ADJ);
+}
+
+/// Sets close-on-exec on every fd of this process above stderr. Fds the
+/// runtime itself inherited without the flag (e.g. a parent's jobserver
+/// pipe) would otherwise leak into every plugin. Our own fds already have it.
+pub fn mark_inherited_cloexec() {
+    let Ok(dir) = fs::read_dir("/proc/self/fd") else {
+        return;
+    };
+    let fds: Vec<i32> = dir
+        .filter_map(|e| e.ok()?.file_name().to_str()?.parse().ok())
+        .filter(|fd| *fd > 2)
+        .collect();
+    for fd in fds {
+        set_cloexec(fd);
+    }
+}
+
+#[allow(unsafe_code)]
+fn set_cloexec(fd: i32) {
+    // SAFETY: only borrowed for one fcntl; if the fd was closed in the
+    // meantime the call fails with EBADF and nothing happens.
+    let fd = unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) };
+    if let Ok(flags) = rustix::io::fcntl_getfd(fd) {
+        let _ = rustix::io::fcntl_setfd(fd, flags | rustix::io::FdFlags::CLOEXEC);
+    }
+}
+
+/// Everything the forked child does before `exec`.
+pub struct ChildSetup {
+    pub parent: Pid,
+    pub cgroup_procs: Option<CString>,
+    pub data_limit: Option<u64>,
+    /// Plugin end of the control socket, kept open across exec.
+    pub control: std::os::fd::OwnedFd,
+    pub hide_dev: bool,
+    /// (uid, gid) to switch to.
+    pub ids: Option<(u32, u32)>,
+    pub new_netns: bool,
+    pub sandbox: super::sandbox::Prepared,
+}
+
+impl ChildSetup {
+    #[allow(unsafe_code)]
+    pub fn install(self, cmd: &mut Command) {
+        // SAFETY: the closure runs between fork and exec, where only
+        // async-signal-safe operations are allowed. It performs raw syscalls
+        // only (setsid, unshare, mount, open_tree, move_mount, mkdir, symlink,
+        // prctl, getppid, fcntl, open, write, close, setrlimit, set*id) on
+        // data prepared before the fork (C string literals, integers); it
+        // does not allocate or take locks.
+        unsafe {
+            cmd.pre_exec(move || self.run());
+        }
+    }
+
+    fn run(&self) -> io::Result<()> {
+        use rustix::process::{Resource, Rlimit};
+        rustix::process::setsid()?;
+        // Raising the score needs no privilege; ignore a missing /proc.
+        if let Ok(fd) = rustix::fs::open(
+            c"/proc/self/oom_score_adj",
+            rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::CLOEXEC,
+            rustix::fs::Mode::empty(),
+        ) {
+            let _ = rustix::io::write(&fd, PLUGIN_OOM_SCORE_ADJ);
+        }
+        if let Some(procs) = &self.cgroup_procs {
+            let fd = rustix::fs::open(
+                procs.as_c_str(),
+                rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::CLOEXEC,
+                rustix::fs::Mode::empty(),
+            )?;
+            rustix::io::write(&fd, b"0")?;
+        }
+        if let Some(bytes) = self.data_limit {
+            rustix::process::setrlimit(
+                Resource::Data,
+                Rlimit {
+                    current: Some(bytes),
+                    maximum: Some(bytes),
+                },
+            )?;
+        }
+        if self.hide_dev {
+            private_dev()?;
+        }
+        if self.new_netns {
+            // SAFETY: single-threaded child, as for the mount namespace.
+            #[allow(unsafe_code)]
+            unsafe {
+                rustix::thread::unshare_unsafe(rustix::thread::UnshareFlags::NEWNET)?
+            };
+        }
+        rustix::io::fcntl_setfd(&self.control, rustix::io::FdFlags::empty())?;
+        if let Some((uid, gid)) = self.ids {
+            // In the forked child there is a single thread, so the
+            // thread-level calls change the whole process.
+            rustix::thread::set_thread_groups(&[])?;
+            rustix::thread::set_thread_gid(rustix::process::Gid::from_raw(gid))?;
+            rustix::thread::set_thread_uid(rustix::process::Uid::from_raw(uid))?;
+        }
+        // After the uid change: changing credentials clears PDEATHSIG.
+        rustix::process::set_parent_process_death_signal(Some(Signal::KILL))?;
+        // The runtime may have died before PDEATHSIG was armed.
+        if rustix::process::getppid() != Some(self.parent) {
+            return Err(io::Error::other("runtime exited"));
+        }
+        // Last: the seccomp filter forbids several of the calls above.
+        self.sandbox.apply()
+    }
+}
+
+/// Device nodes every program may expect; everything else in /dev is gone.
+const KEEP_DEV: [&std::ffi::CStr; 5] = [
+    c"/dev/null",
+    c"/dev/zero",
+    c"/dev/full",
+    c"/dev/random",
+    c"/dev/urandom",
+];
+
+/// Runs in the forked child: new mount namespace with a tmpfs over /dev
+/// holding only [`KEEP_DEV`], /dev/shm and the /dev/fd links.
+#[allow(unsafe_code)]
+pub fn private_dev() -> io::Result<()> {
+    use rustix::fs::{Mode, OFlags, CWD};
+    use rustix::mount::*;
+    // SAFETY: the child is single-threaded, so unsharing the mount namespace
+    // cannot surprise another thread.
+    unsafe { rustix::thread::unshare_unsafe(rustix::thread::UnshareFlags::NEWNS)? };
+    mount_change(
+        c"/",
+        MountPropagationFlags::REC | MountPropagationFlags::PRIVATE,
+    )?;
+    let mut keep: [Option<std::os::fd::OwnedFd>; 5] = [None, None, None, None, None];
+    for (slot, path) in keep.iter_mut().zip(KEEP_DEV) {
+        *slot = open_tree(
+            CWD,
+            path,
+            OpenTreeFlags::OPEN_TREE_CLONE | OpenTreeFlags::OPEN_TREE_CLOEXEC,
+        )
+        .ok();
+    }
+    mount(
+        c"tmpfs",
+        c"/dev",
+        c"tmpfs",
+        MountFlags::NOSUID | MountFlags::NOEXEC,
+        c"mode=755,size=64k",
+    )?;
+    for (tree, path) in keep.iter().zip(KEEP_DEV) {
+        if let Some(tree) = tree {
+            drop(rustix::fs::open(
+                path,
+                OFlags::CREATE | OFlags::WRONLY | OFlags::CLOEXEC,
+                Mode::from_raw_mode(0o666),
+            )?);
+            move_mount(
+                tree,
+                c"",
+                CWD,
+                path,
+                MoveMountFlags::MOVE_MOUNT_F_EMPTY_PATH,
+            )?;
+        }
+    }
+    rustix::fs::mkdir(c"/dev/shm", Mode::from_raw_mode(0o1777))?;
+    mount(
+        c"tmpfs",
+        c"/dev/shm",
+        c"tmpfs",
+        MountFlags::NOSUID | MountFlags::NODEV,
+        c"mode=1777,size=16m",
+    )?;
+    for (target, link) in [
+        (c"/proc/self/fd", c"/dev/fd"),
+        (c"/proc/self/fd/0", c"/dev/stdin"),
+        (c"/proc/self/fd/1", c"/dev/stdout"),
+        (c"/proc/self/fd/2", c"/dev/stderr"),
+    ] {
+        rustix::fs::symlink(target, link)?;
+    }
+    Ok(())
+}
+
+/// Can this process give children an empty network namespace?
+#[allow(unsafe_code)]
+pub fn probe_net_namespace() -> bool {
+    const SUPPORTED: i32 = 125;
+    let mut cmd = Command::new("/");
+    // SAFETY: same constraints as `ChildSetup::install`; one raw syscall.
+    unsafe {
+        cmd.pre_exec(|| {
+            rustix::thread::unshare_unsafe(rustix::thread::UnshareFlags::NEWNET)?;
+            Err(io::Error::from_raw_os_error(SUPPORTED))
+        });
+    }
+    matches!(cmd.spawn(), Err(e) if e.raw_os_error() == Some(SUPPORTED))
+}
+
+/// Can this process give children a private /dev? Forks a child that tries
+/// and reports back without exec'ing anything.
+#[allow(unsafe_code)]
+pub fn probe_mount_namespace() -> bool {
+    const SUPPORTED: i32 = 125; // ECANCELED: "worked, stop before exec"
+    let mut cmd = Command::new("/");
+    // SAFETY: same constraints as `ChildSetup::install`; only raw syscalls.
+    unsafe {
+        cmd.pre_exec(|| {
+            private_dev()?;
+            Err(io::Error::from_raw_os_error(SUPPORTED))
+        });
+    }
+    matches!(cmd.spawn(), Err(e) if e.raw_os_error() == Some(SUPPORTED))
+}
+
+/// A read-only descriptor for the same open file as `fd` (subscribers get
+/// one for a ring, so they cannot map it writable).
+pub fn reopen_read_only(fd: impl std::os::fd::AsFd) -> io::Result<std::os::fd::OwnedFd> {
+    Ok(rustix::fs::open(
+        format!(
+            "/proc/self/fd/{}",
+            std::os::fd::AsRawFd::as_raw_fd(&fd.as_fd())
+        ),
+        rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::CLOEXEC,
+        rustix::fs::Mode::empty(),
+    )?)
+}

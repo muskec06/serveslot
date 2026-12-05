@@ -6,7 +6,6 @@ use std::collections::BTreeMap;
 use std::io;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 
-use rustix::fs::OFlags;
 use serveslot_proto::layout::{self, *};
 
 use crate::manifest::Loaded;
@@ -60,11 +59,7 @@ impl Topic {
         rustix::io::pwrite(&ring, &header, 0)?;
         // Subscribers get a read-only descriptor: they cannot map the ring
         // writable, so they cannot corrupt what other subscribers read.
-        let ring_ro = rustix::fs::open(
-            format!("/proc/self/fd/{}", std::os::fd::AsRawFd::as_raw_fd(&ring)),
-            OFlags::RDONLY | OFlags::CLOEXEC,
-            rustix::fs::Mode::empty(),
-        )?;
+        let ring_ro = crate::platform::child::reopen_read_only(&ring)?;
         let signal = sealed_memfd(&format!("{name}.signal"), signal_len)?;
         let cursors: BTreeMap<String, u32> = if lossless {
             subscribers

@@ -4,7 +4,7 @@
 
 **Önkoşul:** 04.
 
-**Oku:** crates/serveslot-core/src/limits.rs; crates/serveslotd/tests/smoke.rs.
+**Oku:** crates/serveslot-core/src/platform/linux/limits.rs; crates/serveslotd/tests/smoke.rs.
 
 **Yapılacaklar**
 - RLIMIT tabanlı yedek (bugün cgroup v1'de kullanılan yol) macOS'ta; CPU için `setpriority`/`task_policy` ne verirse.
