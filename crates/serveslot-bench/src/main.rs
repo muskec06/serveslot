@@ -347,6 +347,7 @@ fn median(mut v: Vec<f64>) -> f64 {
     }
 }
 
+#[cfg(not(target_os = "macos"))]
 fn read(path: &str) -> String {
     std::fs::read_to_string(path)
         .unwrap_or_default()

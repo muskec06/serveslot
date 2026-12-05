@@ -55,3 +55,27 @@ jobs:
             macos-build.json
             core-tests.txt
             launchd-check.json
+  # Competitor comparison on Apple Silicon (faz-2/07): manual runs only.
+  bench:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: rustup toolchain install stable --profile minimal
+      - name: Build (release)
+        run: cargo build --release -p serveslot-bench
+      - name: Bench quick tests
+        run: cargo test --release -p serveslot-bench --test quick
+      - name: IPC paths (ring, Unix socket, pipe, gRPC)
+        if: always()
+        run: ./target/release/serveslot-bench --paths unix-stream,pipe,ring-copy,ring,shm-inplace,ring-lossless,grpc-unary,grpc-stream --out arm64-ipc.json
+      - name: Fan-out (1 producer, K consumers)
+        if: always()
+        run: ./target/release/serveslot-bench fanout --out arm64-dagitim.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-bench
+          path: arm64-*.json
