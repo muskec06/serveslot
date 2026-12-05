@@ -1,7 +1,8 @@
-# Faz 1 — eski devir notları
 
-### faz-1/01-yeni-ad — tamam (283d92d)
-- Ne var: crates/serveslotd, crates/serveslot, crates/serveslot-bench, crates/serveslot-stage; packaging/serveslotd.service; /var/lib/serveslot; SERVESLOT_STATE_DIR, SERVESLOT_BENCH_WORK; include/serveslot.h; demo ikilileri serveslot-demo-*
-- Çalıştır: `bash scripts/check.sh` (12 test), `sudo python3 scripts/systemd_check.py` (9/9)
-- Karar: D-014 Serveslot (Plugslot: .com kumar sitesine yönleniyor). Tarihî rapor/sonuçlar eski adla.
-- Açık: GitHub repo adı değişmedi (proxy 403) → kullanıcıdan beklenen; yerel dizin /home/user/hostslot.
+
+### faz-1/05-sdk-c-python — tamam (e327e30)
+- Ne var: examples/polyglot/relay.{c,py}; crates/serveslot-stage/tests/polyglot.rs (Rust→C→Python→Rust, gövde denetimi + etiket); scripts/sdk_path.sh; C ABI v1 (ffi.rs: serveslot_last_error, serveslot_event, serveslot_abi_version/version, serveslot_lost); tests/c/abi.c (.so'ya bağlı C programı)
+- Sonraki adımın kullanacağı: `serveslotd` lib (check/start/run); stage sink JSON'unda `bad`, `tags`
+- Çalıştır: `cargo test -p serveslot-stage --test polyglot`, `cargo test -p serveslot`
+- Karar: D-016 SDK dosyaları kopyalanmaz (sabit rev); ABI sürüm 1.
+- Açık: Python eklentisi betiğini ve edgeslot.py'yi slot klasöründe tutmalı (Landlock); ölçüm yapılmadı (Python hızı ölçülmedi).
