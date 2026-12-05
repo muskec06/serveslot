@@ -3,22 +3,19 @@
 //! plugin's name as `SYSLOG_IDENTIFIER`.
 //!
 //! The core writes each plugin's stdout/stderr to
-//! `<state>/<name>/plugin.log` (rotated to `plugin.log.1`). [`LogFollower`]
-//! follows those files and forwards complete lines (D-011); the files stay
-//! as they are.
+//! `<state>/<name>/plugin.log` (rotated to `plugin.log.1`) and hands every
+//! line to the supervisor's line hook as well; [`journal_sink`] is that hook
+//! (faz-1/04, replaces following the files, D-011 → D-024).
 
-use std::collections::BTreeMap;
-use std::fs::File;
-use std::io::{self, Read, Seek, SeekFrom};
-use std::os::unix::fs::MetadataExt;
+use std::io;
 use std::os::unix::net::UnixDatagram;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use serveslot_core::logfile::LineSink;
+
 /// Default journald native socket.
 pub const JOURNAL_SOCKET: &str = "/run/systemd/journal/socket";
-/// Longest line forwarded; longer lines are cut.
-const MAX_LINE: usize = 8 * 1024;
 
 /// Sends `state` (e.g. `READY=1`) to `$NOTIFY_SOCKET`; no-op without it.
 pub fn notify(state: &str) -> io::Result<()> {
@@ -86,134 +83,24 @@ impl Journal {
     }
 }
 
-/// Position in one plugin's log file.
-struct Cursor {
-    ino: u64,
-    offset: u64,
-    partial: Vec<u8>,
-}
-
-/// Follows every plugin's `plugin.log` and hands out new complete lines.
-#[derive(Default)]
-pub struct LogFollower {
-    files: BTreeMap<String, Cursor>,
-}
-
-impl LogFollower {
-    /// Starts following `name` at the current end of `path` (old lines are
-    /// not replayed). Following a file that does not exist yet starts at 0.
-    pub fn watch(&mut self, name: &str, path: &Path) {
-        if self.files.contains_key(name) {
-            return;
-        }
-        let (ino, offset) = match std::fs::metadata(path) {
-            Ok(m) => (m.ino(), m.len()),
-            Err(_) => (0, 0),
-        };
-        self.files.insert(
-            name.to_string(),
-            Cursor {
-                ino,
-                offset,
-                partial: Vec::new(),
-            },
-        );
-    }
-
-    /// Reads what was appended since the last poll; calls `emit(name, line)`
-    /// for every complete line. `path_of(name)` gives the log path.
-    pub fn poll(&mut self, path_of: impl Fn(&str) -> PathBuf, mut emit: impl FnMut(&str, &str)) {
-        for (name, cur) in self.files.iter_mut() {
-            let path = path_of(name);
-            let Ok(meta) = std::fs::metadata(&path) else {
-                continue;
-            };
-            if meta.ino() != cur.ino {
-                // Rotated (or recreated): finish the old file, now `.1`.
-                if cur.ino != 0 {
-                    let old = path.with_extension("log.1");
-                    if std::fs::metadata(&old).is_ok_and(|m| m.ino() == cur.ino) {
-                        let _ = read_from(&old, cur.offset, &mut cur.partial);
-                    }
-                }
-                cur.ino = meta.ino();
-                cur.offset = 0;
-            } else if meta.len() < cur.offset {
-                cur.offset = 0; // truncated
-            }
-            if meta.len() > cur.offset {
-                if let Ok(n) = read_from(&path, cur.offset, &mut cur.partial) {
-                    cur.offset += n;
-                }
-            }
-            emit_lines(name, &mut cur.partial, &mut emit);
-        }
-    }
-}
-
-fn read_from(path: &Path, offset: u64, into: &mut Vec<u8>) -> io::Result<u64> {
-    let mut f = File::open(path)?;
-    f.seek(SeekFrom::Start(offset))?;
-    let before = into.len();
-    f.read_to_end(into)?;
-    Ok((into.len() - before) as u64)
-}
-
-fn emit_lines(name: &str, buf: &mut Vec<u8>, emit: &mut impl FnMut(&str, &str)) {
-    let mut start = 0;
-    while let Some(i) = buf[start..].iter().position(|&b| b == b'\n') {
-        let line = &buf[start..start + i];
-        let line = &line[..line.len().min(MAX_LINE)];
-        emit(name, String::from_utf8_lossy(line).trim_end_matches('\r'));
-        start += i + 1;
-    }
-    buf.drain(..start);
-    if buf.len() > MAX_LINE {
-        // A runaway line without newline: flush it in pieces.
-        emit(name, &String::from_utf8_lossy(&buf[..MAX_LINE]));
-        buf.drain(..MAX_LINE);
-    }
+/// Line hook forwarding plugin output to journald (priority info, the
+/// plugin's name as identifier), or `None` when not running under journald.
+pub fn journal_sink() -> Option<LineSink> {
+    let j = Journal::detect()?;
+    Some(LineSink::new(move |name, line| {
+        let _ = j.send(name, 6, line);
+    }))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
 
     fn tmp(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("serveslot-sd-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
-    }
-
-    fn append(p: &Path, s: &str) {
-        let mut f = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(p)
-            .unwrap();
-        f.write_all(s.as_bytes()).unwrap();
-    }
-
-    #[test]
-    fn follows_lines_partials_and_rotation() {
-        let d = tmp("follow");
-        let log = d.join("plugin.log");
-        append(&log, "old line\n");
-        let mut f = LogFollower::default();
-        f.watch("p", &log);
-        let mut got = Vec::new();
-        let path = |_: &str| log.clone();
-        append(&log, "one\ntw");
-        f.poll(path, |n, l| got.push(format!("{n}:{l}")));
-        append(&log, "o\nthree\n");
-        // Rotate like RotatingLog: rename to .1, start a new file.
-        std::fs::rename(&log, d.join("plugin.log.1")).unwrap();
-        append(&log, "four\n");
-        f.poll(path, |n, l| got.push(format!("{n}:{l}")));
-        assert_eq!(got, ["p:one", "p:two", "p:three", "p:four"]);
-        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

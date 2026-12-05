@@ -60,15 +60,9 @@ pub fn run(
     stop: &AtomicBool,
     mut log: impl FnMut(&str),
 ) -> Result<(), Vec<String>> {
-    let journal = systemd::Journal::detect();
-    let mut follower = systemd::LogFollower::default();
-    if journal.is_some() {
-        // Mark where each known plugin's log ends before the plugins start,
-        // so their first lines are forwarded but older runs are not replayed.
-        for l in manifest::check_dir(dir).loaded {
-            let name = &l.manifest.name;
-            follower.watch(name, &cfg.state_dir.join(name).join("plugin.log"));
-        }
+    let mut cfg = cfg;
+    if cfg.line_sink.is_none() {
+        cfg.line_sink = systemd::journal_sink();
     }
     let (mut sup, warnings) = start(dir, cfg)?;
     for w in warnings {
@@ -104,17 +98,6 @@ pub fn run(
                 .count();
             let _ = systemd::notify(&format!("STATUS={running}/{} plugins running", now.len()));
             last = now;
-        }
-        if let Some(j) = &journal {
-            for s in &last {
-                follower.watch(&s.name, &sup.log_path(&s.name));
-            }
-            follower.poll(
-                |name| sup.log_path(name),
-                |name, line| {
-                    let _ = j.send(name, 6, line);
-                },
-            );
         }
         if let Some(every) = watchdog {
             if Instant::now() >= next_watchdog {

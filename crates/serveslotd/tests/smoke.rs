@@ -146,6 +146,70 @@ fn chain_runs_and_only_killed_plugin_restarts() {
     let _ = fs::remove_dir_all(&d);
 }
 
+/// The line hook gets every plugin's output under its name: the first line,
+/// the line of a restarted plugin and of a plugin added while running.
+#[test]
+fn line_sink_gets_plugin_lines_live() {
+    use serveslot_core::logfile::LineSink;
+    use std::sync::{Arc, Mutex};
+    let d = tmp("sink");
+    let (slots, _) = chain(&d);
+    let got = Arc::new(Mutex::new(Vec::<String>::new()));
+    let g = Arc::clone(&got);
+    let cfg = Config {
+        line_sink: Some(LineSink::new(move |n, l| {
+            g.lock().unwrap().push(format!("{n}: {l}"))
+        })),
+        ..cfg(&d)
+    };
+    let (mut sup, _) = serveslotd::start(&slots, cfg).expect("start");
+    let has = |line: String| {
+        let got = Arc::clone(&got);
+        move |_: &[Status]| got.lock().unwrap().contains(&line)
+    };
+    let st = wait(&mut sup, "running", |st| pid_of(st, "source").is_some());
+    let first = pid_of(&st, "source").unwrap();
+    wait(
+        &mut sup,
+        "first line",
+        has(format!("source: ready source pid {first}")),
+    );
+
+    kill9(first);
+    let st = wait(&mut sup, "restart", |st| {
+        pid_of(st, "source").is_some_and(|p| p != first)
+    });
+    let second = pid_of(&st, "source").unwrap();
+    wait(
+        &mut sup,
+        "line after restart",
+        has(format!("source: ready source pid {second}")),
+    );
+
+    let extra = d.join("extra");
+    fs::create_dir_all(extra.join("late")).unwrap();
+    fs::write(
+        extra.join("late").join("slot.toml"),
+        "name = \"late\"\nversion = \"1\"\nexec = \"/bin/sh\"\n\
+         args = [\"-c\", \"echo late started; exec sleep 30\"]\n",
+    )
+    .unwrap();
+    let late = serveslot_core::manifest::check_dir(&extra).loaded.remove(0);
+    sup.add(late).expect("add");
+    wait(
+        &mut sup,
+        "late first line",
+        has("late: late started".into()),
+    );
+
+    sup.shutdown();
+    // The file log is still written.
+    assert!(fs::read_to_string(sup.log_path("source"))
+        .unwrap()
+        .contains(&format!("pid {second}")));
+    let _ = fs::remove_dir_all(&d);
+}
+
 #[test]
 fn cli_check_and_version() {
     let d = tmp("cli");

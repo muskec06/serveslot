@@ -28,7 +28,9 @@ host.stop(); // also on drop
 ```
 
 `Host::builder(..).config(cfg)` takes the `serveslot-core` supervisor `Config`
-(backoff, restart limits, cgroups, user). A working example with a plugin
+(backoff, restart limits, cgroups, user, and `line_sink`: a
+`serveslot_core::logfile::LineSink` that receives every plugin output line
+with the plugin's name, next to the file log). A working example with a plugin
 that crashes on purpose: `crates/serveslot/src/bin/serveslot-demo-frames.rs`.
 
 <!-- doc-check expect="app_alive": true -->

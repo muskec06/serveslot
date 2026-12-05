@@ -33,7 +33,8 @@ Each plugin is a folder under `/var/lib/serveslot/slots/<name>/` with a
 ## Logs
 
 - Runtime messages (starts, exits, restarts): `journalctl -u serveslotd`.
-- Plugin output, under the plugin's name: `journalctl -t <plugin>`.
+- Plugin output, under the plugin's name: `journalctl -t <plugin>`, line by
+  line as it is written (also the first lines of a plugin added later).
   The same lines are kept in `/var/lib/serveslot/state/<plugin>/plugin.log`
   (rotated at 256 KiB, one previous file).
 

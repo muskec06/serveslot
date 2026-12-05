@@ -23,7 +23,7 @@ use crate::bus::Bus;
 use crate::control::{self, Grants};
 use crate::devices::{self, DeviceProvider, KernelDevices};
 use crate::limits::{self, Mode, Prepared};
-use crate::logfile::RotatingLog;
+use crate::logfile::{LineSink, RotatingLog};
 use crate::manifest::{Loaded, Net};
 
 /// Supervisor settings.
@@ -48,6 +48,9 @@ pub struct Config {
     pub run_as: RunAs,
     /// Landlock + seccomp + network namespace (see [`crate::sandbox`]).
     pub sandbox: bool,
+    /// Optional hook that also receives every plugin output line (the file
+    /// log stays); serveslotd forwards them to journald.
+    pub line_sink: Option<LineSink>,
 }
 
 /// User plugins run as.
@@ -89,6 +92,7 @@ impl Default for Config {
             hide_dev: true,
             run_as: RunAs::Auto,
             sandbox: true,
+            line_sink: None,
         }
     }
 }
@@ -888,10 +892,16 @@ fn spawn_plugin(env: &SpawnEnv<'_>, slot: &Slot) -> io::Result<Pid> {
                 eprintln!("serveslotd: {name}: control channel: {e}");
             }
         })?;
+    let (name, sink) = (m.name.clone(), cfg.line_sink.clone());
     std::thread::Builder::new()
         .name(format!("log-{}", m.name))
         .stack_size(64 * 1024)
-        .spawn(move || log.pump(fs::File::from(rd)))?;
+        .spawn(move || {
+            log.pump(
+                fs::File::from(rd),
+                sink.as_ref().map(|s| (name.as_str(), s.clone())),
+            )
+        })?;
     Ok(pid)
 }
 
