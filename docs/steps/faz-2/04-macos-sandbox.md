@@ -2,7 +2,7 @@
 
 **Amaç:** Eklentiye yalnızca manifestte bildirdiği erişim; Landlock/seccomp'un macOS karşılığı.
 
-**Önkoşul:** 03.
+**Önkoşul:** 03a.
 
 **Oku:** crates/serveslot-core/src/platform/ (linux/sandbox.rs, linux/sandbox_tables.rs), manifest.rs.
 

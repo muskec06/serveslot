@@ -1,0 +1,26 @@
+{
+ "step": "faz-2/03a",
+ "date": "2026-12-05",
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47533891237",
+ "machine": {
+  "system": "macOS 15.8.2",
+  "arch": "arm64",
+  "runner": "GitHub Actions macos-15"
+ },
+ "tests": {
+  "serveslot-proto": {
+   "passed": 6,
+   "failed": 0
+  },
+  "serveslot-sdk": {
+   "passed": 12,
+   "failed": 0
+  },
+  "serveslot-sdk doc": {
+   "passed": 1,
+   "failed": 0
+  }
+ },
+ "covers": "wire message + fd roundtrip over the stream control socket, ring lossy/lossless publish-subscribe through POSIX shared memory and __ulock wait/wake (threads in one process; cross-process runs once serveslot-core builds on macOS)",
+ "still_failing_build": "serveslot-core and dependents: platform::{sandbox, limits, child} not implemented for macOS (faz-2/04, 05), plus devices.rs openpt flags/ioctl widths, rustix::pipe::pipe_with, set_child_subreaper"
+}
