@@ -29,11 +29,21 @@ fn relay_slot(d: &Path, crash_after: u64) {
     .unwrap();
 }
 
+/// Running and not a zombie.
 fn alive(pid: u32) -> bool {
-    match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
-        Ok(s) => s.rsplit(')').next().unwrap().split_whitespace().next() != Some("Z"),
-        Err(_) => false,
+    if cfg!(target_os = "linux") {
+        return match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+            Ok(s) => s.rsplit(')').next().unwrap().split_whitespace().next() != Some("Z"),
+            Err(_) => false,
+        };
     }
+    let out = Command::new("ps")
+        .args(["-o", "stat=", "-p", &pid.to_string()])
+        .output()
+        .unwrap();
+    let stat = String::from_utf8_lossy(&out.stdout);
+    let stat = stat.trim();
+    !stat.is_empty() && !stat.starts_with('Z')
 }
 
 fn field(json: &str, key: &str) -> f64 {
@@ -195,7 +205,8 @@ fn c_program_uses_the_abi() {
         build.arg("--release");
     }
     assert!(build.status().unwrap().success(), "cargo build --lib");
-    assert!(lib_dir.join("libserveslot.so").exists(), "{lib_dir:?}");
+    let lib = format!("libserveslot{}", std::env::consts::DLL_SUFFIX);
+    assert!(lib_dir.join(&lib).exists(), "{lib_dir:?} lacks {lib}");
     let d = tmp("cabi");
     relay_slot(&d, 50);
     let man = env!("CARGO_MANIFEST_DIR");

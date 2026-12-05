@@ -92,11 +92,21 @@ fn report(file: &Path) -> Option<(u32, u64)> {
     Some((it.next()?.parse().ok()?, it.next()?.parse().ok()?))
 }
 
+/// Running and not a zombie.
 fn alive(pid: u32) -> bool {
-    match fs::read_to_string(format!("/proc/{pid}/stat")) {
-        Ok(s) => s.rsplit(')').next().unwrap().split_whitespace().next() != Some("Z"),
-        Err(_) => false,
+    if cfg!(target_os = "linux") {
+        return match fs::read_to_string(format!("/proc/{pid}/stat")) {
+            Ok(s) => s.rsplit(')').next().unwrap().split_whitespace().next() != Some("Z"),
+            Err(_) => false,
+        };
     }
+    let out = Command::new("ps")
+        .args(["-o", "stat=", "-p", &pid.to_string()])
+        .output()
+        .unwrap();
+    let stat = String::from_utf8_lossy(&out.stdout);
+    let stat = stat.trim();
+    !stat.is_empty() && !stat.starts_with('Z')
 }
 
 fn kill9(pid: u32) {

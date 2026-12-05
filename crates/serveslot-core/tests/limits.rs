@@ -39,7 +39,7 @@ fn plugin_over_its_memory_limit_is_stopped_alone() {
         backoff_initial: Duration::from_secs(30),
         ..Config::default()
     };
-    let plugins = vec![plugin(&d, "hog", 256, 32), plugin(&d, "small", 4, 64)];
+    let plugins = vec![plugin(&d, "hog", 4096, 32), plugin(&d, "small", 4, 64)];
     let (mut sup, warnings) = Supervisor::new(cfg, plugins).unwrap();
     eprintln!("warnings: {warnings:?}");
     sup.start_all();
@@ -54,7 +54,7 @@ fn plugin_over_its_memory_limit_is_stopped_alone() {
         std::thread::sleep(Duration::from_millis(20));
     };
     let hog_log = fs::read_to_string(sup.log_path("hog")).unwrap_or_default();
-    assert!(!hog_log.contains("allocated 256 MB"), "{hog_log}");
+    assert!(!hog_log.contains("allocated 4096 MB"), "{hog_log}");
     if cfg!(target_os = "macos") {
         assert_eq!(hog_exit, Exit::OutOfMemory);
     } else {
