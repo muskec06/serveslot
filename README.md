@@ -1,6 +1,6 @@
 # Serveslot
 
-**Status: planning / pre-alpha. Not released, no license yet.**
+**Status: pre-alpha, not released.** License: [GNU AGPL v3](LICENSE) (`AGPL-3.0-only`).
 
 Serveslot runs plugins as separate native processes on Linux servers and
 desktops, hands them only the resources their manifest lists (as file
@@ -142,3 +142,17 @@ commands in those docs against a clean clone.
 
 Project plan and decisions (Turkish): `docs/PROJECT.md`, `docs/STATUS.md`,
 `docs/DECISIONS.md`.
+
+## License
+
+Copyright (C) 2026 muskec06. Serveslot is free software under the GNU Affero
+General Public License, version 3 only ([LICENSE](LICENSE)). You may use,
+change and share it; if you distribute it, or let others use a changed
+version over a network, you must offer the complete source of that version
+under the same license. This covers the runtime, the embedding crate and
+the plugin SDKs.
+
+Other licensing (for example, closed-source embedding or plugins) is
+available from the copyright holder: open an issue on
+https://github.com/muskec06/serveslot. Contributions are accepted under the
+terms in [CONTRIBUTING.md](CONTRIBUTING.md).

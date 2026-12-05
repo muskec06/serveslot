@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: AGPL-3.0-only
+ * Copyright (C) 2026 muskec06 (https://github.com/muskec06/serveslot) */
 /* Serveslot embedded mode: C ABI, version 1 (crates/serveslot/src/ffi.rs).
  * Link with libserveslot (cdylib or staticlib). Linux x86_64 only for now.
  *

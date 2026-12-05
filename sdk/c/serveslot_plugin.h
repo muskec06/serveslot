@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: AGPL-3.0-only
+ * Copyright (C) 2026 muskec06 (https://github.com/muskec06/serveslot) */
 /*
  * serveslot_plugin.h - single-header C client for Serveslot plugins (protocol 3).
  *

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 muskec06 (https://github.com/muskec06/serveslot)
 """Serveslot plugin client in pure Python (standard library only).
 
 Copy this file next to your plugin. See docs/PROTOCOL.md.
