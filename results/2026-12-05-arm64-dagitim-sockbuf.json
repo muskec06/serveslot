@@ -1,0 +1,360 @@
+{
+ "bench": "fan-out",
+ "machine": {
+  "arch": "aarch64",
+  "cpu": "Apple M1 (Virtual)",
+  "cpus": 3,
+  "mem": "7516192768 bytes",
+  "kernel": "Darwin 24.6.0",
+  "os": "macOS 15.8.2",
+  "virtualized": true,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+ },
+ "record_bytes": 1048576,
+ "records": 2000,
+ "reps": 3,
+ "quick": false,
+ "workload": "one producer process fills every record once; K consumer processes each receive every record and read every byte; lossless (sockets/gRPC by backpressure, shared paths by credit from the slowest consumer); delivered = K x records x size; median of reps after 1 warm-up",
+ "note": "ring = core ring used directly, subscribers copy out (SDK today); shm-inplace = consumers read slots in place (needs E-2 in the SDK)",
+ "socket_buffers": "4194304 bytes",
+ "points": [
+  {
+   "path": "unix-stream",
+   "consumers": 1,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 19595.0,
+    "records_s": 18687.2,
+    "cpu_s_per_gb_delivered": 0.0997,
+    "producer_cpu_percent": 98.0
+   },
+   "runs": [
+    {
+     "secs": 0.107,
+     "producer_cpu_s": 0.1049,
+     "consumers_cpu_s": 0.1043
+    },
+    {
+     "secs": 0.1092,
+     "producer_cpu_s": 0.107,
+     "consumers_cpu_s": 0.1063
+    },
+    {
+     "secs": 0.1031,
+     "producer_cpu_s": 0.1009,
+     "consumers_cpu_s": 0.1004
+    }
+   ]
+  },
+  {
+   "path": "unix-stream",
+   "consumers": 2,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 15685.7,
+    "records_s": 7479.5,
+    "cpu_s_per_gb_delivered": 0.1319,
+    "producer_cpu_percent": 99.0
+   },
+   "runs": [
+    {
+     "secs": 0.2674,
+     "producer_cpu_s": 0.2648,
+     "consumers_cpu_s": 0.2928
+    },
+    {
+     "secs": 0.2685,
+     "producer_cpu_s": 0.2645,
+     "consumers_cpu_s": 0.2886
+    },
+    {
+     "secs": 0.2547,
+     "producer_cpu_s": 0.2529,
+     "consumers_cpu_s": 0.2834
+    }
+   ]
+  },
+  {
+   "path": "unix-stream",
+   "consumers": 4,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 8533.5,
+    "records_s": 2034.5,
+    "cpu_s_per_gb_delivered": 0.2128,
+    "producer_cpu_percent": 99.3
+   },
+   "runs": [
+    {
+     "secs": 1.2129,
+     "producer_cpu_s": 1.173,
+     "consumers_cpu_s": 0.9219
+    },
+    {
+     "secs": 0.983,
+     "producer_cpu_s": 0.9766,
+     "consumers_cpu_s": 0.8083
+    },
+    {
+     "secs": 0.899,
+     "producer_cpu_s": 0.8983,
+     "consumers_cpu_s": 0.7747
+    }
+   ]
+  },
+  {
+   "path": "grpc-stream",
+   "consumers": 1,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 3256.7,
+    "records_s": 3105.8,
+    "cpu_s_per_gb_delivered": 0.6715,
+    "producer_cpu_percent": 123.0
+   },
+   "runs": [
+    {
+     "secs": 0.6907,
+     "producer_cpu_s": 0.8463,
+     "consumers_cpu_s": 0.6348
+    },
+    {
+     "secs": 0.6431,
+     "producer_cpu_s": 0.7963,
+     "consumers_cpu_s": 0.612
+    },
+    {
+     "secs": 0.644,
+     "producer_cpu_s": 0.7922,
+     "consumers_cpu_s": 0.6042
+    }
+   ]
+  },
+  {
+   "path": "grpc-stream",
+   "consumers": 2,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 3160.9,
+    "records_s": 1507.2,
+    "cpu_s_per_gb_delivered": 0.851,
+    "producer_cpu_percent": 152.2
+   },
+   "runs": [
+    {
+     "secs": 1.5227,
+     "producer_cpu_s": 1.9389,
+     "consumers_cpu_s": 1.6303
+    },
+    {
+     "secs": 1.3269,
+     "producer_cpu_s": 2.0196,
+     "consumers_cpu_s": 1.5545
+    },
+    {
+     "secs": 1.2698,
+     "producer_cpu_s": 1.9529,
+     "consumers_cpu_s": 1.6054
+    }
+   ]
+  },
+  {
+   "path": "grpc-stream",
+   "consumers": 4,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 3214.4,
+    "records_s": 766.4,
+    "cpu_s_per_gb_delivered": 0.8958,
+    "producer_cpu_percent": 152.6
+   },
+   "runs": [
+    {
+     "secs": 2.6075,
+     "producer_cpu_s": 4.0405,
+     "consumers_cpu_s": 3.4743
+    },
+    {
+     "secs": 2.6097,
+     "producer_cpu_s": 3.9814,
+     "consumers_cpu_s": 3.4707
+    },
+    {
+     "secs": 3.0768,
+     "producer_cpu_s": 4.0745,
+     "consumers_cpu_s": 3.4971
+    }
+   ]
+  },
+  {
+   "path": "ring",
+   "consumers": 1,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 24457.7,
+    "records_s": 23324.7,
+    "cpu_s_per_gb_delivered": 0.0673,
+    "producer_cpu_percent": 65.1
+   },
+   "runs": [
+    {
+     "secs": 0.0842,
+     "producer_cpu_s": 0.0567,
+     "consumers_cpu_s": 0.084
+    },
+    {
+     "secs": 0.0872,
+     "producer_cpu_s": 0.0568,
+     "consumers_cpu_s": 0.0869
+    },
+    {
+     "secs": 0.0857,
+     "producer_cpu_s": 0.0557,
+     "consumers_cpu_s": 0.0855
+    }
+   ]
+  },
+  {
+   "path": "ring",
+   "consumers": 2,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 49660.2,
+    "records_s": 23679.8,
+    "cpu_s_per_gb_delivered": 0.0541,
+    "producer_cpu_percent": 69.6
+   },
+   "runs": [
+    {
+     "secs": 0.0851,
+     "producer_cpu_s": 0.0592,
+     "consumers_cpu_s": 0.1693
+    },
+    {
+     "secs": 0.0845,
+     "producer_cpu_s": 0.0587,
+     "consumers_cpu_s": 0.1683
+    },
+    {
+     "secs": 0.0838,
+     "producer_cpu_s": 0.0592,
+     "consumers_cpu_s": 0.167
+    }
+   ]
+  },
+  {
+   "path": "ring",
+   "consumers": 4,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 48491.9,
+    "records_s": 11561.4,
+    "cpu_s_per_gb_delivered": 0.0594,
+    "producer_cpu_percent": 41.9
+   },
+   "runs": [
+    {
+     "secs": 0.1594,
+     "producer_cpu_s": 0.0692,
+     "consumers_cpu_s": 0.4004
+    },
+    {
+     "secs": 0.2003,
+     "producer_cpu_s": 0.0793,
+     "consumers_cpu_s": 0.4194
+    },
+    {
+     "secs": 0.173,
+     "producer_cpu_s": 0.0724,
+     "consumers_cpu_s": 0.4356
+    }
+   ]
+  },
+  {
+   "path": "shm-inplace",
+   "consumers": 1,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 55366.0,
+    "records_s": 52801.1,
+    "cpu_s_per_gb_delivered": 0.0324,
+    "producer_cpu_percent": 88.4
+   },
+   "runs": [
+    {
+     "secs": 0.0383,
+     "producer_cpu_s": 0.0339,
+     "consumers_cpu_s": 0.0349
+    },
+    {
+     "secs": 0.0376,
+     "producer_cpu_s": 0.0334,
+     "consumers_cpu_s": 0.034
+    },
+    {
+     "secs": 0.0379,
+     "producer_cpu_s": 0.0335,
+     "consumers_cpu_s": 0.0344
+    }
+   ]
+  },
+  {
+   "path": "shm-inplace",
+   "consumers": 2,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 68946.7,
+    "records_s": 32876.4,
+    "cpu_s_per_gb_delivered": 0.0375,
+    "producer_cpu_percent": 70.0
+   },
+   "runs": [
+    {
+     "secs": 0.0609,
+     "producer_cpu_s": 0.0426,
+     "consumers_cpu_s": 0.1152
+    },
+    {
+     "secs": 0.0608,
+     "producer_cpu_s": 0.0421,
+     "consumers_cpu_s": 0.115
+    },
+    {
+     "secs": 0.0453,
+     "producer_cpu_s": 0.0351,
+     "consumers_cpu_s": 0.0831
+    }
+   ]
+  },
+  {
+   "path": "shm-inplace",
+   "consumers": 4,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 132559.1,
+    "records_s": 31604.6,
+    "cpu_s_per_gb_delivered": 0.021,
+    "producer_cpu_percent": 54.6
+   },
+   "runs": [
+    {
+     "secs": 0.0633,
+     "producer_cpu_s": 0.0344,
+     "consumers_cpu_s": 0.1418
+    },
+    {
+     "secs": 0.0633,
+     "producer_cpu_s": 0.0346,
+     "consumers_cpu_s": 0.1417
+    },
+    {
+     "secs": 0.0624,
+     "producer_cpu_s": 0.0346,
+     "consumers_cpu_s": 0.1414
+    }
+   ]
+  }
+ ],
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47574471358",
+ "runner": "GitHub Actions macos-15 (arm64)"
+}

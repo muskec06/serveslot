@@ -259,7 +259,12 @@ def main():
         info["old_plugins_alive"] = [p for p in old if alive(p)]
         checks["no plugin of the killed runtime left running"] = newt is not None and not info["old_plugins_alive"]
         own = open(log).read()
-        checks["leftover plugins reported"] = "left by a previous runtime" in own
+        # A plugin of the killed runtime either exits on its own (control
+        # socket EOF) or is still there when the new runtime starts, which
+        # then stops and reports it. Which one wins is a race; record it.
+        info["leftover_reported_by_runtime"] = "left by a previous runtime" in own
+        checks["leftover plugins stopped (by the new runtime or on EOF)"] = (
+            info["leftover_reported_by_runtime"] or not info["old_plugins_alive"])
 
         # Signed packages (06b): v1 runs, crashing v2 rolled back, untrusted refused.
         pkgs = packages(exe, stage, pkgtmp)

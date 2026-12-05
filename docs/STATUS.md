@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-2/07a macOS'ta IPC kıyası.
-**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-2/07b macOS'ta medya hattı, Wasm ve Docker kıyası.
+**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-05 faz-2 ara (2)](reports/2026-12-05-faz-2-ara-2.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028)
 
@@ -31,7 +31,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [05b-macos-c-python-sdk](steps/faz-2/05b-macos-c-python-sdk.md) | tamam | 97b958a |
 | [06a-macos-servis](steps/faz-2/06a-macos-servis.md) | tamam | a82a6bf |
 | [06b-macos-paket-guncelleme](steps/faz-2/06b-macos-paket-guncelleme.md) | tamam | 5574adc |
-| [07a-macos-ipc-kiyas](steps/faz-2/07a-macos-ipc-kiyas.md) | bekliyor | |
+| [07a-macos-ipc-kiyas](steps/faz-2/07a-macos-ipc-kiyas.md) | tamam | HASH |
 | [07b-macos-hat-wasm-kiyas](steps/faz-2/07b-macos-hat-wasm-kiyas.md) | bekliyor | |
 | [08-faz2-kapisi](steps/faz-2/08-faz2-kapisi.md) | bekliyor | |
 
@@ -44,6 +44,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Seatbelt'te kök dizin (`/`) okunamazsa her program dyld'de SIGABRT ile, çıktısız ölür; /private/var/db ve /private/preboot eklemek çözmez, `(literal "/")` çözer (CI ikiye bölme, results/2026-12-05-arm64-macos-sandbox.json)
 
 ## Devir notları (son 3)
+
+### faz-2/07a-macos-ipc-kiyas — tamam (HASH)
+- Ne var: serveslot-bench macOS'ta (sys.rs `socket_pair`/`pipe`/`sockbuf`, POSIX shm, ulock, seqpacket atlanır); CI `bench` işi (elle tetiklenir); docs/BENCHMARKS.md "macOS (Apple Silicon)"
+- Sonraki adımın kullanacağı: macos.yml `bench` işi (07b medya hattı/Wasm adımlarını buna ekler); `SERVESLOT_BENCH_SOCKBUF`
+- Çalıştır: `gh api -X POST repos/muskec06/serveslot/actions/workflows/macos.yml/dispatches -f ref=<dal>`
+- Ölçüm: Apple M1 (Virtual) 3 vCPU, run 47574471358: halka 64 KiB 25.6 GB/s vs Unix soket 4 MiB tampon 16.6 (varsayılan 0.7), 4 MiB'da eşit, 4 KiB'da soket önde; gRPC'den 4.1–9×; dağıtım K=4 halka 50.1 vs soket 8.5 GB/s (5.9×) (results/2026-12-05-arm64-*kiyas*.json, *dagitim*.json)
+- Karar: D-031 (macOS'ta soketler büyütülmüş tamponla da ölçülür; kıyas yalnız aynı iş içinde)
+- Açık: macOS tek alıcıda halkanın soket üstünlüğü küçük → konum dağıtım + CPU'ya dayanmalı (kapıda değerlendir); launchd "leftover" denetimi yarışa dayanıklı yapıldı (EOF ile kendiliğinden çıkış da kabul, info'ya yazılır)
 
 ### faz-2/06b-macos-paket-guncelleme — tamam (5574adc)
 - Ne var: scripts/launchd_check.py (`packages`, `runtime_packages`, `exe_path` lsof, `daemon_runs`, `gap_ms` unified log JSON); packaging/com.serveslot.serveslotd-runtime.plist (`--runtime-root`); docs/SERVER.md macOS paket/güncelleme
@@ -60,11 +68,3 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm: macOS 15.8.2 arm64: launchd 9/9 (results/2026-12-05-arm64-macos-launchd.json)
 - Karar: 06 → 06a/06b; günlük kancası syslog(3) (os_log C makrosu, FFI'den kullanışsız)
 - Açık: serveslot-bench macOS'ta derlenmiyor (memfd, futex, pipe_with, PDEATHSIG) → 07'de
-
-### faz-2/05b-macos-c-python-sdk — tamam (97b958a)
-- Ne var: sdk/c/serveslot_plugin.h (platform bloğu: `SSP__STREAM`, `ssp__wait`/`ssp__wake` futex|ulock, `ssp__recvmsg` + akışta önce 4 bayt uzunluk, SO_NOSIGPIPE, kısmi send döngüsü); sdk/python/serveslot_plugin.py (`_recv_stream`, Darwin'de ctypes `__ulock_*`, `sendall`)
-- Sonraki adımın kullanacağı: CI'da tam çekirdek paketi artık zorunlu (macOS'ta hepsi yeşil)
-- Çalıştır: Actions "macos"; yerelde `cargo test -p serveslot-core --test sdks`
-- Ölçüm: macOS 15.8.2 arm64: sdks 2/2, polyglot 1/1, çekirdek tüm test ikilileri yeşil (results/2026-12-05-arm64-macos-sdks.json)
-- Karar: —
-- Açık: Python SDK Linux'ta tanınmayan mimaride hâlâ yoklamaya düşer (değişmedi)

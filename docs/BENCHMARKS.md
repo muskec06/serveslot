@@ -177,10 +177,56 @@ emulated CPU: functional only, `results/2026-12-05-x86-cgroup-v2.json`): 14/14.
 the application stays up, 4 restarts of ~22 ms each, 106 of 10 000 frames
 lost (1.1 %), none corrupted.
 
+## macOS (Apple Silicon)
+
+`serveslot-bench` and `serveslot-bench fanout` in the `bench` job of
+`.github/workflows/macos.yml` (manual dispatch); run
+[47574471358](https://github.com/muskec06/serveslot/actions/runs/47574471358).
+Machine: Apple M1 (Virtual), 3 vCPU, 7 GB, macOS 15.8.2, GitHub Actions
+macos-15 runner, rustc 1.100.1. Same work as on Linux (median of 5 after a
+warm-up). All columns come from one job on one VM: absolute numbers
+differ about 3× between runner VMs (an earlier run, 47570579730, gave the
+ring 8.5–12.6 GB/s, same ordering), so compare only within the table.
+
+macOS gives a Unix socket pair an 8 KiB buffer by default, which makes it
+look far slower than it can be. To be fair to sockets and gRPC the socket
+paths were run a second time with 4 MiB send/receive buffers
+(`SERVESLOT_BENCH_SOCKBUF=4194304`); the core ring keeps the capacity the
+runtime gives it.
+
+| record | Core ring | SDK lossless topic | in place | Unix stream, 4 MiB buf | Unix stream, default | pipe | gRPC stream, 4 MiB buf | gRPC unary, 4 MiB buf |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 4 KiB | 4678 MB/s, 0.41 CPU s/GB | 3549 | 4771 | 5123, 0.38 | 604, 1.63 | 2303 | 1133 | 56 |
+| 64 KiB | 25617, 0.072 | 49038 | 33808 | 16642, 0.120 | 703, 1.43 | 3929 | 2855 | 685 |
+| 1 MiB | 18776, 0.089 | 35768 | 43666 | 16687, 0.114 | 751, 1.34 | 3818 | 3010 | 2398 |
+| 4 MiB | 13952, 0.113 | 14997 | 17828 | 13853, 0.143 | 741, 1.36 | 4025 | 1889 | 1916 |
+
+Files: `results/2026-12-05-arm64-ipc-kiyas.json` (default buffers, all
+paths), `results/2026-12-05-arm64-ipc-kiyas-sockbuf.json` (4 MiB buffers).
+With enlarged buffers a macOS Unix socket comes close to the ring for one
+consumer: the ring is 1.5× faster at 64 KiB, level at 4 MiB and slower at
+4 KiB, with 20–40 % less CPU per GB from 64 KiB up. Against gRPC the
+ring stays 4.1–9× faster. Unix seqpacket is not offered by macOS.
+
+Fan-out, 1 MB records (`results/2026-12-05-arm64-dagitim.json`,
+`results/2026-12-05-arm64-dagitim-sockbuf.json`, same job):
+
+| path | K = 1 MB/s | K = 2 | K = 4 | CPU s/GB, K = 4 |
+| --- | --- | --- | --- | --- |
+| Unix stream, 4 MiB buf | 19595 | 15686 | 8534 | 0.213 |
+| Unix stream, default | 749 | 760 | 743 | 1.367 |
+| gRPC stream, 4 MiB buf | 3257 | 3161 | 3214 | 0.896 |
+| Core ring, subscribers copy out | 23422 | 46077 | 50105 | 0.059 |
+| shared memory read in place | 52361 | 63241 | 119753 | 0.023 |
+
+With several consumers the record is written once into the ring, so it is
+2.9× (K = 2) and 5.9× (K = 4) faster than enlarged-buffer sockets, at a
+quarter of the CPU.
+
 ## Not measured
 
 - Bare metal (all numbers are from one VM).
-- ARM64 servers, macOS, Windows.
+- ARM64 Linux servers, Windows; macOS outside CI VMs.
 - cgroup v2 timings (the v2 run is emulated).
 - Fan-out (K consumers) through the SDK's lossless topic.
 - Extism and wasmtime in the media pipeline.
