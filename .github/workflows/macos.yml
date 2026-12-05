@@ -39,7 +39,7 @@ jobs:
         if: always()
         run: |
           cargo build -p serveslotd
-          sudo python3 scripts/launchd_check.py --bin target/debug/serveslotd --out launchd-check.json
+          sudo --preserve-env=GITHUB_SERVER_URL,GITHUB_REPOSITORY,GITHUB_RUN_ID,RUNNER_NAME python3 scripts/launchd_check.py --bin target/debug/serveslotd --out launchd-check.json
       - name: Build probe (each crate, errors as annotations)
         if: always()
         continue-on-error: true

@@ -1,0 +1,27 @@
+{
+ "step": "faz-2/06a",
+ "date": "2026-12-05",
+ "machine": {
+  "system": "macOS 15.8.2",
+  "arch": "arm64",
+  "runner": "GitHub Actions macos-15"
+ },
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47551431534",
+ "checks": {
+  "start: launchd runs serveslotd": true,
+  "plugins running (heartbeats)": true,
+  "unified log: plugin lines under their name": true,
+  "runtime log: crasher restarts reported": true,
+  "kill -9 plugin: only it restarts": true,
+  "kill -9 serveslotd: launchd restarts it": true,
+  "no plugin of the killed runtime left running": true,
+  "leftover plugins reported": true,
+  "bootout stops serveslotd and its plugins": true
+ },
+ "passed": "9/9",
+ "info": {
+  "unified_log_ticker_lines": 13,
+  "old_plugins_alive": [],
+  "serveslotd_log_tail": "serveslotd: beat Running { pid: 3185 } (restarts 0)\nserveslotd: crasher Running { pid: 3186 } (restarts 0)\nserveslotd: ticker Running { pid: 3187 } (restarts 0)\nserveslotd: crasher Backoff (restarts 0)\nserveslotd: crasher Running { pid: 3205 } (restarts 1)\nserveslotd: crasher Backoff (restarts 1)\nserveslotd: crasher Running { pid: 3232 } (restarts 2)\nserveslotd: crasher Backoff (restarts 2)\nserveslotd: crasher Running { pid: 3259 } (restarts 3)\nserveslotd: crasher Backoff (restarts 3)\nserveslotd: crasher Running { pid: 3309 } (restarts 4)\nserveslotd: crasher Failed(\"5 consecutive failures, last: Code(1)\") (restarts 4)\nserveslotd: beat Backoff (restarts 0)\nserveslotd: beat Running { pid: 3412 } (restarts 1)\nserveslotd: beat: stopped plugin process 3412 left by a previous runtime\nserveslotd: ticker: stopped plugin process 3187 left by a previous runtime\nserveslotd: beat Running { pid: 3427 } (restarts 0)\nserveslotd: crasher Running { pid: 3428 } (restarts 0)\nserveslotd: ticker Running { pid: 3429 } (restarts 0)\nserveslotd: crasher Backoff (restarts 0)\nserveslotd: crasher Running { pid: 3456 } (restarts 1)\nserveslotd: crasher Backoff (restarts 1)\nserveslotd: stopping\n"
+ }
+}
