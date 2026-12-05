@@ -4,7 +4,7 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-2/06 launchd altında serveslotd.
+**Sıradaki adım:** faz-2/06a launchd altında serveslotd.
 **Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-05 faz-2 ara](reports/2026-12-05-faz-2-ara.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028)
@@ -29,7 +29,8 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [04-macos-sandbox](steps/faz-2/04-macos-sandbox.md) | tamam | 3b2b1a8 |
 | [05-macos-sinirlar](steps/faz-2/05-macos-sinirlar.md) | tamam | 20a8f73 |
 | [05b-macos-c-python-sdk](steps/faz-2/05b-macos-c-python-sdk.md) | tamam | 97b958a |
-| [06-macos-servis](steps/faz-2/06-macos-servis.md) | bekliyor | |
+| [06a-macos-servis](steps/faz-2/06a-macos-servis.md) | bekliyor | |
+| [06b-macos-paket-guncelleme](steps/faz-2/06b-macos-paket-guncelleme.md) | bekliyor | |
 | [07-macos-kiyas](steps/faz-2/07-macos-kiyas.md) | bekliyor | |
 | [08-faz2-kapisi](steps/faz-2/08-faz2-kapisi.md) | bekliyor | |
 
