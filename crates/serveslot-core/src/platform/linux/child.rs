@@ -22,6 +22,17 @@ pub fn protect_from_oom_killer() {
     let _ = fs::write("/proc/self/oom_score_adj", RUNTIME_OOM_SCORE_ADJ);
 }
 
+/// Orphans of plugins are re-parented to the runtime, so it can reap them.
+pub fn become_subreaper() -> io::Result<()> {
+    rustix::process::set_child_subreaper(Some(rustix::process::getpid()))?;
+    Ok(())
+}
+
+/// A pipe whose ends are both close-on-exec (plugin stdout/stderr).
+pub fn cloexec_pipe() -> io::Result<(std::os::fd::OwnedFd, std::os::fd::OwnedFd)> {
+    Ok(rustix::pipe::pipe_with(rustix::pipe::PipeFlags::CLOEXEC)?)
+}
+
 /// Sets close-on-exec on every fd of this process above stderr. Fds the
 /// runtime itself inherited without the flag (e.g. a parent's jobserver
 /// pipe) would otherwise leak into every plugin. Our own fds already have it.

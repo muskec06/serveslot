@@ -37,6 +37,43 @@ impl Support {
             None
         }
     }
+
+    /// Are files outside the declared paths refused?
+    pub fn files(self) -> bool {
+        self.landlock_abi > 0
+    }
+
+    /// Is undeclared network access refused?
+    pub fn net(self) -> bool {
+        self.seccomp
+    }
+
+    /// Are dangerous system calls (mount, chroot, ptrace, ...) refused?
+    pub fn syscalls(self) -> bool {
+        self.seccomp
+    }
+
+    /// Startup warnings when the sandbox is enabled but incomplete.
+    pub fn warnings(self) -> Vec<String> {
+        let mut w = Vec::new();
+        if self.landlock_abi == 0 {
+            w.push("Landlock unavailable: plugins can read and write any file their user can (strict plugins will not start)".into());
+        }
+        if !self.seccomp {
+            w.push(
+                "seccomp unavailable: no system call filter (strict plugins will not start)".into(),
+            );
+        }
+        w
+    }
+
+    /// JSON object members for `serveslotd features`.
+    pub fn json_fields(self) -> String {
+        format!(
+            "\"landlock_abi\": {}, \"seccomp\": {}",
+            self.landlock_abi, self.seccomp
+        )
+    }
 }
 
 /// One plugin's file and network allowances.
@@ -377,6 +414,12 @@ pub struct Prepared {
 }
 
 impl Prepared {
+    /// The command that starts `exec` (on Linux the executable itself; the
+    /// restrictions are applied in the forked child by [`Prepared::apply`]).
+    pub fn command(&self, exec: &Path) -> std::process::Command {
+        std::process::Command::new(exec)
+    }
+
     pub fn build(support: Support, rules: &Rules) -> io::Result<Self> {
         Ok(Self {
             ruleset: if support.landlock_abi > 0 {

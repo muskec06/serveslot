@@ -1,7 +1,7 @@
-//! The sandbox (Landlock, seccomp, network namespace): what a plugin did
-//! not declare is refused, what it declared works. Assertions that need a
-//! kernel feature are skipped (with a note) where it is missing, e.g. under
-//! qemu-user.
+//! The sandbox (Linux: Landlock, seccomp, network namespace; macOS:
+//! Seatbelt): what a plugin did not declare is refused, what it declared
+//! works. Assertions that need a system feature are skipped (with a note)
+//! where it is missing, e.g. under qemu-user.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,8 +11,12 @@ use serveslot_core::manifest::{self, Loaded};
 use serveslot_core::supervisor::{Config, RunAs, Supervisor};
 
 const TESTEE: &str = env!("CARGO_BIN_EXE_serveslot-testee");
-const EACCES: &str = "err13";
 const EPERM: &str = "err1";
+/// Landlock refuses files with EACCES, Seatbelt with EPERM.
+#[cfg(target_os = "linux")]
+const FILE_DENIED: &str = "err13";
+#[cfg(target_os = "macos")]
+const FILE_DENIED: &str = EPERM;
 
 fn tmp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("serveslot-sbx-{}-{name}", std::process::id()));
@@ -98,11 +102,11 @@ fn files_outside_declared_paths_are_refused() {
     }
     assert_eq!(field(granted, "read"), "ok", "{granted}");
     assert_eq!(field(granted, "write"), "ok", "{granted}");
-    if sup.isolation().sandbox.landlock_abi == 0 {
-        eprintln!("SKIP refusal checks: Landlock unavailable");
+    if !sup.isolation().sandbox.files() {
+        eprintln!("SKIP refusal checks: file sandbox unavailable");
     } else {
-        assert_eq!(field(closed, "read"), EACCES, "{closed}");
-        assert_eq!(field(closed, "write"), EACCES, "{closed}");
+        assert_eq!(field(closed, "read"), FILE_DENIED, "{closed}");
+        assert_eq!(field(closed, "write"), FILE_DENIED, "{closed}");
     }
     sup.shutdown();
 }
@@ -120,8 +124,8 @@ fn network_needs_to_be_declared() {
     assert_eq!(field(on, "udp"), "ok", "{on}");
     // Local IPC stays available either way.
     assert_eq!(field(off, "unix"), "ok", "{off}");
-    if !sup.isolation().sandbox.seccomp {
-        eprintln!("SKIP refusal checks: seccomp unavailable");
+    if !sup.isolation().sandbox.net() {
+        eprintln!("SKIP refusal checks: network sandbox unavailable");
     } else {
         assert_eq!(field(off, "tcp"), EPERM, "{off}");
         assert_eq!(field(off, "udp"), EPERM, "{off}");
@@ -137,10 +141,10 @@ fn dangerous_syscalls_are_refused_ordinary_ones_work() {
     assert_eq!(field(l, "thread"), "ok", "{l}");
     assert_eq!(field(l, "spawn"), "ok", "{l}");
     // Without the filter chroot works for root and fails for others.
-    if sup.isolation().sandbox.seccomp {
+    if sup.isolation().sandbox.syscalls() {
         assert_eq!(field(l, "chroot"), EPERM, "{l}");
     } else {
-        eprintln!("SKIP refusal check: seccomp unavailable");
+        eprintln!("SKIP refusal check: no system call filter");
     }
     sup.shutdown();
 }

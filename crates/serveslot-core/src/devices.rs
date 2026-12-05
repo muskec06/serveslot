@@ -123,6 +123,7 @@ impl DeviceProvider for KernelDevices {
 /// gpio-cdev v2 uAPI (linux/gpio.h). Not exercised in CI (no GPIO chip);
 /// verified on a board in phase 1.
 #[allow(unsafe_code)]
+#[cfg(target_os = "linux")]
 mod gpio_cdev {
     use std::io;
     use std::os::fd::{AsFd, FromRawFd, OwnedFd};
@@ -190,6 +191,21 @@ mod gpio_cdev {
     }
 }
 
+/// GPIO character devices are a Linux interface; elsewhere a declared GPIO
+/// is refused when the plugin starts.
+#[cfg(not(target_os = "linux"))]
+mod gpio_cdev {
+    use std::io;
+    use std::os::fd::{AsFd, OwnedFd};
+
+    pub fn request_lines(_chip: impl AsFd, _lines: &[u32], _output: bool) -> io::Result<OwnedFd> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "GPIO character devices need Linux",
+        ))
+    }
+}
+
 #[derive(Default)]
 struct FakeState {
     /// Declared serial path -> (pty master, pty slave path).
@@ -215,7 +231,8 @@ impl FakeDevices {
     /// (the "other end of the cable").
     pub fn add_serial(&self, path: &str) -> io::Result<OwnedFd> {
         use rustix::pty::{grantpt, openpt, ptsname, unlockpt, OpenptFlags};
-        let master = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY | OpenptFlags::CLOEXEC)?;
+        let master = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY)?;
+        serveslot_proto::platform::set_cloexec(&master)?;
         grantpt(&master)?;
         unlockpt(&master)?;
         let slave = ptsname(&master, Vec::new())?;

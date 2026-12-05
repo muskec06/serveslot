@@ -219,7 +219,7 @@ fn main() {
                 .join()
                 .map(|_| ())
                 .map_err(|_| std::io::Error::other("thread failed"));
-            let child = std::process::Command::new("/bin/true").status().map(|_| ());
+            let child = std::process::Command::new("true").status().map(|_| ());
             println!(
                 "probe chroot={} thread={} spawn={}",
                 show(chroot),

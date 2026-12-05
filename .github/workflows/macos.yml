@@ -20,6 +20,15 @@ jobs:
           sw_vers
       - name: Test (crates ported to macOS)
         run: cargo test -p serveslot-proto -p serveslot-sdk
+      - name: Test core (unit tests and Seatbelt sandbox)
+        if: always()
+        run: cargo test -p serveslot-core --lib --test sandbox -- --nocapture
+      - name: Core full suite (information for faz-2/05)
+        if: always()
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          cargo test -p serveslot-core --no-fail-fast 2>&1 | tee core-tests.txt
       - name: Build probe (each crate, errors as annotations)
         if: always()
         continue-on-error: true
@@ -31,4 +40,6 @@ jobs:
         if: always()
         with:
           name: macos-build
-          path: macos-build.json
+          path: |
+            macos-build.json
+            core-tests.txt

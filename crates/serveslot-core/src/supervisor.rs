@@ -9,7 +9,7 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -24,8 +24,8 @@ use crate::limits::{self, Mode, Prepared};
 use crate::logfile::{LineSink, RotatingLog};
 use crate::manifest::{Loaded, Net};
 use crate::platform::child::{
-    mark_inherited_cloexec, probe_mount_namespace, probe_net_namespace, protect_from_oom_killer,
-    ChildSetup,
+    become_subreaper, cloexec_pipe, mark_inherited_cloexec, probe_mount_namespace,
+    probe_net_namespace, protect_from_oom_killer, ChildSetup,
 };
 
 /// Supervisor settings.
@@ -48,7 +48,7 @@ pub struct Config {
     pub hide_dev: bool,
     /// User the plugins run as.
     pub run_as: RunAs,
-    /// Landlock + seccomp + network namespace (see [`crate::sandbox`]).
+    /// File, network and system-call restrictions (see [`crate::sandbox`]).
     pub sandbox: bool,
     /// Optional hook that also receives every plugin output line (the file
     /// log stays); serveslotd forwards them to journald.
@@ -227,7 +227,7 @@ impl Supervisor {
             dev_hidden: cfg.hide_dev
                 && {
                     let ok = probe_mount_namespace();
-                    if !ok {
+                    if !ok && cfg!(target_os = "linux") {
                         warnings.push(
                         "cannot create mount namespaces (needs root/CAP_SYS_ADMIN); plugins can see /dev"
                             .to_string(),
@@ -248,19 +248,10 @@ impl Supervisor {
             netns: cfg.sandbox && probe_net_namespace(),
         };
         if cfg.sandbox {
-            let s = isolation.sandbox;
-            if s.landlock_abi == 0 {
-                warnings.push("Landlock unavailable: plugins can read and write any file their user can (strict plugins will not start)".into());
-            }
-            if !s.seccomp {
-                warnings.push(
-                    "seccomp unavailable: no system call filter (strict plugins will not start)"
-                        .into(),
-                );
-            }
+            warnings.extend(isolation.sandbox.warnings());
         }
         // Orphans of plugins are re-parented to us, so we can reap them.
-        if let Err(e) = rustix::process::set_child_subreaper(Some(rustix::process::getpid())) {
+        if let Err(e) = become_subreaper() {
             warnings.push(format!("cannot become child subreaper: {e}"));
         }
         let wants_limits = plugins.iter().any(|l| {
@@ -802,7 +793,7 @@ fn spawn_plugin(env: &SpawnEnv<'_>, slot: &Slot) -> io::Result<Pid> {
     let dir = cfg.state_dir.join(&m.name);
     let work = dir.join("work");
     let log = RotatingLog::open(&dir.join("plugin.log"), cfg.log_max_bytes)?;
-    let (rd, wr) = rustix::pipe::pipe_with(rustix::pipe::PipeFlags::CLOEXEC)?;
+    let (rd, wr) = cloexec_pipe()?;
     let wr2 = wr.try_clone()?;
     // Control socket. Both ends stay close-on-exec in the runtime; only the
     // forked child clears the flag on its end (see `ChildSetup::run`), so a
@@ -815,7 +806,7 @@ fn spawn_plugin(env: &SpawnEnv<'_>, slot: &Slot) -> io::Result<Pid> {
     // manifest-relative path would no longer resolve.
     let exec = std::path::absolute(slot.loaded.exec_path())?;
     let args = expand_args(&m.args, slot.loaded.dir(), &exec)?;
-    let mut cmd = Command::new(exec);
+    let mut cmd = sandbox.command(&exec);
     cmd.args(&args)
         .env_clear()
         .envs(&m.env)
@@ -892,8 +883,8 @@ fn expand_args(
         .collect())
 }
 
-/// Landlock rules and seccomp program for one plugin; refuses a `strict`
-/// plugin when the kernel cannot enforce them.
+/// Sandbox rules for one plugin; refuses a `strict` plugin when the system
+/// cannot enforce them.
 fn sandbox_for(
     env: &SpawnEnv<'_>,
     slot: &Slot,
@@ -935,11 +926,10 @@ pub fn features_json() -> String {
         .to_string_lossy()
         .into_owned();
     format!(
-        "{{\"kernel\": {release:?}, \"arch\": {:?}, \"root\": {}, \"landlock_abi\": {}, \"seccomp\": {}, \"mount_namespace\": {}, \"net_namespace\": {}, \"cgroup_v2_memory\": {cgroup}, \"cgroup_note\": {:?}}}",
+        "{{\"kernel\": {release:?}, \"arch\": {:?}, \"root\": {}, {}, \"mount_namespace\": {}, \"net_namespace\": {}, \"cgroup_v2_memory\": {cgroup}, \"cgroup_note\": {:?}}}",
         std::env::consts::ARCH,
         rustix::process::getuid().is_root(),
-        s.landlock_abi,
-        s.seccomp,
+        s.json_fields(),
         probe_mount_namespace(),
         probe_net_namespace(),
         why.unwrap_or_default(),
