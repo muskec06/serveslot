@@ -1,11 +1,10 @@
-//! Small OS helpers: clock, CPU usage, futex waits, inherited fds.
+//! Small OS helpers: clock, CPU usage, futex/ulock waits, inherited fds,
+//! socket pairs and pipes (Linux and macOS).
 
 use std::io;
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
-
-use rustix::thread::futex;
 
 /// CLOCK_MONOTONIC in ns (system-wide: comparable across processes).
 pub fn now_ns() -> u64 {
@@ -48,21 +47,45 @@ pub fn usage() -> Usage {
     Usage {
         user_s: tv(ru.ru_utime),
         sys_s: tv(ru.ru_stime),
-        maxrss_kb: ru.ru_maxrss as u64,
+        // Linux reports kilobytes, macOS bytes.
+        maxrss_kb: if cfg!(target_os = "macos") {
+            ru.ru_maxrss as u64 / 1024
+        } else {
+            ru.ru_maxrss as u64
+        },
     }
 }
 
 /// Waits while `word == val` (at most `timeout`).
 pub fn wait(word: &AtomicU32, val: u32, timeout: Duration) {
-    let ts = rustix::time::Timespec {
-        tv_sec: timeout.as_secs() as i64,
-        tv_nsec: i64::from(timeout.subsec_nanos()),
-    };
-    let _ = futex::wait(word, futex::Flags::empty(), val, Some(&ts));
+    serveslot_proto::platform::wait(word, val, Some(timeout));
 }
 
 pub fn wake(word: &AtomicU32) {
-    let _ = futex::wake(word, futex::Flags::empty(), i32::MAX as u32);
+    serveslot_proto::platform::wake_all(word);
+}
+
+fn cloexec(fd: &OwnedFd) -> io::Result<()> {
+    let flags = rustix::io::fcntl_getfd(fd)?;
+    rustix::io::fcntl_setfd(fd, flags | rustix::io::FdFlags::CLOEXEC)?;
+    Ok(())
+}
+
+/// A close-on-exec Unix socket pair of type `ty`.
+pub fn socket_pair(ty: rustix::net::SocketType) -> io::Result<(OwnedFd, OwnedFd)> {
+    use rustix::net::{AddressFamily, SocketFlags};
+    let (a, b) = rustix::net::socketpair(AddressFamily::UNIX, ty, SocketFlags::empty(), None)?;
+    cloexec(&a)?;
+    cloexec(&b)?;
+    Ok((a, b))
+}
+
+/// A close-on-exec pipe (read end, write end).
+pub fn pipe() -> io::Result<(OwnedFd, OwnedFd)> {
+    let (r, w) = rustix::pipe::pipe()?;
+    cloexec(&r)?;
+    cloexec(&w)?;
+    Ok((r, w))
 }
 
 /// Blocks until `cond()` is true, sleeping on `word` with `flag` raised so the
@@ -99,6 +122,8 @@ pub fn raw(fd: &OwnedFd) -> String {
 /// A child process of the benchmark: die with the parent, so a failed
 /// consumer never leaves its producer blocked on credit forever.
 pub fn die_with_parent() {
+    // Linux only; on macOS the parent kills its children when it finishes.
+    #[cfg(target_os = "linux")]
     let _ = rustix::process::set_parent_process_death_signal(Some(rustix::process::Signal::KILL));
 }
 

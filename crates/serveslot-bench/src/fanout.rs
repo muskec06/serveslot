@@ -23,7 +23,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-use rustix::net::{AddressFamily, SocketFlags, SocketType};
+use rustix::net::SocketType;
 use serveslot_sdk::map::Mapping;
 use serveslot_sdk::{Publisher, Subscriber};
 
@@ -235,13 +235,7 @@ pub fn run_one(args: &[String]) -> Result<(), String> {
         Path::UnixStream | Path::GrpcStream => {
             let mut mine = Vec::new();
             for i in 0..k {
-                let (a, b) = rustix::net::socketpair(
-                    AddressFamily::UNIX,
-                    SocketType::STREAM,
-                    SocketFlags::CLOEXEC,
-                    None,
-                )
-                .map_err(err)?;
+                let (a, b) = crate::sys::socket_pair(SocketType::STREAM).map_err(err)?;
                 children.push(spawn(&child_args(i), vec![b])?);
                 mine.push(a);
             }

@@ -12,8 +12,7 @@ use std::os::unix::net::UnixStream;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use rustix::fs::MemfdFlags;
-use rustix::net::{AddressFamily, RecvFlags, SendFlags, SocketFlags, SocketType};
+use rustix::net::{RecvFlags, SendFlags, SocketType};
 use serveslot_proto::layout;
 use serveslot_sdk::map::Mapping;
 use serveslot_sdk::{Publisher, Subscriber, TopicInfo};
@@ -47,6 +46,13 @@ pub enum Path {
     GrpcUnary,
     /// gRPC client-streaming call (best case for gRPC).
     GrpcStream,
+}
+
+impl Path {
+    /// macOS has no SOCK_SEQPACKET for Unix sockets.
+    pub fn supported(self) -> bool {
+        !(cfg!(target_os = "macos") && self == Path::UnixSeqpacket)
+    }
 }
 
 pub const ALL: [Path; 7] = [
@@ -134,10 +140,9 @@ const CTL_WSEQ: usize = 8; // records published (shm-inplace only)
 const CTL_CWAIT: usize = 12; // consumer sleeps on WSEQ
 const CTL_LEN: u64 = 4096;
 
+/// Shared memory of `len` bytes (Linux memfd, macOS POSIX shm).
 pub fn memfd(name: &str, len: u64) -> io::Result<OwnedFd> {
-    let fd = rustix::fs::memfd_create(name, MemfdFlags::CLOEXEC)?;
-    rustix::fs::ftruncate(&fd, len)?;
-    Ok(fd)
+    serveslot_proto::platform::shared_memory(name, len, false)
 }
 
 /// Ring parameters as the runtime would choose them.
@@ -169,21 +174,24 @@ pub struct Setup {
 }
 
 pub fn setup(path: Path, size: usize) -> io::Result<Setup> {
-    let pair = |ty| -> io::Result<(OwnedFd, OwnedFd)> {
-        let (a, b) = rustix::net::socketpair(AddressFamily::UNIX, ty, SocketFlags::CLOEXEC, None)?;
-        Ok((a, b))
-    };
+    let pair = crate::sys::socket_pair;
     let (mine, child) = match path {
         Path::UnixStream | Path::GrpcUnary | Path::GrpcStream => {
             let (a, b) = pair(SocketType::STREAM)?;
             (vec![a], vec![b])
         }
         Path::UnixSeqpacket => {
+            if !path.supported() {
+                return Err(io::Error::new(
+                    io::ErrorKind::Unsupported,
+                    "no SOCK_SEQPACKET here",
+                ));
+            }
             let (a, b) = pair(SocketType::SEQPACKET)?;
             (vec![a], vec![b])
         }
         Path::Pipe => {
-            let (r, w) = rustix::pipe::pipe_with(rustix::pipe::PipeFlags::CLOEXEC)?;
+            let (r, w) = crate::sys::pipe()?;
             (vec![r], vec![w])
         }
         Path::RingCopy | Path::Ring => {
@@ -198,11 +206,10 @@ pub fn setup(path: Path, size: usize) -> io::Result<Setup> {
             let info = lossless_info(size);
             let ring = memfd("ring", info.ring_len)?;
             let sig = memfd("signal", info.signal_len)?;
-            rustix::io::pwrite(
-                &sig,
-                &1u32.to_le_bytes(),
-                layout::SIGNAL_OFF_NCURSORS as u64,
-            )?;
+            // Through a mapping: macOS shared memory has no pwrite.
+            serveslot_sdk::map::Mapping::new(&sig, info.signal_len as usize, true)?
+                .u32_at(layout::SIGNAL_OFF_NCURSORS)
+                .store(1, std::sync::atomic::Ordering::SeqCst);
             let child = vec![ring.try_clone()?, sig.try_clone()?];
             (vec![ring, sig], child)
         }

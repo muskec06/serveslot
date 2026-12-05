@@ -358,6 +358,35 @@ fn esc(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
+#[cfg(target_os = "macos")]
+fn machine_json() -> String {
+    let sysctl = |k: &str| {
+        Command::new("sysctl")
+            .args(["-n", k])
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default()
+    };
+    let rustc = Command::new("rustc")
+        .arg("-V")
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    format!(
+        "{{\"arch\": \"{}\", \"cpu\": \"{}\", \"cpus\": {}, \"mem\": \"{} bytes\", \"kernel\": \"Darwin {}\", \
+         \"os\": \"macOS {}\", \"virtualized\": {}, \"rustc\": \"{}\"}}",
+        std::env::consts::ARCH,
+        esc(&sysctl("machdep.cpu.brand_string")),
+        sysctl("hw.ncpu").parse::<u32>().unwrap_or(0),
+        esc(&sysctl("hw.memsize")),
+        esc(&sysctl("kern.osrelease")),
+        esc(&sysctl("kern.osproductversion")),
+        sysctl("kern.hv_vmm_present") == "1",
+        esc(&rustc),
+    )
+}
+
+#[cfg(not(target_os = "macos"))]
 fn machine_json() -> String {
     let cpuinfo = read("/proc/cpuinfo");
     let field = |k: &str| {
@@ -545,7 +574,7 @@ fn main() -> ExitCode {
     let mut max_only = false;
     let mut reps = 5;
     let mut out = None;
-    let mut paths: Vec<Path> = paths::ALL.to_vec();
+    let mut paths: Vec<Path> = paths::ALL.into_iter().filter(|p| p.supported()).collect();
     let mut sizes: Vec<usize> = SIZES.to_vec();
     let mut it = args.iter();
     while let Some(a) = it.next() {
