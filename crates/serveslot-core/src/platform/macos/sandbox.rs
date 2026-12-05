@@ -66,9 +66,9 @@ pub struct Rules {
 }
 
 /// System locations every program may read and execute from (`/etc` is
-/// `/private/etc`; the dyld shared cache lives in the OS cryptex, which
-/// Seatbelt sees under `/private/preboot/Cryptexes`).
-pub const SYSTEM_READ: [&str; 11] = [
+/// `/private/etc`). The profile also lets `/` itself be read: without it
+/// dyld aborts every program (SIGABRT, no output; measured in CI).
+pub const SYSTEM_READ: [&str; 9] = [
     "/usr",
     "/bin",
     "/sbin",
@@ -76,8 +76,6 @@ pub const SYSTEM_READ: [&str; 11] = [
     "/Library",
     "/private/etc",
     "/private/var/db/timezone",
-    "/private/var/db/dyld",
-    "/private/preboot/Cryptexes",
     "/opt",
     "/dev/fd",
 ];

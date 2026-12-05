@@ -1,4 +1,5 @@
-# macOS (faz-2): tests the crates that already support macOS, then probes
+# macOS (faz-2): tests the crates that already support macOS (core: unit
+# tests and the Seatbelt sandbox test), then probes
 # the whole workspace and reports every compile error as an annotation.
 name: macos
 on:
@@ -23,9 +24,6 @@ jobs:
       - name: Test core (unit tests and Seatbelt sandbox)
         if: always()
         run: cargo test -p serveslot-core --lib --test sandbox -- --nocapture
-      - name: Seatbelt diagnostics
-        if: always()
-        run: bash scripts/ci_seatbelt_diag.sh
       - name: Core full suite (information for faz-2/05)
         if: always()
         continue-on-error: true

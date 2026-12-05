@@ -8,6 +8,7 @@
 //! access in its work dir and `needs.write`; listing only for `list`; no
 //! network unless declared. File metadata (`stat`) stays readable
 //! everywhere, which programs and the dynamic loader need; contents do not.
+//! The root directory itself must be readable, or dyld aborts at start.
 
 use std::path::{Path, PathBuf};
 

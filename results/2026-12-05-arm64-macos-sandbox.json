@@ -1,0 +1,52 @@
+{
+ "step": "faz-2/04",
+ "date": "2026-12-05",
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47540441015",
+ "machine": {
+  "system": "macOS 15.8.2",
+  "arch": "arm64",
+  "runner": "GitHub Actions macos-15"
+ },
+ "tests": {
+  "serveslot-core lib": {
+   "passed": 42,
+   "failed": 0
+  },
+  "serveslot-core tests/sandbox.rs": {
+   "passed": 4,
+   "failed": 0,
+   "skipped_checks": [
+    "chroot refusal (Seatbelt has no system call filter; chroot still needs root)"
+   ]
+  },
+  "serveslot-core tests/bus.rs": {
+   "passed": 2,
+   "failed": 0
+  },
+  "serveslot-core tests/fuzz.rs": {
+   "passed": 1,
+   "failed": 0
+  },
+  "serveslot-core tests/devices.rs": {
+   "passed": 6,
+   "failed": 1,
+   "failing": [
+    "plugins_run_as_nobody_with_private_dev (Linux mount namespace; faz-2/05)"
+   ]
+  },
+  "serveslot-core tests/sdks.rs": {
+   "passed": 0,
+   "failed": 2,
+   "failing": [
+    "C/Python SDKs (faz-2/05b)"
+   ]
+  }
+ },
+ "seatbelt_bisect": {
+  "deny-default + system subpaths": "SIGABRT (134)",
+  "+ (literal \"/\")": "exit 0",
+  "+ /private/var/db": "SIGABRT",
+  "+ /private/preboot": "SIGABRT"
+ },
+ "covers": "plugin started via sandbox-exec with a deny-by-default profile from its manifest: undeclared file read/write refused (EPERM), declared paths, work dir and TMPDIR work; TCP/UDP refused without net, allowed with net = open; unix sockets, threads and child processes work; sandbox can be switched off"
+}
