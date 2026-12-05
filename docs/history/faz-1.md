@@ -1,9 +1,9 @@
 
 
-### faz-1/04-gunluk-kancasi — tamam (67de85b)
-- Ne var: serveslot-core logfile.rs (`LineSink`, `RotatingLog::pump(src, sink)`), supervisor `Config.line_sink`; serveslotd systemd.rs `journal_sink()`; LogFollower kaldırıldı
-- Sonraki adımın kullanacağı: `Config { line_sink: Some(LineSink::new(|name, line| ..)), .. }` (gömülü kip de kullanabilir)
-- Çalıştır: `cargo test -p serveslotd --test smoke line_sink` · `sudo python3 scripts/systemd_check.py`
-- Ölçüm: systemd_check 12/12 ok, hazır 95 ms, durma 155 ms (x86 4 vCPU VM; results/2026-12-05-x86-systemd-check.json)
-- Karar: D-024 (D-011 değişti)
-- Açık: satır alıcısı log iş parçacığında çağrılır; yavaş alıcı eklentiyi boru dolunca bekletir (journald datagramı hızlı)
+### faz-1/06b-kendini-guncelleme — tamam (c71431a)
+- Ne var: serveslotd lib.rs `run_with_runtime(dir, cfg, stop, runtime_root, log)` + `exec_self`; main.rs `--runtime-root`; packaging/serveslotd-runtime.conf (drop-in, `current` bağlantısından başlatır); tests/runtime_update.rs; systemd_check.py çalışma zamanı bölümü
+- Sonraki adımın kullanacağı: `sudo python3 scripts/systemd_check.py` 16 ölçüt (kapı ölçütü olarak kullanılabilir)
+- Çalıştır: `cargo test -p serveslotd --test runtime_update -- --nocapture`
+- Ölçüm: systemd altında eklenti kesintisi 28.6–30.4 ms (3 koşu), aynı pid, 0 yeniden başlatma; çöken sürüm 1 systemd yeniden başlatmasıyla geri alındı (x86 4 vCPU VM; results/2026-12-05-x86-systemd-check.json)
+- Karar: D-025
+- Açık: eklentiler devredilmiyor, durdurulup yeniden başlıyor; ilk açılıştaki geri almada exec başarısız olursa kötü ikili çalışmaya devam eder (uç durum)
