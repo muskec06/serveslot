@@ -2,7 +2,7 @@
  "gate": "faz-1",
  "date": "2026-12-05",
  "quick": false,
- "verdict": "failed",
+ "verdict": "passed",
  "machine": {
   "arch": "x86_64",
   "kernel": "6.18.44-fc-v1252",
@@ -10,11 +10,11 @@
  },
  "criteria": {
   "1 phase-0 criteria still hold": {
-   "status": "fail",
+   "status": "pass",
    "criteria": {
     "1 zero-copy ring vs std IPC (>=64 KiB)": true,
     "2 zero-copy ring vs gRPC (>=64 KiB)": true,
-    "3 native compute vs WASM (same filter)": false,
+    "3 native compute vs WASM (same filter)": true,
     "4 server mode: 100 plugins": true,
     "5 systemd service": true,
     "6 embedded mode: app survives plugin crashes": true
@@ -61,7 +61,7 @@
     "hog_cgroup": "/sys/fs/cgroup/system.slice/serveslotd.service/slot-hog",
     "memory_max": "33554432",
     "cpu_max": "20000 100000",
-    "spin_cpu_percent_x1000": "19884",
+    "spin_cpu_percent_x1000": "20001",
     "hog_oom_kills": "5"
    }
   },
@@ -70,34 +70,34 @@
    "rows": [
     {
      "rival": "unix-stream",
-     "ring_cpu_ms_per_frame": 17.37,
-     "rival_cpu_ms_per_frame": 19.716,
-     "ring_p50_us_30fps": 17433.1,
-     "rival_p50_us_30fps": 18829.1,
+     "ring_cpu_ms_per_frame": 17.606,
+     "rival_cpu_ms_per_frame": 19.798,
+     "ring_p50_us_30fps": 17562.4,
+     "rival_p50_us_30fps": 19179.6,
      "pass": true
     },
     {
      "rival": "grpc-unary",
-     "ring_cpu_ms_per_frame": 17.37,
-     "rival_cpu_ms_per_frame": 34.158,
-     "ring_p50_us_30fps": 17433.1,
-     "rival_p50_us_30fps": 32520.5,
+     "ring_cpu_ms_per_frame": 17.606,
+     "rival_cpu_ms_per_frame": 36.623,
+     "ring_p50_us_30fps": 17562.4,
+     "rival_p50_us_30fps": 33047.9,
      "pass": true
     },
     {
      "rival": "grpc-stream",
-     "ring_cpu_ms_per_frame": 17.37,
-     "rival_cpu_ms_per_frame": 30.04,
-     "ring_p50_us_30fps": 17433.1,
-     "rival_p50_us_30fps": 25950.3,
+     "ring_cpu_ms_per_frame": 17.606,
+     "rival_cpu_ms_per_frame": 31.165,
+     "ring_p50_us_30fps": 17562.4,
+     "rival_p50_us_30fps": 26227.1,
      "pass": true
     },
     {
      "rival": "unix-stream (same run as serveslotd)",
-     "serveslotd_cpu_ms_per_frame": 16.392,
-     "rival_cpu_ms_per_frame": 19.219,
-     "serveslotd_p50_us_30fps": 15733.5,
-     "rival_p50_us_30fps": 18752.1,
+     "serveslotd_cpu_ms_per_frame": 16.329,
+     "rival_cpu_ms_per_frame": 18.998,
+     "serveslotd_p50_us_30fps": 15794.1,
+     "rival_p50_us_30fps": 18696.1,
      "serveslotd_clean": true,
      "pass": true
     }
@@ -122,12 +122,12 @@
     "4 MiB 400/s: lossless 0 lost": true
    },
    "full_speed": {
-    "serveslotd-lossless 1 MiB": 1104.1,
-    "serveslotd-lossless-copy 1 MiB": 1489.5,
-    "unix-socket 1 MiB": 1138.3,
-    "serveslotd-lossless 4 MiB": 980.1,
-    "serveslotd-lossless-copy 4 MiB": 1284.0,
-    "unix-socket 4 MiB": 1092.9
+    "serveslotd-lossless 1 MiB": 1121.1,
+    "serveslotd-lossless-copy 1 MiB": 1474.7,
+    "unix-socket 1 MiB": 1251.2,
+    "serveslotd-lossless 4 MiB": 983.1,
+    "serveslotd-lossless-copy 4 MiB": 1314.9,
+    "unix-socket 4 MiB": 1155.4
    }
   },
   "9 journald hook and runtime self-update under systemd": {

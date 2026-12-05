@@ -8,6 +8,9 @@ Criteria (docs/PROJECT.md "Kapı ayrıntısı", step 06):
   2. same against gRPC (unary and client streaming);
   3. native compute (target-cpu=native) is faster than wasmtime's for the
      same filter at every size (the x86-64 baseline build is reported too);
+     wasmtime and native run alternately in 5 rounds (1 in --quick) and the
+     median per size over the rounds is compared (D-027: one round at
+     4 MiB, memory-bound, swung 0.98x-2.10x on the VM);
   4. server mode: 100 plugins start, run, the crashing one is restarted
      and no other plugin restarts;
   5. systemd: serveslotd runs as a Type=notify service (scripts/systemd_check.py);
@@ -23,6 +26,7 @@ import datetime
 import json
 import os
 import platform
+import statistics
 import subprocess
 import sys
 from pathlib import Path
@@ -96,27 +100,38 @@ def main():
     # bench_wasm.sh writes dated files into results/: keep any published ones
     # and put them back afterwards (the gate's own copies go to /tmp).
     published = {f: f.read_bytes() for f in RES.glob(f"{TODAY}-*-wasm-kiyas*.json")}
-    run(["bash", "scripts/bench_wasm.sh", "--quick"] if a.quick else ["bash", "scripts/bench_wasm.sh", "--reps", "3"],
-        stdout=subprocess.DEVNULL)
-    base = sorted(RES.glob(f"{TODAY}-*-wasm-kiyas.json"))[-1]
-    nat = sorted(RES.glob(f"{TODAY}-*-wasm-kiyas-cpu-native.json"))[-1]
-    rows_w = {(r["variant"], r["size"]): r for r in json.loads(base.read_text())["rows"]}
-    rows_n = {(r["variant"], r["size"]): r for r in json.loads(nat.read_text())["rows"]}
-    wrows, ok = [], True
-    for size in sorted({s for _, s in rows_w}):
-        wasm = rows_w[("wasmtime-compute", size)]["ns_per_record"]
-        n_cpu = rows_n[("native-inproc-inplace-cpu-native", size)]["ns_per_record"]
-        n_base = rows_w[("native-inproc-inplace", size)]["ns_per_record"]
-        ok &= n_cpu < wasm
-        wrows.append({"size": size, "wasmtime_compute_ns": wasm, "native_cpu_native_ns": n_cpu,
-                      "native_baseline_ns": n_base, "speedup_cpu_native": round(wasm / n_cpu, 2),
-                      "speedup_baseline": round(wasm / n_base, 2), "pass": n_cpu < wasm})
-    crit["3 native compute vs WASM (same filter)"] = {"pass": ok, "rows": wrows,
-                                                      "files": [str(tmp / base.name), str(tmp / nat.name)]}
-    for f in (base, nat):  # gate copies, not new published results
-        f.rename(tmp / f.name)
+    rounds = 1 if a.quick else 5
+    per = {}  # (kind, size) -> [ns per round]
+    files = []
+    for i in range(rounds):
+        run(["bash", "scripts/bench_wasm.sh", "--reps", "1"], stdout=subprocess.DEVNULL)
+        base = sorted(RES.glob(f"{TODAY}-*-wasm-kiyas.json"))[-1]
+        nat = sorted(RES.glob(f"{TODAY}-*-wasm-kiyas-cpu-native.json"))[-1]
+        for r in json.loads(base.read_text())["rows"]:
+            per.setdefault((r["variant"], r["size"]), []).append(r["ns_per_record"])
+        for r in json.loads(nat.read_text())["rows"]:
+            per.setdefault((r["variant"], r["size"]), []).append(r["ns_per_record"])
+        for f in (base, nat):  # gate copies, not new published results
+            dst = tmp / f"round{i + 1}-{f.name}"
+            f.rename(dst)
+            files.append(str(dst))
     for f, data in published.items():
         f.write_bytes(data)
+    med = {k: statistics.median(v) for k, v in per.items()}
+    wrows, ok = [], True
+    for size in sorted({s for (v, s) in per if v == "wasmtime-compute"}):
+        wasm = med[("wasmtime-compute", size)]
+        n_cpu = med[("native-inproc-inplace-cpu-native", size)]
+        n_base = med[("native-inproc-inplace", size)]
+        ok &= n_cpu < wasm
+        wrows.append({"size": size, "rounds": rounds, "wasmtime_compute_ns": wasm, "native_cpu_native_ns": n_cpu,
+                      "native_baseline_ns": n_base, "speedup_cpu_native": round(wasm / n_cpu, 2),
+                      "speedup_baseline": round(wasm / n_base, 2),
+                      "speedup_per_round": [round(w / c, 2) for w, c in zip(
+                          per[("wasmtime-compute", size)], per[("native-inproc-inplace-cpu-native", size)])],
+                      "pass": n_cpu < wasm})
+    crit["3 native compute vs WASM (same filter)"] = {"pass": ok, "rows": wrows,
+                                                      "files": files}
 
     load = tmp / "load.json"
     run([sys.executable, "scripts/load_test.py", "--plugins", "100", "--duration", "30" if a.quick else "120",
