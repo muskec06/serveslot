@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-2/04 macOS sanal alanı (Seatbelt).
-**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-2/05 macOS sınırları.
+**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-05 faz-2 ara](reports/2026-12-05-faz-2-ara.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028)
 
@@ -26,7 +26,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [02a-platform-arayuzu-proto-sdk](steps/faz-2/02a-platform-arayuzu-proto-sdk.md) | tamam | 5db3ad6 |
 | [02b-platform-arayuzu-cekirdek](steps/faz-2/02b-platform-arayuzu-cekirdek.md) | tamam | 07481fe |
 | [03a-macos-bellek-ve-sinyal](steps/faz-2/03a-macos-bellek-ve-sinyal.md) | tamam | 40e6802 |
-| [04-macos-sandbox](steps/faz-2/04-macos-sandbox.md) | bekliyor | |
+| [04-macos-sandbox](steps/faz-2/04-macos-sandbox.md) | tamam | 3b2b1a8 |
 | [05-macos-sinirlar](steps/faz-2/05-macos-sinirlar.md) | bekliyor | |
 | [05b-macos-c-python-sdk](steps/faz-2/05b-macos-c-python-sdk.md) | bekliyor | |
 | [06-macos-servis](steps/faz-2/06-macos-servis.md) | bekliyor | |
@@ -39,8 +39,17 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Kararlar devredildi (2026-12-04). Repo public, lisans AGPL-3.0-only (D-026); marka tescili araştırması kullanıcıda.
 
 ## Denenip alınmayanlar (en fazla 5 satır; eskiler history'ye)
+- Seatbelt'te kök dizin (`/`) okunamazsa her program dyld'de SIGABRT ile, çıktısız ölür; /private/var/db ve /private/preboot eklemek çözmez, `(literal "/")` çözer (CI ikiye bölme, results/2026-12-05-arm64-macos-sandbox.json)
 
 ## Devir notları (son 3)
+
+### faz-2/04-macos-sandbox — tamam (3b2b1a8)
+- Ne var: core/src/platform/seatbelt.rs (`profile`, `spellings`, `quote`; Linux'ta da birim testli), platform/macos/{sandbox.rs (`Support`, `Prepared::command` → sandbox-exec, `try_seatbelt`), child.rs, limits.rs (RLIMIT_DATA)}; `Support::{files,net,syscalls,warnings,json_fields}` iki platformda; `child::{cloexec_pipe, become_subreaper}`
+- Sonraki adımın kullanacağı: macos/limits.rs (`detect`/`prepare`), macos/child.rs `ChildSetup::run` (ebeveyn ölümü izleme yok → 05)
+- Çalıştır: Actions "macos" (workflow_dispatch dal için); yerelde `cargo clippy --target aarch64-apple-darwin -p serveslot-core --all-targets`
+- Ölçüm: macOS 15.8.2 arm64: core lib 42, sandbox 4/4 (dosya EPERM, ağ reddi), bus 2/2 süreçler arası (results/2026-12-05-arm64-macos-sandbox.json)
+- Karar: D-029 (sandbox-exec ile başlatma)
+- Açık: Seatbelt/SBPL belgesiz ve sandbox-exec "deprecated" (risk); macOS'ta sistem çağrısı filtresi yok; devices.rs private_dev testi ve sdks testi macOS'ta kırmızı (05/05b); serveslotd macOS'ta derlenmiyor (06)
 
 ### faz-2/03a-macos-bellek-ve-sinyal — tamam (40e6802)
 - Ne var: crates/serveslot-proto/src/platform/macos.rs (`STREAM`, `control_pair` + SO_NOSIGPIPE, `shared_memory`/`shared_memory_ro` POSIX shm, `wait`/`wake_all` `__ulock`); wire.rs akış çerçevesi (`recv_stream`, `recv_exact`); bus.rs başlığı eşlemeyle yazar; CI'da `cargo test -p serveslot-proto -p serveslot-sdk`
@@ -57,11 +66,3 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm: yok (davranış değişmedi; sandbox ve smoke testleri yeşil)
 - Karar: —
 - Açık: `Isolation`/`Support` alanları Linux kavramları (landlock_abi, seccomp); macOS'ta karşılıkları 04'te
-
-### faz-2/02a-platform-arayuzu-proto-sdk — tamam (5db3ad6)
-- Ne var: crates/serveslot-proto/src/platform/{mod.rs, linux.rs} (`control_pair`, `SEND_FLAGS`, `RECV_FLAGS`, `shared_memory(name, len, fixed)`, `wait(word, expected, timeout)`, `wake_all(word)`); wire.rs, sdk ring.rs/devices.rs, core bus.rs/devices.rs bunları kullanır
-- Sonraki adımın kullanacağı: aynı desen (`#[cfg(target_os)] mod linux; pub use linux::*;` + `compile_error!`) serveslot-core'da
-- Çalıştır: `cargo check --target aarch64-apple-darwin -p serveslot-sdk` → tek açık hata
-- Ölçüm: A/B yeni/eski: fanout K=4 1.15, 4 MB kayıpsız 1.01, medya hattı CPU 0.97 (gürültü içinde; x86 4 vCPU VM; results/2026-12-05-x86-platform-ab.json)
-- Karar: adım 02, 02a/02b olarak bölündü
-- Açık: macOS'ta SEQPACKET yok → 03'te `control_pair` akış + uzunluk çerçevesi gerektirir (wire.rs recv/send de etkilenir)
