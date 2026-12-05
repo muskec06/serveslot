@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Serveslot ve rakipler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: technical comparison for the project owner, newspaper graphics desk
+   IDEA an architect's monograph sheet: exact plan drawings of each system, one yellow line = the data path
+   PICTURE the Serveslot plan (daemon, sandboxed plugin processes, shared-memory rings) large, competitors as four small plans
+   COLOUR white, black, concrete planes, safety yellow only on the data path / Serveslot; night #1a1a19
+   TYPE Hanken Grotesk 500 titles + Hanken Grotesk text
+   LAYOUT title + key figures across the top, big diagram beneath; then 2x2 competitor plans, table, measured bars, caveats; phone: one column */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ececea);--mute:light-dark(#55554f,#a9a9a3);--plane:light-dark(#e6e6e2,#2b2b29);--rule:light-dark(#c9c9c4,#3d3d3a);--y:#ffe600}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:500;font-size:clamp(32px,4.6vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance;max-width:20ch}
+h2{font-weight:500;font-size:clamp(24px,2.8vw,32px);line-height:1.1;letter-spacing:-.015em;margin:0 0 10px;text-wrap:balance}
+h3{font-size:17px;font-weight:700;margin:0 0 4px}
+p{margin:0 0 12px;max-width:70ch}
+.lede{font-size:17px;color:var(--mute)}
+.top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px;align-items:end}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule)}
+.figs div{background:var(--bg);padding:12px 14px}
+.figs b{display:block;font-size:clamp(26px,3vw,34px);font-weight:500;letter-spacing:-.02em;white-space:nowrap}
+.figs span{font-size:13px;color:var(--mute);display:block;line-height:1.35}
+.nav{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;margin-top:22px;border-top:1px solid var(--rule);padding-top:12px}
+.nav a{color:var(--ink)}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:80ch}
+svg.d{display:block;width:100%;height:auto;color:var(--ink)}
+svg.d text{font:13px "Hanken Grotesk",system-ui,sans-serif;fill:currentColor}
+svg.d .t{font-weight:700;font-size:15px}
+svg.d .s{font-size:12px;fill:var(--mute)}
+svg.d .k{fill:#111}
+svg.d .pl{fill:var(--plane)}
+svg.d .bx{fill:var(--bg);stroke:currentColor;stroke-width:1.5}
+svg.d .sb{fill:none;stroke:currentColor;stroke-width:1.2;stroke-dasharray:5 4}
+svg.d .ln{fill:none;stroke:currentColor;stroke-width:1.4}
+svg.d .yl{fill:none;stroke:var(--y);stroke-width:5}
+svg.d .yf{fill:var(--y)}
+svg.d .cp{fill:none;stroke:#e5484d;stroke-width:2.2}
+svg.d .cpt{fill:#e5484d;font-weight:700}
+.big{background:var(--plane);padding:clamp(12px,2vw,24px)}
+.scroll{overflow-x:auto}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.card{border-top:2px solid var(--ink);padding-top:12px}
+.card p{font-size:15px}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border:1px solid var(--ink);margin-left:6px;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--rule)}
+thead th{border-bottom:2px solid var(--ink);font-size:14px}
+th[scope=row]{font-weight:700;width:15%}
+td.us,th.us{background:color-mix(in srgb,var(--y) 22%,var(--bg))}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 40px}
+.ch h3{margin-bottom:2px}
+.ch .src{font-size:13px;color:var(--mute);margin:6px 0 0}
+.row{display:grid;grid-template-columns:minmax(7.5em,11em) minmax(0,1fr) max-content;gap:10px;align-items:center;padding:5px 0;font-size:14.5px}
+.bar{height:16px;background:var(--rule)}
+.bar.us{background:var(--y);outline:1px solid #111;outline-offset:-1px}
+.v{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.note{font-size:13px;color:var(--mute)}
+ul{margin:0;padding-left:20px}
+li{margin-bottom:8px;max-width:75ch}
+footer{border-top:1px solid var(--rule);font-size:13px;color:var(--mute)}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}.grid2,.charts{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:2px solid var(--ink)}.stack th[scope=row]{width:auto;border:0;padding:4px 0}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;font-weight:700;white-space:normal}.row{grid-template-columns:minmax(0,1fr) max-content}.row .bar{grid-column:1/-1;grid-row:2}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1>Serveslot veriyi bir kez yazar; rakipler her alıcı için yeniden kopyalar</h1>
+    <p class="lede">Her eklenti ayrı ve kısıtlı bir süreç, ama büyük veri paylaşımlı bellekte yerinde duruyor. Fark en çok tek kaynağın birçok alıcıya veri dağıttığı yerde, sonra büyük kayıtlarda ve başlatma maliyetinde görünüyor.</p>
+   </div>
+   <div class="figs" aria-label="Ana ölçümler">
+    <div><b>5,6×</b><span>4 alıcıya dağıtım: halka 21 990, Unix soket 3 899 MB/s</span></div>
+    <div><b>2,8×</b><span>4 MB kayıt, tek alıcı: 11 065, soket 3 999 MB/s</span></div>
+    <div><b>5,7 ms</b><span>ilk kayıt; aynı zincir Docker'da 297 ms</span></div>
+    <div><b>0 kayıp</b><span>kayıpsız konu, 4 MiB × 400/sn; kayıplı halkada 1 014</span></div>
+   </div>
+  </div>
+  <nav class="nav scroll" aria-label="Bölümler">
+   <a href="#yapi">Serveslot'un yapısı</a><a href="#rakipler">Rakiplerin yapısı</a><a href="#tablo">Karşılaştırma tablosu</a><a href="#olcum">Ölçülenler</a><a href="#durum">Rakibin iyi olduğu yerler</a>
+  </nav>
+ </div>
+</header>
+
+<section class="band" id="yapi" style="padding-top:0">
+ <div class="wrap">
+  <figure class="big">
+   <div class="scroll">
+   <svg class="d" viewBox="0 0 1000 462" role="img" aria-label="Serveslot: serveslotd her eklentiyi kısıtlı ayrı bir süreç olarak çalıştırır, yetkileri Unix soketinden dosya tanımlayıcısı olarak verir; veri paylaşımlı bellek halkalarında yerinde yazılıp okunur." style="min-width:640px">
+    <defs>
+     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+    </defs>
+    <rect class="bx" x="30" y="16" width="940" height="92"/>
+    <text class="t" x="50" y="44">serveslotd (süpervizör)</text>
+    <text x="50" y="68">manifest denetimi · yetki = dosya tanımlayıcısı · çökeni yalnız yeniden başlatma</text>
+    <text x="50" y="90">imzalı paket kurulumu · kötü sürümü geri alma · systemd hazır/bekçi · günlük kancası → journald</text>
+    <g>
+     <rect class="sb" x="40" y="168" width="230" height="122"/>
+     <rect class="bx" x="56" y="184" width="198" height="90"/>
+    </g>
+    <g>
+     <rect class="sb" x="385" y="168" width="230" height="122"/>
+     <rect class="bx" x="401" y="184" width="198" height="90"/>
+    </g>
+    <g>
+     <rect class="sb" x="730" y="168" width="230" height="122"/>
+     <rect class="bx" x="746" y="184" width="198" height="90"/>
+    </g>
+    <text class="t" x="72" y="212">kaynak</text><text class="t" x="417" y="212">filtre</text><text class="t" x="762" y="212">hedef</text>
+    <text x="72" y="236">ayrı süreç, native kod</text><text x="417" y="236">ayrı süreç, native kod</text><text x="762" y="236">ayrı süreç, native kod</text>
+    <text class="s" x="72" y="258">Rust · C · Python · …</text><text class="s" x="417" y="258">Rust · C · Python · …</text><text class="s" x="762" y="258">Rust · C · Python · …</text>
+    <g class="ln" marker-end="url(#a)">
+     <line x1="155" y1="108" x2="155" y2="182"/><line x1="500" y1="108" x2="500" y2="182"/><line x1="845" y1="108" x2="845" y2="182"/>
+    </g>
+    <text class="s" x="163" y="140">Unix soket:</text><text class="s" x="163" y="156">izin + memfd</text>
+    <text class="s" x="508" y="140">Unix soket:</text><text class="s" x="508" y="156">izin + memfd</text>
+    <text class="s" x="853" y="140">Unix soket:</text><text class="s" x="853" y="156">izin + memfd</text>
+    <rect class="pl" x="190" y="352" width="270" height="70" stroke="currentColor"/>
+    <rect class="pl" x="535" y="352" width="270" height="70" stroke="currentColor"/>
+    <g><rect class="bx" x="206" y="378" width="28" height="30"/><rect class="bx" x="238" y="378" width="28" height="30"/><rect class="yf" x="270" y="378" width="28" height="30" stroke="#111"/><rect class="bx" x="302" y="378" width="28" height="30"/><rect class="bx" x="334" y="378" width="28" height="30"/><rect class="bx" x="366" y="378" width="28" height="30"/><rect class="bx" x="398" y="378" width="28" height="30"/><rect class="bx" x="430" y="378" width="18" height="30"/></g>
+    <g><rect class="bx" x="551" y="378" width="28" height="30"/><rect class="bx" x="583" y="378" width="28" height="30"/><rect class="yf" x="615" y="378" width="28" height="30" stroke="#111"/><rect class="bx" x="647" y="378" width="28" height="30"/><rect class="bx" x="679" y="378" width="28" height="30"/><rect class="bx" x="711" y="378" width="28" height="30"/><rect class="bx" x="743" y="378" width="28" height="30"/><rect class="bx" x="775" y="378" width="18" height="30"/></g>
+    <text class="t" x="206" y="372">konu “raw”: paylaşımlı bellek halkası</text>
+    <text class="t" x="551" y="372">konu “clean”: paylaşımlı bellek halkası</text>
+    <path class="yl" d="M150 274 V330 H284 V378"/>
+    <path class="yl" d="M284 408 V440 H470 V300 H470 V274"/>
+    <path class="yl" d="M530 274 V330 H629 V378"/>
+    <path class="yl" d="M629 408 V440 H815 V274"/>
+    <text x="160" y="320">yuvaya yerinde yazar</text>
+    <text x="478" y="452">yerinde okur</text>
+    <text x="823" y="452">yerinde okur</text>
+   </svg>
+   </div>
+   <figcaption>Serveslot'un yapısı. Kontrol yolu (ince oklar) Unix soketinden geçer ve yalnızca izin ile bellek tanımlayıcısı taşır. Veri yolu (sarı) çekirdekten geçmez: kaynak kaydı paylaşımlı yuvaya doğrudan yazar, alıcılar aynı yuvayı yerinde okur. Bir alıcı eklenirse kayıt yine bir kez yazılır. Kesikli çerçeve eklentinin kısıtıdır (Landlock, seccomp, /dev ve ağ ad alanı, root iken nobody kullanıcısı). Eşzamanlılık seqlock damgası ve futex uyandırmasıyla; kayıpsız kipte yazan, en yavaş okuyucunun imlecini bekler.</figcaption>
+  </figure>
+ </div>
+</section>
+
+<section class="band" id="rakipler" style="background:var(--plane)">
+ <div class="wrap">
+  <h2>Rakiplerde her sınır bir kopya ister</h2>
+  <p>Aynı iş, aynı makinede dört yaygın yolla yapılabilir. Kırmızı işaretler, bir kaydın bir alıcıya varana kadar kaç kez kopyalandığını gösteriyor.</p>
+  <div class="grid2" style="margin-top:22px">
+   <div class="card">
+    <h3>Unix soket<span class="tag">2 kopya</span></h3>
+    <svg class="d" viewBox="0 0 420 170" role="img" aria-label="Unix soket: kayıt yazandan çekirdek arabelleğine, oradan okuyana kopyalanır.">
+     <rect class="bx" x="10" y="50" width="100" height="60"/><text class="t" x="24" y="85">yazan</text>
+     <rect class="pl" x="160" y="40" width="100" height="80" stroke="currentColor"/><text x="172" y="76">çekirdek</text><text x="172" y="94">arabelleği</text>
+     <rect class="bx" x="310" y="50" width="100" height="60"/><text class="t" x="324" y="85">okuyan</text>
+     <line class="cp" x1="110" y1="80" x2="160" y2="80"/><line class="cp" x1="260" y1="80" x2="310" y2="80"/>
+     <text class="cpt" x="122" y="72">1</text><text class="cpt" x="280" y="72">2</text>
+     <text class="s" x="10" y="150">K alıcı varsa yazan aynı kaydı K kez gönderir.</text>
+    </svg>
+    <p>Basit ve her dilde var, ama süreç kısıtı, yeniden başlatma ve paketleme yok; onları uygulama kendisi kurar.</p>
+   </div>
+   <div class="card">
+    <h3>gRPC / go-plugin<span class="tag">4 kopya</span></h3>
+    <svg class="d" viewBox="0 0 420 170" role="img" aria-label="gRPC: kayıt protobuf ile kodlanır, HTTP/2 üzerinden çekirdekten geçer, karşıda çözülür.">
+     <rect class="bx" x="10" y="50" width="70" height="60"/><text class="t" x="20" y="85">ana</text>
+     <rect class="bx" x="100" y="50" width="62" height="60"/><text class="s" x="106" y="78">protobuf</text><text class="s" x="106" y="94">kodla</text>
+     <rect class="pl" x="180" y="40" width="70" height="80" stroke="currentColor"/><text class="s" x="186" y="72">HTTP/2</text><text class="s" x="186" y="88">+ çekirdek</text>
+     <rect class="bx" x="268" y="50" width="62" height="60"/><text class="s" x="274" y="78">protobuf</text><text class="s" x="274" y="94">çöz</text>
+     <rect class="bx" x="348" y="50" width="62" height="60"/><text class="t" x="352" y="85">eklenti</text>
+     <line class="cp" x1="80" y1="80" x2="100" y2="80"/><line class="cp" x1="162" y1="80" x2="180" y2="80"/><line class="cp" x1="250" y1="80" x2="268" y2="80"/><line class="cp" x1="330" y1="80" x2="348" y2="80"/>
+     <text class="cpt" x="85" y="72">1</text><text class="cpt" x="166" y="72">2</text><text class="cpt" x="254" y="72">3</text><text class="cpt" x="334" y="72">4</text>
+     <text class="s" x="10" y="150">Eklenti ayrı süreç; ana uygulama onu başlatır, akış başına kodlama.</text>
+    </svg>
+    <p>Süreç ayrımı ve dil bağımsızlığı var. Bedel: kodlama/çözme CPU'su ve alıcı başına ayrı akış.</p>
+   </div>
+   <div class="card">
+    <h3>Extism / wasmtime<span class="tag">2 kopya</span></h3>
+    <svg class="d" viewBox="0 0 420 170" role="img" aria-label="Wasm: eklenti ana süreç içinde sanal alanda çalışır; veri ana bellekten Wasm belleğine ve geri kopyalanır.">
+     <rect class="bx" x="10" y="20" width="400" height="110"/><text class="t" x="22" y="44">tek süreç (ana uygulama)</text>
+     <rect class="pl" x="22" y="60" width="110" height="56" stroke="currentColor"/><text x="34" y="92">ana bellek</text>
+     <rect class="sb" x="200" y="54" width="196" height="68"/><text x="214" y="82">Wasm doğrusal</text><text x="214" y="100">belleği (JIT kod)</text>
+     <line class="cp" x1="132" y1="76" x2="200" y2="76"/><line class="cp" x1="132" y1="100" x2="200" y2="100"/>
+     <text class="cpt" x="150" y="70">1 içeri</text><text class="cpt" x="150" y="118">2 dışarı</text>
+     <text class="s" x="10" y="150">Taşınabilir sanal alan; çökme tuzak olarak yakalanır, süreç ortak.</text>
+    </svg>
+    <p>Taşınabilir ve hafif bir sanal alan. Ana bellek ile Wasm belleği arasında her çağrıda kopya var; kod JIT ile derleniyor.</p>
+   </div>
+   <div class="card">
+    <h3>Docker / Podman<span class="tag">2 kopya</span></h3>
+    <svg class="d" viewBox="0 0 420 170" role="img" aria-label="Docker: daemon iki konteyneri yönetir; konteynerler paylaşılan hacimdeki Unix soketiyle konuşur.">
+     <rect class="bx" x="120" y="8" width="180" height="34"/><text x="136" y="30">dockerd + containerd</text>
+     <rect class="sb" x="10" y="62" width="120" height="66"/><rect class="bx" x="24" y="76" width="92" height="38"/><text class="t" x="38" y="100">kap 1</text>
+     <rect class="pl" x="170" y="70" width="80" height="50" stroke="currentColor"/><text class="s" x="180" y="92">soket</text><text class="s" x="180" y="108">(hacim)</text>
+     <rect class="sb" x="290" y="62" width="120" height="66"/><rect class="bx" x="304" y="76" width="92" height="38"/><text class="t" x="318" y="100">kap 2</text>
+     <line class="cp" x1="130" y1="95" x2="170" y2="95"/><line class="cp" x1="250" y1="95" x2="290" y2="95"/>
+     <text class="cpt" x="142" y="88">1</text><text class="cpt" x="266" y="88">2</text>
+     <line class="ln" x1="170" y1="42" x2="80" y2="62"/><line class="ln" x1="250" y1="42" x2="350" y2="62"/>
+     <text class="s" x="10" y="150">Güçlü yalıtım; ama imaj, daemon ve başlatma maliyeti büyük.</text>
+    </svg>
+    <p>Ölçülen düzenekte iki aşama, paylaşılan hacimdeki Unix soketiyle konuştu (kopya sayısı soketle aynı). Fark başlatma süresinde ve bellekte.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="tablo">
+ <div class="wrap">
+  <h2>Karşılaştırma tablosu</h2>
+  <p>Yapısal özellikler ve aynı makinede ölçülen sayılar. Ölçmediğimiz yerde “ölçülmedi” yazıyor; literatürden sayı aktarılmadı.</p>
+  <div class="scroll">
+  <table class="stack">
+   <thead><tr><th>Ölçüt</th><th class="us">Serveslot</th><th>Unix soket</th><th>gRPC / go-plugin</th><th>Extism / wasmtime</th><th>Docker / Podman</th></tr></thead>
+   <tbody id="tb"></tbody>
+  </table>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="olcum" style="background:var(--plane)">
+ <div class="wrap">
+  <h2>Ölçülenler</h2>
+  <p>Tüm ölçümler Xeon 2,3 GHz, 4 vCPU bir sanal makinede yapıldı; çoğu 3 tekrarın ortancası. Sarı çubuk Serveslot.</p>
+  <div class="charts" id="charts" style="margin-top:20px"></div>
+ </div>
+</section>
+
+<section class="band" id="durum">
+ <div class="wrap grid2">
+  <div>
+   <h2>Rakibin iyi olduğu ya da eşit kaldığı yerler</h2>
+   <ul>
+    <li><b>Wasm kod hızı:</b> taşınabilir (x86-64 temel) native derleme, wasmtime'ın 0,8–0,9 katı hızda kaldı. Native ancak işlemciye göre derlenince (AVX) 1,1–1,8 kat öne geçti.</li>
+    <li><b>Wasm taşınabilirliği:</b> tek modül her platformda çalışır. Serveslot şimdilik yalnızca Linux.</li>
+    <li><b>Her baytı yavaşça tarayan alıcı:</b> yerinde okumak, önce kopyalayıp okumaktan yavaş çıktı (940 / 1 327 MB/s); Unix soket 1 171 MB/s. Bu yüzden iki okuma kipi de var.</li>
+    <li><b>Docker gecikmesi:</b> kararlı durumda p50 45 µs / 47 µs, yani eşit. Fark başlatmada ve bellekte.</li>
+    <li><b>Hesap ağırlıklı medya hattı:</b> kare hızı taşıma yolundan pek etkilenmiyor; fark CPU ve gecikmede.</li>
+   </ul>
+  </div>
+  <div>
+   <h2>Bu karşılaştırmanın sınırları</h2>
+   <ul>
+    <li>Tek makine: 4 vCPU bir sanal makine. Sanal makinenin hızı günden güne değişti (soket 79 → 64 kare/sn); yalnızca aynı koşudaki satırlar kıyaslanmalı.</li>
+    <li>Extism/wasmtime medya hattında ve dağıtımda ölçülmedi; Podman ayrıca ölçülmedi (Docker ölçüldü).</li>
+    <li>Serveslot ön-alfa: lisans yok, yayımlanmadı. C ve Python SDK'ları kayıpsız konuyu henüz kayıplı okuyor.</li>
+    <li>Yapı sütunlarındaki kopya sayıları, ölçülen düzeneklerdeki veri yoludur; rakiplerin başka kurulumları farklı olabilir.</li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<footer class="band">
+ <div class="wrap">Kaynaklar: muskec06/serveslot deposu, results/ klasörü: 2026-12-05-x86-dagitim.json, -ipc-kayipsiz.json, -kayipsiz.json, -medya-serveslotd.json; 2026-12-04-x86-medya-hatti.json, -docker-kiyas.json, -wasm-kiyas.json, -wasm-kiyas-cpu-native.json. Ayrıntı: docs/BENCHMARKS.md. Hazırlanma: 2026-12-05.</div>
+</footer>
+
+<script>
+{
+const rows=[
+ ["Yalıtım","Ayrı süreç + Landlock, seccomp, /dev ve ağ ad alanı; root iken nobody","Ayrı süreç; kısıt yok, uygulama kurar","Ayrı süreç; kısıt yok","Ana süreç içinde Wasm sanal alanı","Konteyner: ad alanları + cgroup"],
+ ["Çökme","Yalnız çöken eklenti yeniden başlar, gömülü kipte uygulama ayakta (testli)","Uygulamaya kalmış","Ana uygulama eklentiyi yeniden başlatabilir","Tuzak yakalanır; süreç ortak","Yeniden başlatma politikası"],
+ ["Bir kayıt, bir alıcı","0 kopya: yerinde yazar, yerinde okur","2 kopya (çekirdek üzerinden)","4 kopya (kodla, çekirdek ×2, çöz)","2 kopya (içeri, dışarı)","2 kopya (hacimdeki soket)"],
+ ["K alıcıya dağıtım","Kayıt bir kez yazılır","K kez gönderilir","K akış, K kez kodlanır","Ölçülmedi","Ölçülmedi"],
+ ["Kod","Native","Native","Native","JIT (Wasm'a derlenen diller)","Native"],
+ ["Dil","Herhangi bir çalıştırılabilir; Rust, C, Python SDK","Herhangi","Protobuf desteği olan diller","Wasm'a derlenebilen diller","Herhangi"],
+ ["Kaynak yetkisi","Manifestte ne varsa, dosya tanımlayıcısı olarak","Yok","Yok","Ana uygulamanın verdiği fonksiyonlar","İmaj ve çalıştırma ayarları"],
+ ["Paket ve güncelleme","İmzalı .slot; kötü sürüm otomatik geri alınır","Yok","Yok","Wasm modülü","İmaj kayıt defteri"],
+ ["4 alıcıya dağıtım, 1 MB","21 990 MB/s","3 899 MB/s","3 136 MB/s","Ölçülmedi","Ölçülmedi"],
+ ["4 MB kayıt, tek alıcı","11 065 MB/s (kayıpsız, 0 kopya)","3 999 MB/s","Ölçülmedi","Ölçülmedi","Ölçülmedi"],
+ ["Medya hattı, CPU","13,7 ms/kare (halka)","16,3 ms/kare","24,7 ms/kare","Ölçülmedi","Ölçülmedi"],
+ ["Başlatma ve bellek","İlk kayıt 5,7 ms; 5,6 MB","Ölçülmedi","Ölçülmedi","Ölçülmedi","297 ms; 190 MB (daemon'lar hariç 24,7)"],
+ ["Platform","Linux; macOS ve Windows sonra","Unix türevleri","Hepsi","Hepsi","Linux; diğerlerinde sanal makine"]
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.getElementById("tb").innerHTML=rows.map(r=>`<tr><th scope="row">${esc(r[0])}</th>${r.slice(1).map((c,i)=>`<td${i===0?' class="us"':''}>${esc(c)}</td>`).join("")}</tr>`).join("");
+
+const charts=[
+ {t:"4 alıcıya dağıtım: halka soketin 5,6 katı",u:"MB/s, yüksek iyi",src:"2026-12-05-x86-dagitim.json · 1 MB kayıt, kayıpsız",d:[["Serveslot halkası",21990,1],["Unix soket",3899],["gRPC akışı",3136]]},
+ {t:"4 MB kayıt, tek alıcı: kayıpsız konu soketin 2,8 katı",u:"MB/s, yüksek iyi",src:"2026-12-05-x86-ipc-kayipsiz.json",d:[["SDK kayıpsız, yerinde",11065,1],["Halka, kopyalayan",6269,1],["Unix soket",3999]]},
+ {t:"Medya hattı: en az CPU halkada",u:"CPU ms/kare, 3 süreç, düşük iyi",src:"2026-12-04-x86-medya-hatti.json · 1080p RGB",d:[["Serveslot halkası",13.7,1],["Unix soket",16.3],["gRPC akışı",24.7]]},
+ {t:"serveslotd altında eklenti olarak da aynı sonuç",u:"en yüksek kare/sn, yüksek iyi",src:"2026-12-05-x86-medya-serveslotd.json",d:[["serveslotd altında",72.1,1],["Doğrudan halka",71.0,1],["Unix soket",64.0]]},
+ {t:"Başlatma: ilk kayıt 52 kat erken",u:"ms, düşük iyi",src:"2026-12-04-x86-docker-kiyas.json · 4 KiB × 1000/sn",d:[["Serveslot",5.7,1],["Docker",297]]},
+ {t:"Bellek: 34 kat az",u:"MB RSS, düşük iyi",src:"2026-12-04-x86-docker-kiyas.json",d:[["Serveslot",5.6,1],["Docker, daemon'lar hariç",24.7],["Docker, toplam",190]]},
+ {t:"Kod hızı: native ancak işlemciye göre derlenince öne geçiyor",u:"ns/kayıt, 1 MiB, düşük iyi",src:"2026-12-04-x86-wasm-kiyas.json, -cpu-native.json",d:[["Native, işlemciye göre",26408,1],["wasmtime 49",39756],["Native, x86-64 temel",49572,1]]},
+ {t:"Kayıpsız konu hiç kayıt kaybetmiyor",u:"kayıp kayıt, 4 MiB × 400/sn, düşük iyi",src:"2026-12-05-x86-kayipsiz.json",d:[["Kayıpsız konu",0,1],["Kayıplı halka",1014,1]]}
+];
+const fmt=n=>n.toLocaleString("tr-TR",{maximumFractionDigits:1});
+document.getElementById("charts").innerHTML=charts.map(c=>{const m=Math.max(...c.d.map(x=>x[1]));return `<div class="ch"><h3>${esc(c.t)}</h3><div class="note">${esc(c.u)}</div>${c.d.map(x=>`<div class="row"><span>${esc(x[0])}</span><div class="bar${x[2]?" us":""}" style="width:${Math.max(x[1]/m*100,.6)}%"></div><span class="v">${fmt(x[1])}</span></div>`).join("")}<p class="src">${esc(c.src)}</p></div>`}).join("");
+}
+</script>
+</body>
+</html>
