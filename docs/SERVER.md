@@ -92,3 +92,27 @@ manifest, a busy plugin is held at its CPU share (20.3 % for 20 %), a plugin
 over its memory limit is OOM-killed and restarted alone while the others
 keep their pid, and stopping the service removes the plugin groups
 (results/2026-12-05-x86-cgroup-v2.json; emulated CPU, so no timings).
+
+## macOS (launchd)
+
+`packaging/com.serveslot.serveslotd.plist` runs serveslotd as a
+LaunchDaemon:
+
+    sudo cp target/release/serveslotd /usr/local/bin/
+    sudo mkdir -p /usr/local/var/serveslot/slots /usr/local/var/log
+    sudo cp packaging/com.serveslot.serveslotd.plist /Library/LaunchDaemons/
+    sudo launchctl bootstrap system /Library/LaunchDaemons/com.serveslot.serveslotd.plist
+
+- `KeepAlive` restarts serveslotd when it exits; `launchctl bootout
+  system/com.serveslot.serveslotd` stops it (SIGTERM; serveslotd stops its
+  plugins first).
+- launchd has no readiness or watchdog protocol and no PDEATHSIG: when
+  serveslotd is killed, its plugins keep running until the next serveslotd
+  starts and stops them (it records each plugin's pid and start time in
+  `<state>/<name>/pid`).
+- serveslotd's own messages go to `/usr/local/var/log/serveslotd.log`; with
+  `SERVESLOT_SYSLOG=1` (set in the plist) every plugin line also goes to the
+  unified log: `log show --predicate 'process == "serveslotd"'`.
+- Plugins run in a Seatbelt sandbox and the memory limit is enforced by
+  the runtime (see MANIFEST.md); `scripts/launchd_check.py` checks all of
+  this on macOS.
