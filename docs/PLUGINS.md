@@ -26,11 +26,12 @@ write = ["/var/lib/filter"]     # extra paths it may write
 
 [[subscribe]]
 topic = "camera/raw"
-record_size = 4096              # bytes, at most 65536 for now (Edgeslot request E-1)
+record_size = 4096              # bytes, up to 64 MiB
 
 [[publish]]
 topic = "camera/clean"
 record_size = 4096
+capacity = 64                   # ring slots (power of two, 2..1024); only the publisher sets it
 
 [health]
 stable_seconds = 30             # a new installed version must run this long, or it is rolled back
@@ -38,7 +39,10 @@ stable_seconds = 30             # a new installed version must run this long, or
 
 One publisher per topic; any number of subscribers. A subscriber reads
 from the newest record on; a slow subscriber loses old records (counted as
-`lost`) rather than slowing the publisher. The full field reference is
+`lost`) rather than slowing the publisher. Size the ring (`capacity`) for
+the bursts a subscriber must absorb; `record_size × capacity` is at most
+1 GiB. A lossless mode, where the publisher waits for the slowest
+subscriber, is planned (Edgeslot request E-2). The full field reference is
 Edgeslot's `docs/MANIFEST.md` (same format, pinned rev); `serveslotd check
 <folder>` validates every manifest in a folder.
 

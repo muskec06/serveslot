@@ -98,9 +98,10 @@ socket, 84-88 fps ring and gRPC); the transport shows in CPU and latency:
 | Edgeslot ring (SDK today, 1 copy) | 13.7 | 13.8 ms |
 | shared memory read in place (0 copies; needs Edgeslot E-2) | 13.0 | 12.5 ms |
 
-The ring paths here use the Edgeslot core ring directly; through
-`serveslotd` manifests, records are still limited to 64 KiB (request E-1,
-`docs/plans/edgeslot-istekleri.md`). At maximum rate the ring paths queue
+The ring paths here use the Edgeslot core ring directly with credit flow
+control; through `serveslotd` manifests, records up to 64 MiB flow
+(`docs/BENCHMARKS.md`), but lossless delivery waits for request E-2
+(`docs/plans/edgeslot-istekleri.md`). At maximum rate the ring paths queue
 up to 8 frames, so their latency there (~185 ms) measures queue depth, not
 the transport.
 

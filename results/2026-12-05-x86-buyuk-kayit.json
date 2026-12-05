@@ -1,0 +1,100 @@
+{
+ "bench": "large-records",
+ "machine": {
+  "arch": "x86_64",
+  "kernel": "6.18.44-fc-v1252",
+  "cpus": 4
+ },
+ "workload": "serveslot-stage src -> sink, fixed rate, 5 s CPU window after 1 s; the source fills every byte, the sink reads every byte",
+ "settings": "serveslotd-ring: plugins under serveslotd (default sandbox; as root the plugins run as nobody), topic capacity 8, lossy ring; unix-socket: the same binaries as plain processes over a Unix stream socket",
+ "rows": [
+  {
+   "cpu_percent": 10.2,
+   "cpu_ms_per_record": 1.02,
+   "lost": 0,
+   "bad": 0,
+   "p50_us": 343,
+   "p99_us": 863,
+   "mode": "serveslotd-ring",
+   "size": 1048576,
+   "rate": 100
+  },
+  {
+   "cpu_percent": 12.6,
+   "cpu_ms_per_record": 1.26,
+   "lost": 0,
+   "bad": 0,
+   "p50_us": 442,
+   "p99_us": 1003,
+   "mode": "unix-socket",
+   "size": 1048576,
+   "rate": 100
+  },
+  {
+   "cpu_percent": 38.8,
+   "cpu_ms_per_record": 0.97,
+   "lost": 0,
+   "bad": 0,
+   "p50_us": 294,
+   "p99_us": 455,
+   "mode": "serveslotd-ring",
+   "size": 1048576,
+   "rate": 400
+  },
+  {
+   "cpu_percent": 48.6,
+   "cpu_ms_per_record": 1.215,
+   "lost": 0,
+   "bad": 0,
+   "p50_us": 374,
+   "p99_us": 980,
+   "mode": "unix-socket",
+   "size": 1048576,
+   "rate": 400
+  },
+  {
+   "cpu_percent": 38.6,
+   "cpu_ms_per_record": 3.86,
+   "lost": 0,
+   "bad": 0,
+   "p50_us": 1124,
+   "p99_us": 3239,
+   "mode": "serveslotd-ring",
+   "size": 4194304,
+   "rate": 100
+  },
+  {
+   "cpu_percent": 46.6,
+   "cpu_ms_per_record": 4.659,
+   "lost": 0,
+   "bad": 0,
+   "p50_us": 1193,
+   "p99_us": 2544,
+   "mode": "unix-socket",
+   "size": 4194304,
+   "rate": 100
+  },
+  {
+   "cpu_percent": 127.4,
+   "cpu_ms_per_record": 3.185,
+   "lost": 703,
+   "bad": 0,
+   "p50_us": 18920,
+   "p99_us": 20010,
+   "mode": "serveslotd-ring",
+   "size": 4194304,
+   "rate": 400
+  },
+  {
+   "cpu_percent": 121.8,
+   "cpu_ms_per_record": 3.045,
+   "lost": 0,
+   "bad": 0,
+   "p50_us": 3401,
+   "p99_us": 5954,
+   "mode": "unix-socket",
+   "size": 4194304,
+   "rate": 400
+  }
+ ]
+}

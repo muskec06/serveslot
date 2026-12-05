@@ -15,9 +15,9 @@ unsafe_code = "deny"
 
 [workspace.dependencies]
 # Core comes from Edgeslot at a pinned rev (D-003). Core changes land in Edgeslot first.
-edgeslotd = { git = "https://github.com/muskec06/edgeslot", rev = "67939ab1b8fac7d766da015f200867f1359ebce7" }
-edgeslot-proto = { git = "https://github.com/muskec06/edgeslot", rev = "67939ab1b8fac7d766da015f200867f1359ebce7" }
-edgeslot-sdk = { git = "https://github.com/muskec06/edgeslot", rev = "67939ab1b8fac7d766da015f200867f1359ebce7" }
+edgeslotd = { git = "https://github.com/muskec06/edgeslot", rev = "264a9909ec0ff7572f6b6259adbbd61e1c82dac8" }
+edgeslot-proto = { git = "https://github.com/muskec06/edgeslot", rev = "264a9909ec0ff7572f6b6259adbbd61e1c82dac8" }
+edgeslot-sdk = { git = "https://github.com/muskec06/edgeslot", rev = "264a9909ec0ff7572f6b6259adbbd61e1c82dac8" }
 
 [profile.release]
 lto = true

@@ -45,6 +45,25 @@ MB/s counts every consumer's copy (K × records × size). Socket delivery
 stays flat because the producer's K writes are the bottleneck; the ring's
 grows with K because the record is written once.
 
+## Large records through serveslotd
+
+`python3 scripts/large_records.py`; `results/2026-12-05-x86-buyuk-kayit.json`.
+The same `serveslot-stage` binaries, source → sink at a fixed rate, as
+plugins under `serveslotd` (manifest topic, capacity 8) and as two plain
+processes over a Unix socket; CPU of both processes over 5 s.
+
+| record, rate | serveslotd ring: CPU, p50 / p99 | Unix socket: CPU, p50 / p99 |
+| --- | --- | --- |
+| 1 MiB, 100/s | 10.2 %, 0.34 / 0.86 ms | 12.6 %, 0.44 / 1.00 ms |
+| 1 MiB, 400/s | 38.8 %, 0.29 / 0.46 ms | 48.6 %, 0.37 / 0.98 ms |
+| 4 MiB, 100/s | 38.6 %, 1.1 / 3.2 ms | 46.6 %, 1.2 / 2.5 ms |
+| 4 MiB, 400/s | 127 %, 703 records lost | 122 %, 3.4 / 6.0 ms, none lost |
+
+Most CPU is the stages' own work (fill and read every byte); the ring
+saves about 20 % of it while the sink keeps up. At 4 MiB × 400/s the sink
+falls behind: the ring (lossy by design today) drops records, a socket
+slows the source instead. A lossless mode (E-2) is needed for that case.
+
 ## A media pipeline
 
 `target/release/serveslot-bench pipeline`;
@@ -62,8 +81,8 @@ processes, lossless, median of 3.
 
 The work is compute-bound, so frame rate differs little; the transport
 shows in CPU and latency. The ring paths use the core ring directly
-(memfds); through `serveslotd` manifests, records stop at 64 KiB until
-Edgeslot request E-1. Reading in place is not in the SDK yet (E-2).
+(memfds) with credit flow control, which manifests do not offer yet (E-2);
+reading in place is not in the SDK yet either.
 
 ## Native code vs WebAssembly
 
@@ -114,6 +133,5 @@ lost (1.1 %), none corrupted.
 - Bare metal (all numbers are from one VM).
 - ARM64 servers, macOS, Windows.
 - cgroup v2 timings (the v2 run is emulated).
-- Records above 64 KiB through `serveslotd` manifests (E-1), zero-copy
-  reads through the SDK (E-2).
+- Zero-copy reads and a lossless mode through the SDK (E-2).
 - Extism and wasmtime in the media pipeline.
