@@ -1,0 +1,170 @@
+{
+ "step": "faz-2/01",
+ "date": "2026-12-05",
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47529356632",
+ "machine": {
+  "system": "Darwin",
+  "release": "24.6.0",
+  "arch": "arm64",
+  "runner": "GitHub Actions macos-15 (Apple Silicon)"
+ },
+ "crates": {
+  "serveslot-proto": {
+   "ok": false,
+   "errors": [
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 24,
+     "message": "no associated function or constant named `CLOEXEC` found for struct `SocketFlags` in the current scope"
+    },
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 42,
+     "message": "no associated function or constant named `NOSIGNAL` found for struct `SendFlags` in the current scope"
+    },
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 64,
+     "message": "no associated function or constant named `CMSG_CLOEXEC` found for struct `RecvFlags` in the current scope"
+    },
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 24,
+     "message": "no associated function or constant named `CLOEXEC` found for struct `SocketFlags` in the current scope"
+    },
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 42,
+     "message": "no associated function or constant named `NOSIGNAL` found for struct `SendFlags` in the current scope"
+    },
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 64,
+     "message": "no associated function or constant named `CMSG_CLOEXEC` found for struct `RecvFlags` in the current scope"
+    }
+   ]
+  },
+  "serveslot-sdk": {
+   "ok": false,
+   "errors": [
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 24,
+     "message": "no associated function or constant named `CLOEXEC` found for struct `SocketFlags` in the current scope"
+    },
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 42,
+     "message": "no associated function or constant named `NOSIGNAL` found for struct `SendFlags` in the current scope"
+    },
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 64,
+     "message": "no associated function or constant named `CMSG_CLOEXEC` found for struct `RecvFlags` in the current scope"
+    }
+   ]
+  },
+  "serveslot-core": {
+   "ok": false,
+   "errors": [
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 24,
+     "message": "no associated function or constant named `CLOEXEC` found for struct `SocketFlags` in the current scope"
+    },
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 42,
+     "message": "no associated function or constant named `NOSIGNAL` found for struct `SendFlags` in the current scope"
+    },
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 64,
+     "message": "no associated function or constant named `CMSG_CLOEXEC` found for struct `RecvFlags` in the current scope"
+    }
+   ]
+  },
+  "serveslotd": {
+   "ok": false,
+   "errors": [
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 24,
+     "message": "no associated function or constant named `CLOEXEC` found for struct `SocketFlags` in the current scope"
+    },
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 42,
+     "message": "no associated function or constant named `NOSIGNAL` found for struct `SendFlags` in the current scope"
+    },
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 64,
+     "message": "no associated function or constant named `CMSG_CLOEXEC` found for struct `RecvFlags` in the current scope"
+    }
+   ]
+  },
+  "serveslot": {
+   "ok": false,
+   "errors": [
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 24,
+     "message": "no associated function or constant named `CLOEXEC` found for struct `SocketFlags` in the current scope"
+    },
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 42,
+     "message": "no associated function or constant named `NOSIGNAL` found for struct `SendFlags` in the current scope"
+    },
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 64,
+     "message": "no associated function or constant named `CMSG_CLOEXEC` found for struct `RecvFlags` in the current scope"
+    }
+   ]
+  },
+  "serveslot-bench": {
+   "ok": false,
+   "errors": [
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 24,
+     "message": "no associated function or constant named `CLOEXEC` found for struct `SocketFlags` in the current scope"
+    },
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 42,
+     "message": "no associated function or constant named `NOSIGNAL` found for struct `SendFlags` in the current scope"
+    },
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 64,
+     "message": "no associated function or constant named `CMSG_CLOEXEC` found for struct `RecvFlags` in the current scope"
+    }
+   ]
+  },
+  "serveslot-stage": {
+   "ok": false,
+   "errors": [
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 24,
+     "message": "no associated function or constant named `CLOEXEC` found for struct `SocketFlags` in the current scope"
+    },
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 42,
+     "message": "no associated function or constant named `NOSIGNAL` found for struct `SendFlags` in the current scope"
+    },
+    {
+     "file": "crates/serveslot-proto/src/wire.rs",
+     "line": 64,
+     "message": "no associated function or constant named `CMSG_CLOEXEC` found for struct `RecvFlags` in the current scope"
+    }
+   ]
+  }
+ },
+ "note": "every crate depends on serveslot-proto, so only its 3 errors (wire.rs: SocketFlags::CLOEXEC, SendFlags::NOSIGNAL, RecvFlags::CMSG_CLOEXEC) appear; with those patched locally, cargo check --target aarch64-apple-darwin stops at serveslot-sdk (sys.rs ioctl widths, ring.rs memfd_create and futex, devices.rs NOSIGNAL)",
+ "local_cross_check": "cargo check --target aarch64-apple-darwin -p <crate> (no linker needed; serveslot-bench excluded: zstd-sys C build needs a macOS cc)"
+}
