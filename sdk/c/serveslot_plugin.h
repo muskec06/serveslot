@@ -6,7 +6,7 @@
  * In exactly one .c file:   #define _GNU_SOURCE   (before any #include)
  *                           #define SERVESLOT_IMPLEMENTATION
  *                           #include "serveslot_plugin.h"
- * Linux only; needs GCC/Clang __atomic builtins. No allocation after
+ * Linux and macOS; needs GCC/Clang __atomic builtins. No allocation after
  * ssp_init. See docs/PROTOCOL.md for the wire format.
  *
  *   ssp_client c;

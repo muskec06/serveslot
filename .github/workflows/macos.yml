@@ -30,9 +30,8 @@ jobs:
       - name: Test C and Python SDKs (core sdks, stage polyglot)
         if: always()
         run: cargo test --no-fail-fast -p serveslot-core --test sdks -p serveslot-stage --test polyglot -- --nocapture
-      - name: Core full suite (information)
+      - name: Core full suite
         if: always()
-        continue-on-error: true
         run: |
           set -o pipefail
           cargo test -p serveslot-core --no-fail-fast 2>&1 | tee core-tests.txt

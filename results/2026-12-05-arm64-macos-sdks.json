@@ -1,0 +1,27 @@
+{
+ "step": "faz-2/05b",
+ "date": "2026-12-05",
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47547485149",
+ "machine": {
+  "system": "macOS 15.8.2",
+  "arch": "arm64",
+  "runner": "GitHub Actions macos-15"
+ },
+ "tests": {
+  "serveslot-core tests/sdks.rs": {
+   "passed": 2,
+   "failed": 0,
+   "covers": "Rust publisher -> C and Python subscribers; C and Python publish to each other"
+  },
+  "serveslot-stage tests/polyglot.rs": {
+   "passed": 1,
+   "failed": 0,
+   "covers": "Rust -> C -> Python -> Rust chain"
+  },
+  "serveslot-core full suite": {
+   "binaries_ok": "all",
+   "failed": 0
+  }
+ },
+ "covers": "C SDK: stream control socket (length prefix then body, fds with the first bytes, FD_CLOEXEC), SO_NOSIGPIPE, __ulock_wait/__ulock_wake; Python SDK: same over socket.recv_fds and ctypes"
+}
