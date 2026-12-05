@@ -4,8 +4,8 @@
               sudo launchctl bootstrap system /Library/LaunchDaemons/com.serveslot.serveslotd.plist
      KeepAlive restarts serveslotd when it exits; plugins it left running
      are stopped by the next serveslotd (macOS has no PDEATHSIG).
-     Plugin output also goes to the unified log (SERVESLOT_SYSLOG=1):
-     log show --predicate 'process == "serveslotd"' -->
+     Plugin output also goes to the unified log (SERVESLOT_SYSLOG=1); see
+     docs/SERVER.md for the log show command. -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
