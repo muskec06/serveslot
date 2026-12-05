@@ -662,12 +662,10 @@ pub(crate) mod tests {
     fn lossless(cap: u32, subs: usize) -> (Publisher, Vec<Subscriber>, OwnedFd) {
         let (ring, sig, mut info) = topic(16, cap);
         info.lossless = true;
-        rustix::io::pwrite(
-            &sig,
-            &(subs as u32).to_le_bytes(),
-            SIGNAL_OFF_NCURSORS as u64,
-        )
-        .unwrap();
+        Mapping::new(&sig, info.signal_len as usize, true)
+            .unwrap()
+            .u32_at(SIGNAL_OFF_NCURSORS)
+            .store(subs as u32, Ordering::SeqCst);
         let subs = (0..subs)
             .map(|i| {
                 let info = TopicInfo {

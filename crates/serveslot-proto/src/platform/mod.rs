@@ -4,21 +4,24 @@
 //! - [`control_pair`], [`SEND_FLAGS`], [`RECV_FLAGS`]: the control socket
 //!   (message boundaries kept, fds passed with `SCM_RIGHTS`, close-on-exec,
 //!   no `SIGPIPE`);
-//! - [`shared_memory`]: an anonymous, fixed-size shared memory object
-//!   handed to plugins as an fd;
+//! - [`shared_memory`], [`shared_memory_ro`]: an anonymous, fixed-size
+//!   shared memory object handed to plugins as an fd (and a read-only fd
+//!   of the same object for subscribers);
 //! - [`wait`] and [`wake_all`]: block on a 32-bit word in shared memory
 //!   until it changes (futex-like), across processes.
 //!
-//! Linux is implemented; other systems fail to compile with a clear error
-//! until their implementation lands (macOS: faz-2/03).
+//! Linux and macOS (faz-2/03) are implemented; other systems fail to
+//! compile with a clear error.
 
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
 pub use linux::*;
 
-#[cfg(not(target_os = "linux"))]
-compile_error!(
-    "serveslot: this operating system is not supported yet; Linux only for now \
-     (macOS is in progress: docs/steps/faz-2/)"
-);
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+pub use macos::*;
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+compile_error!("serveslot: this operating system is not supported yet (Linux and macOS only)");

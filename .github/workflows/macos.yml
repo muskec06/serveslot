@@ -1,6 +1,5 @@
-# macOS build probe (faz-2): builds the workspace on Apple Silicon and
-# reports every compile error as an annotation, so the Linux-only parts of
-# the core can be listed and moved behind platform interfaces.
+# macOS (faz-2): tests the crates that already support macOS, then probes
+# the whole workspace and reports every compile error as an annotation.
 name: macos
 on:
   push:
@@ -19,7 +18,11 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustc -Vv
           sw_vers
-      - name: Build (each crate, errors as annotations)
+      - name: Test (crates ported to macOS)
+        run: cargo test -p serveslot-proto -p serveslot-sdk
+      - name: Build probe (each crate, errors as annotations)
+        if: always()
+        continue-on-error: true
         run: python3 scripts/ci_build.py --out macos-build.json
       - name: Summary
         if: always()

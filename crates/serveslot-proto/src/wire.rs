@@ -1,5 +1,7 @@
-//! Messages over a `SOCK_SEQPACKET` Unix socket, with optional fds
-//! (`SCM_RIGHTS`).
+//! Messages over the plugin's Unix control socket, with optional fds
+//! (`SCM_RIGHTS`). Linux keeps message boundaries (`SOCK_SEQPACKET`); on a
+//! stream socket (macOS) a message is read by its 4-byte length prefix,
+//! and its fds arrive with its first bytes.
 
 use std::io;
 use std::io::{IoSlice, IoSliceMut};
@@ -40,21 +42,38 @@ pub fn send(sock: impl AsFd, msg: &Msg, fds: &[BorrowedFd<'_>]) -> io::Result<()
             r => break r?,
         }
     };
-    if n != bytes.len() {
+    if n == bytes.len() {
+        return Ok(());
+    }
+    if !crate::platform::STREAM {
         return Err(io::Error::other("short send"));
+    }
+    // A stream may take the message in pieces; the fds went with the first.
+    let mut rest = &bytes[n..];
+    while !rest.is_empty() {
+        match rustix::net::send(&sock, rest, crate::platform::SEND_FLAGS) {
+            Err(rustix::io::Errno::INTR) => continue,
+            Ok(0) => return Err(io::Error::other("short send")),
+            Ok(k) => rest = &rest[k..],
+            Err(e) => return Err(e.into()),
+        }
     }
     Ok(())
 }
 
-/// Receives one message and its fds. `Ok(None)` when the peer closed.
-pub fn recv(sock: impl AsFd) -> io::Result<Option<(Msg, Vec<OwnedFd>)>> {
-    let mut buf = [0u8; MAX_FRAME];
+/// One `recvmsg` into `buf`; fds are appended to `fds`. Returns the byte
+/// count (0: peer closed) and whether anything was truncated.
+fn recv_part(
+    sock: BorrowedFd<'_>,
+    buf: &mut [u8],
+    fds: &mut Vec<OwnedFd>,
+) -> io::Result<(usize, bool)> {
     let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(MAX_FDS))];
     let mut control = RecvAncillaryBuffer::new(&mut space);
     let r = loop {
         match rustix::net::recvmsg(
-            &sock,
-            &mut [IoSliceMut::new(&mut buf)],
+            sock,
+            &mut [IoSliceMut::new(buf)],
             &mut control,
             crate::platform::RECV_FLAGS,
         ) {
@@ -62,23 +81,86 @@ pub fn recv(sock: impl AsFd) -> io::Result<Option<(Msg, Vec<OwnedFd>)>> {
             r => break r?,
         }
     };
-    let mut fds = Vec::new();
     for m in control.drain() {
         if let RecvAncillaryMessage::ScmRights(it) = m {
-            fds.extend(it);
+            for fd in it {
+                crate::platform::set_cloexec(&fd)?;
+                fds.push(fd);
+            }
         }
     }
-    if r.bytes == 0 {
+    let trunc = r.flags.contains(ReturnFlags::TRUNC) || r.flags.contains(ReturnFlags::CTRUNC);
+    Ok((r.bytes, trunc))
+}
+
+/// Fills `buf` from a stream; `Ok(false)` if the peer closed before the
+/// first byte.
+fn recv_exact(sock: BorrowedFd<'_>, buf: &mut [u8], fds: &mut Vec<OwnedFd>) -> io::Result<bool> {
+    let mut got = 0;
+    while got < buf.len() {
+        let (n, trunc) = recv_part(sock, &mut buf[got..], fds)?;
+        if trunc {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "control data truncated",
+            ));
+        }
+        if n == 0 {
+            if got == 0 {
+                return Ok(false);
+            }
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "message cut short",
+            ));
+        }
+        got += n;
+    }
+    Ok(true)
+}
+
+fn recv_stream(sock: BorrowedFd<'_>) -> io::Result<Option<(Msg, Vec<OwnedFd>)>> {
+    let mut buf = [0u8; MAX_FRAME];
+    let mut fds = Vec::new();
+    if !recv_exact(sock, &mut buf[..4], &mut fds)? {
         return Ok(None);
     }
-    if r.flags.contains(ReturnFlags::TRUNC) || r.flags.contains(ReturnFlags::CTRUNC) {
+    let len = u32::from_le_bytes(buf[..4].try_into().unwrap()) as usize;
+    if len > MAX_FRAME - 4 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "message too long",
+        ));
+    }
+    if !recv_exact(sock, &mut buf[4..4 + len], &mut fds)? && len > 0 {
+        return Err(io::Error::new(
+            io::ErrorKind::UnexpectedEof,
+            "message cut short",
+        ));
+    }
+    let msg =
+        Msg::decode(&buf[..4 + len]).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    Ok(Some((msg, fds)))
+}
+
+/// Receives one message and its fds. `Ok(None)` when the peer closed.
+pub fn recv(sock: impl AsFd) -> io::Result<Option<(Msg, Vec<OwnedFd>)>> {
+    if crate::platform::STREAM {
+        return recv_stream(sock.as_fd());
+    }
+    let mut buf = [0u8; MAX_FRAME];
+    let mut fds = Vec::new();
+    let (n, trunc) = recv_part(sock.as_fd(), &mut buf, &mut fds)?;
+    if n == 0 {
+        return Ok(None);
+    }
+    if trunc {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "message truncated",
         ));
     }
-    let msg =
-        Msg::decode(&buf[..r.bytes]).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    let msg = Msg::decode(&buf[..n]).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     Ok(Some((msg, fds)))
 }
 

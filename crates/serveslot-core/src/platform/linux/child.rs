@@ -236,16 +236,3 @@ pub fn probe_mount_namespace() -> bool {
     }
     matches!(cmd.spawn(), Err(e) if e.raw_os_error() == Some(SUPPORTED))
 }
-
-/// A read-only descriptor for the same open file as `fd` (subscribers get
-/// one for a ring, so they cannot map it writable).
-pub fn reopen_read_only(fd: impl std::os::fd::AsFd) -> io::Result<std::os::fd::OwnedFd> {
-    Ok(rustix::fs::open(
-        format!(
-            "/proc/self/fd/{}",
-            std::os::fd::AsRawFd::as_raw_fd(&fd.as_fd())
-        ),
-        rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::CLOEXEC,
-        rustix::fs::Mode::empty(),
-    )?)
-}

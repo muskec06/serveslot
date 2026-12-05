@@ -50,16 +50,16 @@ impl Topic {
         let capacity = capacity.unwrap_or_else(|| layout::default_capacity(record_size));
         let ring_len = round_to_page(layout::ring_len(record_size, capacity));
         let signal_len = round_to_page(SIGNAL_LEN_LOSSLESS);
-        let ring = sealed_memfd(name, ring_len)?;
+        // Subscribers get a read-only descriptor: they cannot map the ring
+        // writable, so they cannot corrupt what other subscribers read.
+        let (ring, ring_ro) = serveslot_proto::platform::shared_memory_ro(name, ring_len)?;
         let mut header = [0u8; 16];
         header[OFF_MAGIC..OFF_MAGIC + 4].copy_from_slice(&RING_MAGIC.to_le_bytes());
         header[OFF_LAYOUT..OFF_LAYOUT + 4].copy_from_slice(&LAYOUT_VERSION.to_le_bytes());
         header[OFF_RECORD_SIZE..OFF_RECORD_SIZE + 4].copy_from_slice(&record_size.to_le_bytes());
         header[OFF_CAPACITY..OFF_CAPACITY + 4].copy_from_slice(&capacity.to_le_bytes());
-        rustix::io::pwrite(&ring, &header, 0)?;
-        // Subscribers get a read-only descriptor: they cannot map the ring
-        // writable, so they cannot corrupt what other subscribers read.
-        let ring_ro = crate::platform::child::reopen_read_only(&ring)?;
+        // Through a mapping: macOS shared memory has no pwrite.
+        serveslot_sdk::map::Mapping::new(&ring, header.len(), true)?.write(0, &header);
         let signal = sealed_memfd(&format!("{name}.signal"), signal_len)?;
         let cursors: BTreeMap<String, u32> = if lossless {
             subscribers
@@ -71,11 +71,9 @@ impl Topic {
         } else {
             BTreeMap::new()
         };
-        rustix::io::pwrite(
-            &signal,
-            &(cursors.len() as u32).to_le_bytes(),
-            SIGNAL_OFF_NCURSORS as u64,
-        )?;
+        serveslot_sdk::map::Mapping::new(&signal, signal_len as usize, true)?
+            .u32_at(SIGNAL_OFF_NCURSORS)
+            .store(cursors.len() as u32, std::sync::atomic::Ordering::SeqCst);
         Ok(Self {
             name: name.into(),
             record_size,

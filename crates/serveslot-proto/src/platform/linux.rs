@@ -9,6 +9,14 @@ use rustix::fs::{MemfdFlags, SealFlags};
 use rustix::net::{RecvFlags, SendFlags};
 use rustix::thread::futex;
 
+/// The control socket keeps message boundaries (`SOCK_SEQPACKET`).
+pub const STREAM: bool = false;
+
+/// Received fds are already close-on-exec ([`RECV_FLAGS`]).
+pub fn set_cloexec(_fd: impl std::os::fd::AsFd) -> io::Result<()> {
+    Ok(())
+}
+
 /// Flags for every `sendmsg` on a control socket: no `SIGPIPE` when the
 /// peer is gone (the call fails with `EPIPE` instead).
 pub const SEND_FLAGS: SendFlags = SendFlags::NOSIGNAL;
@@ -43,6 +51,18 @@ pub fn shared_memory(name: &str, len: u64, fixed: bool) -> io::Result<OwnedFd> {
         rustix::fs::fcntl_add_seals(&fd, SealFlags::SHRINK | SealFlags::GROW | SealFlags::SEAL)?;
     }
     Ok(fd)
+}
+
+/// [`shared_memory`] (fixed size) plus a read-only descriptor of the same
+/// object, opened through `/proc/self/fd`.
+pub fn shared_memory_ro(name: &str, len: u64) -> io::Result<(OwnedFd, OwnedFd)> {
+    let fd = shared_memory(name, len, true)?;
+    let ro = rustix::fs::open(
+        format!("/proc/self/fd/{}", std::os::fd::AsRawFd::as_raw_fd(&fd)),
+        rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::CLOEXEC,
+        rustix::fs::Mode::empty(),
+    )?;
+    Ok((fd, ro))
 }
 
 /// Blocks while `word` holds `expected`, at most `timeout` (no limit with
