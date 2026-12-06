@@ -4,9 +4,9 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-3/05 Windows sınırlar (Job nesnesi).
-**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
-**Son rapor:** [2026-12-06 faz-3 ara](reports/2026-12-06-faz-3-ara.md)
+**Sıradaki adım:** faz-3/05b Windows C/Python SDK.
+**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Son rapor:** [2026-12-06 faz-3 ara-2](reports/2026-12-06-faz-3-ara-2.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032)
 
 ## Fazlar
@@ -29,7 +29,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [02d-windows-serveslotd](steps/faz-3/02d-windows-serveslotd.md) | tamam | 46a0b88 |
 | [03-windows-uyandirma](steps/faz-3/03-windows-uyandirma.md) | tamam | 7a53402 |
 | [04-windows-sandbox](steps/faz-3/04-windows-sandbox.md) | tamam | 9367db6 |
-| [05-windows-sinirlar](steps/faz-3/05-windows-sinirlar.md) | bekliyor | |
+| [05-windows-sinirlar](steps/faz-3/05-windows-sinirlar.md) | tamam | 87be5ff |
 | [05b-windows-c-python-sdk](steps/faz-3/05b-windows-c-python-sdk.md) | bekliyor | |
 | [06-windows-servis-paket](steps/faz-3/06-windows-servis-paket.md) | bekliyor | |
 | [07-windows-kiyas](steps/faz-3/07-windows-kiyas.md) | bekliyor | |
@@ -44,6 +44,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Seatbelt'te kök dizin (`/`) okunamazsa her program dyld'de SIGABRT ile, çıktısız ölür; /private/var/db ve /private/preboot eklemek çözmez, `(literal "/")` çözer (CI ikiye bölme, results/2026-12-05-arm64-macos-sandbox.json)
 
 ## Devir notları (son 3)
+
+### faz-3/05-windows-sinirlar — tamam (87be5ff)
+- Ne var: platform/windows/limits.rs (`Prepared{memory_limit, cpu_rate, port}`, `prepare`, `attach`, `oom_kills`, `enforce`); child.rs `new_job(limits)`; testee `spin` kipi (Windows'ta `GetProcessTimes` ile CPU ms); tests/limits.rs Windows'ta açık + `cpu_percent_caps_a_spinning_plugin`
+- Sonraki adımın kullanacağı: `Spawn.limits`; Job tamamlama portu slot başına (06 servis kapanışında da kullanılabilir)
+- Çalıştır: Actions "windows"
+- Ölçüm: Windows Server 2025: bellek aşımı → OutOfMemory, uyarı yok; cpu_percent=20 ile 2000 ms dönen eklenti 484 ms CPU aldı (tek örnek; run 47666938959, results/2026-12-06-x86-windows-sinirlar.json)
+- Karar: D-038
+- Açık: bellek sınırı taahhüt (commit) belleği, Linux'taki RSS değil; ayırma reddi eklentide hata olarak da görünebilir
 
 ### faz-3/04-windows-sandbox — tamam (9367db6)
 - Ne var: platform/windows/sandbox.rs (`probe` tek sefer, `profile` kilitli, `grant`/`grant_if_allowed` ACL, `Container{sid, capabilities}`, `profile_name`); child.rs öznitelik listesine `SECURITY_CAPABILITIES`, AppContainer'da `LOCALAPPDATA`; tüm platformlarda `Rules.name` = "<eklenti>:<çalışma klasörü>"; testee Windows ağ/süreç yoklaması
@@ -60,11 +68,3 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm: Windows Server 2025: large 2/2 (4 MiB kayıt; kayıpsız 1 MiB 300 kayıt, lost 0), proto 11/11, bus/smoke/embedded yeşil (run 47652713761, results/2026-12-06-x86-windows-uyandirma.json); gecikme/CPU ölçülmedi (07)
 - Karar: D-036
 - Açık: 2 ms dilim boşta bekleyen başına ~500 uyanma/s → 07'de CPU ölçülecek; stage soket kipi Windows AF_UNIX ile 07'de
-
-### faz-3/02d-windows-serveslotd — tamam (46a0b88)
-- Ne var: serveslotd service_none.rs (Windows'ta systemd/syslog kancaları boş), `exec_self` Windows'ta açık hata, `DEFAULT_STATE_DIR` C:\ProgramData\Serveslot\state; serveslot `serveslot_proto::os`; demo-frames `EXE_SUFFIX`; testlerde `taskkill`/`tasklist` yardımcıları
-- Sonraki adımın kullanacağı: Windows CI adımı `cargo test --no-fail-fast -p serveslot-core -p serveslotd -p serveslot`; Unix'e bağlı test dosyaları `#![cfg(unix)]` + hangi adımda açılacağı yorumu
-- Çalıştır: Actions "windows"
-- Ölçüm: Windows Server 2025: smoke 3/3 (taskkill edilen kaynak yalnız kendisi yeniden başladı), embedded 3/3, devices 3/3, bus 2/2, core 38/38 (run 47651204307, results/2026-12-06-x86-windows-serveslotd.json)
-- Karar: —
-- Açık: Ctrl+C ile kapanış (signal-hook SIGINT) Windows'ta sınanmadı → 06 servis; sandbox/limits/sdks/package testleri 04/05/05b/06'da açılacak

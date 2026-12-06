@@ -1,0 +1,19 @@
+{
+ "step": "faz-3/05",
+ "machine": {
+  "system": "Windows Server 2025 (10.0.26100), GitHub Actions windows-2025",
+  "arch": "AMD64",
+  "cpus": 4,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+ },
+ "runs": ["https://github.com/muskec06/serveslot/actions/runs/47666265165", "https://github.com/muskec06/serveslot/actions/runs/47666938959"],
+ "commit": "87be5ff",
+ "method": "Limits on the plugin's Job object (D-038): memory_mb -> JOB_OBJECT_LIMIT_JOB_MEMORY (committed memory of all processes); over-limit read from the job's completion port (JOB_OBJECT_MSG_JOB_MEMORY_LIMIT), the runtime terminates the job and reports OutOfMemory; cpu_percent -> hard CPU rate cap, rate = p*100/cpus clamped to 1..10000",
+ "tests": {
+  "core tests/limits": {"passed": 2, "failed": 0, "checks": {
+    "memory_mb exceeded": "exit OutOfMemory, plugin restarted, other plugin unaffected, warnings []",
+    "cpu_percent = 20, one thread spinning 2000 ms wall": "484 ms CPU (24 % of one core; uncapped would be ~2000 ms); assertion < 800 ms"}},
+  "other suites": "proto 11/11, sdk 12/12, core lib 41/41, bus 2/2, devices 3/3, sandbox 4/4, smoke 3/3, embedded 3/3, large 2/2"
+ },
+ "note": "single run each; the CPU figure is one sample, not a distribution"
+}
