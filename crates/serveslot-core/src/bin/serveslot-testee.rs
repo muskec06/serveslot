@@ -44,6 +44,17 @@ fn main() {
             std::process::exit(3);
         }
         "exit0" => {}
+        // Burns CPU on one thread for <ms> of wall time, then prints the
+        // CPU time it got (`cpu_ms`; Windows only, "-" elsewhere).
+        "spin" => {
+            let end = std::time::Instant::now() + Duration::from_millis(arg(1).parse().unwrap());
+            let mut x = 0u64;
+            while std::time::Instant::now() < end {
+                x = std::hint::black_box(x.wrapping_mul(6364136223846793005).wrapping_add(1));
+            }
+            println!("cpu_ms {}", cpu_ms());
+            forever();
+        }
         "alloc" => {
             let mb: usize = arg(1).parse().unwrap();
             let mut v: Vec<Vec<u8>> = Vec::new();
@@ -322,4 +333,26 @@ fn main() {
             std::process::exit(2);
         }
     }
+}
+
+/// User + kernel CPU time of this process in milliseconds.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn cpu_ms() -> String {
+    use windows_sys::Win32::Foundation::FILETIME;
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+    let z = FILETIME {
+        dwLowDateTime: 0,
+        dwHighDateTime: 0,
+    };
+    let (mut c, mut e, mut k, mut u) = (z, z, z, z);
+    // SAFETY: FFI boundary; the pseudo handle and four valid out-pointers.
+    unsafe { GetProcessTimes(GetCurrentProcess(), &mut c, &mut e, &mut k, &mut u) };
+    let t = |f: FILETIME| (u64::from(f.dwHighDateTime) << 32) | u64::from(f.dwLowDateTime);
+    ((t(k) + t(u)) / 10_000).to_string()
+}
+
+#[cfg(unix)]
+fn cpu_ms() -> String {
+    "-".into()
 }

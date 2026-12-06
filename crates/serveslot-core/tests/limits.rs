@@ -79,3 +79,48 @@ fn plugin_over_its_memory_limit_is_stopped_alone() {
     sup.shutdown();
     let _ = fs::remove_dir_all(&d);
 }
+
+/// Windows: `cpu_percent = 20` caps a spinning plugin at about a fifth of
+/// one core (Linux needs a delegated cgroup, macOS has no CPU cap).
+#[cfg(windows)]
+#[test]
+fn cpu_percent_caps_a_spinning_plugin() {
+    let d = std::env::temp_dir().join(format!("serveslot-cpu-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&d);
+    let pdir = d.join("spin");
+    fs::create_dir_all(&pdir).unwrap();
+    let text = format!(
+        "name = \"spin\"\nversion = \"1\"\nexec = {TESTEE:?}\nargs = [\"spin\", \"2000\"]\n\n\
+         [limits]\ncpu_percent = 20\n"
+    );
+    let file = pdir.join("slot.toml");
+    fs::write(&file, &text).unwrap();
+    let p = Loaded {
+        manifest: manifest::parse(&file, &text).unwrap(),
+        file,
+    };
+    let cfg = Config {
+        state_dir: d.join("state"),
+        cgroup: false,
+        run_as: RunAs::Same,
+        stop_grace: Duration::from_millis(200),
+        ..Config::default()
+    };
+    let (mut sup, _) = Supervisor::new(cfg, vec![p]).unwrap();
+    sup.start_all();
+    let end = Instant::now() + Duration::from_secs(20);
+    let cpu: u64 = loop {
+        sup.tick();
+        let log = fs::read_to_string(sup.log_path("spin")).unwrap_or_default();
+        if let Some(v) = log.lines().find_map(|l| l.strip_prefix("cpu_ms ")) {
+            break v.trim().parse().unwrap();
+        }
+        assert!(Instant::now() < end, "spin: {log}");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    eprintln!("MEASURE cpu_percent=20 spin 2000 ms wall -> {cpu} ms CPU");
+    // Uncapped it would be ~2000 ms; 20 % of one core is ~400 ms.
+    assert!(cpu < 800, "{cpu} ms CPU");
+    sup.shutdown();
+    let _ = fs::remove_dir_all(&d);
+}
