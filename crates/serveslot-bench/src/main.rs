@@ -554,13 +554,22 @@ fn wasm_cmd(args: &[String]) -> Result<(), String> {
         let procs: &[Path] = if native_only {
             &[]
         } else {
-            &[Path::ShmInplace, Path::Ring]
+            // Windows has no in-place experiment: the SDK's lossless topic
+            // reads in place too.
+            &[
+                if cfg!(windows) {
+                    Path::RingLossless
+                } else {
+                    Path::ShmInplace
+                },
+                Path::Ring,
+            ]
         };
         for &path in procs {
-            let name = if path == Path::ShmInplace {
-                "serveslot-process-shm-inplace"
-            } else {
-                "serveslot-process-ring"
+            let name = match path {
+                Path::ShmInplace => "serveslot-process-shm-inplace",
+                Path::RingLossless => "serveslot-process-lossless",
+                _ => "serveslot-process-ring",
             };
             match run_point(path, size, Mode::Max, reps, quick) {
                 Outcome::Samples(s) => {

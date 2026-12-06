@@ -16,7 +16,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | 0 | Kanıt (Linux x86_64) | 9 | tamam |
 | 1 | Linux sunucu ve masaüstü ürünü | 14 | tamam |
 | 2 | macOS | 12 | tamam |
-| 3 | Windows | 13 | aktif |
+| 3 | Windows | 14 | aktif |
 
 ## Faz 3
 
@@ -35,7 +35,8 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [06b-windows-paket](steps/faz-3/06b-windows-paket.md) | tamam | 14714f6 |
 | [06c-windows-kendini-guncelleme](steps/faz-3/06c-windows-kendini-guncelleme.md) | tamam | 79de9a9 |
 | [07a-windows-ipc-kiyas](steps/faz-3/07a-windows-ipc-kiyas.md) | tamam | 6d313bb |
-| [07b-windows-dagitim-medya-wasm](steps/faz-3/07b-windows-dagitim-medya-wasm.md) | bekliyor | |
+| [07b-windows-dagitim-wasm](steps/faz-3/07b-windows-dagitim-wasm.md) | bekliyor | |
+| [07c-windows-medya-acl](steps/faz-3/07c-windows-medya-acl.md) | bekliyor | |
 | [08-faz3-kapisi](steps/faz-3/08-faz3-kapisi.md) | bekliyor | |
 
 Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi

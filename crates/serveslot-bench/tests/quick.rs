@@ -93,7 +93,11 @@ fn wasm_plumbing_runs() {
         "native-inproc",
         "wasmtime-full",
         "wasmtime-compute",
-        "serveslot-process-shm-inplace",
+        if cfg!(windows) {
+            "serveslot-process-lossless"
+        } else {
+            "serveslot-process-shm-inplace"
+        },
     ] {
         assert!(text.contains(v), "{v} missing:\n{text}");
     }

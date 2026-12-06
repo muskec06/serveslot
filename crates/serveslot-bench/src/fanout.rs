@@ -58,6 +58,7 @@ const CTL_LEN: usize = 4096;
 // ack word per consumer from ACK0.
 const PWAIT: usize = 0;
 const ACKGEN: usize = 4;
+#[cfg(unix)]
 const WSEQ: usize = 8;
 const READY: usize = 12; // ring subscribers attached
 const ACK0: usize = 64;
