@@ -4,7 +4,7 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-3/01 Windows deneme ortamı (kullanıcı "devam" derse).
+**Sıradaki adım:** faz-3/01 Windows deneme ortamı.
 **Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-06 faz-2 faz sonu](reports/2026-12-06-faz-2-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032)
@@ -16,7 +16,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | 0 | Kanıt (Linux x86_64) | 9 | tamam |
 | 1 | Linux sunucu ve masaüstü ürünü | 14 | tamam |
 | 2 | macOS | 12 | tamam |
-| 3 | Windows | 10 | bekliyor (kullanıcı kararı) |
+| 3 | Windows | 10 | aktif |
 
 ## Faz 3
 
@@ -36,7 +36,6 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Kullanıcıdan beklenen
-- Faz 2 kapı kararı: devam (Faz 3 Windows) / yön değiştir / dur.
 - Kararlar devredildi (2026-12-04). Repo public, lisans AGPL-3.0-only (D-026); marka tescili araştırması kullanıcıda.
 
 ## Denenip alınmayanlar (en fazla 5 satır; eskiler history'ye)
@@ -49,5 +48,5 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Sonraki adımın kullanacağı: macos.yml (windows.yml şablonu), scripts/ci_build.py, gate_faz2.py (gate_faz3 şablonu)
 - Çalıştır: `gh api -X POST repos/muskec06/serveslot/actions/workflows/macos.yml/dispatches -f ref=<dal> -f 'inputs[job]=gate'`; Linux: `sudo python3 scripts/gate_faz1.py`
 - Ölçüm: macOS (Apple M1 Virtual) gate_faz2 9/9: kayıpsız konu vs soket (4 MiB) 1.9–3.6×, medya CPU 15.7 vs 19.2 ms; Linux (Xeon VM) gate_faz1 9/9 (results/2026-12-06-*-gate-*.json)
-- Karar: D-032 (kapı geçti; Faz 3 başlangıcı kullanıcı kararına bağlı)
+- Karar: D-032 (kapı geçti), D-033 (kullanıcı: devam, Faz 3 Windows, GitHub Actions)
 - Açık: Linux sdks testi bir kez yük altında 60 s zaman aşımı (tekrarda 6/6 geçti)

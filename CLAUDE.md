@@ -110,6 +110,6 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   İngilizce. STATUS, devir notları, kararlar, adım dosyaları ve raporlar Türkçe.
 
 ## Mevcut faz
-Faz 2 — macOS: çekirdekte platform arayüzü, macOS'ta paylaşımlı bellek/uyandırma, Seatbelt sanal alanı, sınırlar,
-launchd ve Apple Silicon'da rakip kıyası. Deneme ortamı GitHub Actions (macos-15). Faz 1 kapısı geçti (D-028).
-Lisans AGPL-3.0-only (D-026).
+Faz 3 — Windows: handle çoğaltmayla tanımlayıcı geçişi, bölüm nesnesiyle paylaşımlı bellek, olayla uyandırma,
+AppContainer sanal alanı, Job nesnesiyle sınırlar, Windows servisi ve Windows'ta rakip kıyası. Deneme ortamı GitHub
+Actions (windows-2025; D-033). Faz 2 kapısı geçti (D-032). Lisans AGPL-3.0-only (D-026).
