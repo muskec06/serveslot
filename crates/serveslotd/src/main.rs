@@ -37,9 +37,20 @@ fn run(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     }
-    let cfg = serveslotd::server_config(state_dir);
-    let log = |m: &str| eprintln!("serveslotd: {m}");
-    match serveslotd::run_with_runtime(&dir, cfg, &stop, runtime_root.as_deref(), log) {
+    #[allow(unused_mut)]
+    let mut cfg = serveslotd::server_config(state_dir);
+    let mut log: Box<dyn FnMut(&str)> = Box::new(|m: &str| eprintln!("serveslotd: {m}"));
+    // Windows: a version started by the launcher (handoff.rs) stops on its
+    // event and, under the service, logs like the service.
+    #[cfg(windows)]
+    {
+        serveslotd::handoff::watch_stop_event(Arc::clone(&stop));
+        if let Some(f) = std::env::var_os(serveslotd::handoff::LOG_FILE_ENV) {
+            log = Box::new(serveslotd::winservice::file_logger(f.as_ref()));
+            cfg.line_sink = Some(serveslotd::winservice::eventlog_sink());
+        }
+    }
+    match serveslotd::run_with_runtime(&dir, cfg, &stop, runtime_root.as_deref(), &mut log) {
         Ok(()) => ExitCode::SUCCESS,
         Err(errs) => {
             for e in errs {

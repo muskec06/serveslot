@@ -14,7 +14,11 @@ restarted by the SCM and leaves no plugin of the old process behind, a
 second start of the service binary outside the SCM is refused, signed
 packages installed under the running service and a crashing version rolled
 back, an untrusted signer refused (faz-3/06b), sc stop stops everything.
-The runtime's own update: faz-3/06c.
+Then the service runs the runtime from its own slot (--runtime-root, a
+launcher process starting the current version, D-042): a new version
+takes over without the SCM restarting the service, and a version that
+fails its first start (SERVESLOT_TEST_FAIL_VERSION) is rolled back
+(faz-3/06c).
 """
 
 import argparse
@@ -118,6 +122,31 @@ def packages(sd, stage, tmp):
         run(sd, "pack", d, "-o", pkg, "--bin", stage, "--sign", os.path.join(tmp, "release.key"))
         out.append(pkg)
     return out
+
+
+def runtime_packages(sd, tmp):
+    """Runtime versions 1, 2 and 3 (all this serveslotd.exe; 3 is made to
+    fail its first start through the service environment)."""
+    out = []
+    for version in ("1", "2", "3"):
+        d = os.path.join(tmp, f"rt-{version}")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "slot.toml"), "w") as f:
+            f.write(f'name = "serveslotd"\nversion = "{version}"\nexec = "serveslotd.exe"\n\n'
+                    "[health]\nstable_seconds = 2\n")
+        pkg = os.path.join(tmp, f"serveslotd-{version}.slot")
+        run(sd, "pack", d, "-o", pkg, "--bin", sd, "--sign", os.path.join(tmp, "release.key"))
+        out.append(pkg)
+    return out
+
+
+def runtime_pid(log, version, after=0):
+    pids = re.findall(rf"runtime {version} running \(pid (\d+)\)", read(log)[after:])
+    return int(pids[-1]) if pids else None
+
+
+def exe_path(pid):
+    return run("powershell", "-NoProfile", "-Command", f"(Get-Process -Id {pid}).Path", check=False)
 
 
 def slot(slots, name, exe, args):
@@ -232,6 +261,55 @@ def main():
             bool(stopped) and not alive(pid2) and not any(alive(p) for p in cur)
             and "serveslot-stage.exe" not in left)
         info["stopping_logged"] = "stopping" in read(log)
+
+        # The runtime updates itself (06c): started from its own slot.
+        rt = os.path.join(BASE, "runtime")
+        rpk = runtime_packages(exe, pkgtmp)
+        info["rt_install_1"] = run(exe, "install", rpk[0], "--root", rt, "--trust", trusted, check=False)
+        run("sc.exe", "config", NAME, "binPath=",
+            f"{exe} service run {slots} --state-dir {state} --runtime-root {rt}")
+        run("sc.exe", "failureflag", NAME, "1")
+        run("reg", "add", rf"HKLM\SYSTEM\CurrentControlSet\Services\{NAME}", "/v", "Environment",
+            "/t", "REG_MULTI_SZ", "/d", "SERVESLOT_TEST_FAIL_VERSION=3", "/f")
+        mark = len(read(log))
+        run("sc.exe", "start", NAME)
+        spid = wait("service running", 15, daemon_pid)
+        r1 = wait("runtime 1", 20, lambda: runtime_pid(log, "1", mark))
+        info["rt_exe_1"] = exe_path(r1) if r1 else ""
+        checks["runtime: starts from its installed slot"] = (
+            spid is not None and r1 is not None and "\\runtime\\serveslotd\\1\\" in info["rt_exe_1"])
+        time.sleep(3)  # trial of 1 over
+        mark = len(read(log))
+        info["rt_install_2"] = run(exe, "install", rpk[1], "--root", rt, "--trust", trusted, check=False)
+        upd = wait_file(os.path.join(rt, "serveslotd", "update.json"),
+                        lambda t: '"event": "ok"' in t and '"2"' in t, 30)
+        r2 = runtime_pid(log, "2", mark)
+        info["rt_update_json_2"] = upd
+        info["rt_exe_2"] = exe_path(r2) if r2 else ""
+        checks["runtime: v2 takes over, the SCM sees no restart"] = (
+            '"event": "ok"' in upd and daemon_pid() == spid and r2 is not None and r2 != r1
+            and "\\runtime\\serveslotd\\2\\" in info["rt_exe_2"] and not alive(r1))
+        mark = len(read(log))
+        info["rt_install_3"] = run(exe, "install", rpk[2], "--root", rt, "--trust", trusted, check=False)
+        upd = wait_file(os.path.join(rt, "serveslotd", "update.json"), lambda t: "rolled_back" in t, 60)
+        r2b = wait("runtime 2 again", 30, lambda: runtime_pid(log, "2", mark))
+        info["rt_update_json_3"] = upd
+        info["rt_current"] = pointer(os.path.join(rt, "serveslotd"))
+        info["rt_exe_3"] = exe_path(r2b) if r2b else ""
+        checks["runtime: v3 failing its first start rolled back to v2"] = (
+            "rolled_back" in upd and info["rt_current"] == "2"
+            and "\\runtime\\serveslotd\\2\\" in info["rt_exe_3"])
+        t = wait("ticker after rollback", 20, lambda: plugin_pid(log, "ticker", mark))
+        time.sleep(1)
+        checks["runtime: plugins running after rollback"] = t is not None and alive(t)
+        run("sc.exe", "stop", NAME)
+        wait("service stopped", 30, lambda: service()[0] == "STOPPED")
+        time.sleep(1)
+        left = run("tasklist", "/FI", "IMAGENAME eq serveslotd.exe", "/NH", "/FO", "CSV", check=False)
+        left += run("tasklist", "/FI", "IMAGENAME eq serveslot-stage.exe", "/NH", "/FO", "CSV", check=False)
+        info["rt_left_after_stop"] = left[-300:]
+        checks["runtime: sc stop ends launcher, runtime and plugins"] = (
+            "serveslotd.exe" not in left and "serveslot-stage.exe" not in left)
     finally:
         run("sc.exe", "stop", NAME, check=False)
         time.sleep(1)
@@ -240,7 +318,7 @@ def main():
 
     passed = all(checks.values())
     result = {
-        "step": "faz-3/06b",
+        "step": "faz-3/06c",
         "date": time.strftime("%Y-%m-%d"),
         "machine": {"system": f"Windows {platform.version()}", "arch": platform.machine(),
                     "cpus": os.cpu_count(), "runner": os.environ.get("RUNNER_NAME", "local")},

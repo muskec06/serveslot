@@ -27,6 +27,12 @@ use crate::install::{self, CURRENT, PREVIOUS};
 pub const NAME: &str = "serveslotd";
 const TRIAL: &str = "trial";
 
+/// File name of the runtime binary in a version folder (`serveslotd`,
+/// `serveslotd.exe` on Windows).
+pub fn bin_name() -> String {
+    format!("{NAME}{}", std::env::consts::EXE_SUFFIX)
+}
+
 use install::read_link;
 
 /// What the caller must do after [`Runtime::start`] or [`Runtime::poll`].
@@ -96,7 +102,7 @@ impl Runtime {
                         match res {
                             Ok(()) => {
                                 rt.running = Some(prev.clone());
-                                return (rt, Action::Exec(slot.join(&prev).join(NAME)));
+                                return (rt, Action::Exec(slot.join(&prev).join(bin_name())));
                             }
                             Err(e) => log.push(format!("runtime rollback failed: {e}")),
                         }
@@ -116,6 +122,11 @@ impl Runtime {
         (rt, Action::Continue)
     }
 
+    /// The version this process runs, as `current` named it at start.
+    pub fn running(&self) -> Option<&str> {
+        self.running.as_deref()
+    }
+
     /// Call periodically: ends a passed trial; returns `Exec` when a new
     /// version was installed and answers `--version`.
     pub fn poll(&mut self, log: &mut Vec<String>) -> Action {
@@ -132,7 +143,7 @@ impl Runtime {
         if Some(&cur) == self.running.as_ref() || Some(&cur) == self.refused.as_ref() {
             return Action::Continue;
         }
-        let bin = self.slot.join(&cur).join(NAME);
+        let bin = self.slot.join(&cur).join(bin_name());
         match preflight(&bin) {
             Ok(line) => match write_trial(&self.slot, &cur, 0) {
                 Ok(()) => {

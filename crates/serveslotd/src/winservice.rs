@@ -192,31 +192,41 @@ unsafe extern "system" fn service_main(_argc: u32, _argv: *mut *mut u16) {
     set_status(SERVICE_STOPPED, code);
 }
 
+/// A runtime message logger writing to the event log (source
+/// `serveslotd`) and appending to `file`.
+pub fn file_logger(file: &std::path::Path) -> impl FnMut(&str) {
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file)
+        .ok();
+    move |m: &str| {
+        let kind = if m.starts_with("error") {
+            EVENTLOG_ERROR_TYPE
+        } else {
+            EVENTLOG_INFORMATION_TYPE
+        };
+        report(RUNTIME_SOURCE, kind, m);
+        if let Some(f) = f.as_mut() {
+            let _ = writeln!(f, "serveslotd: {m}");
+        }
+    }
+}
+
 fn run_job(job: Job) -> u32 {
     let mut cfg = crate::server_config(job.state_dir);
     cfg.line_sink = Some(eventlog_sink());
     let _ = std::fs::create_dir_all(&cfg.state_dir);
-    let file = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(cfg.state_dir.join("serveslotd.log"))
-        .ok();
-    let file = Mutex::new(file);
-    let log = |m: &str| {
-        report(RUNTIME_SOURCE, EVENTLOG_INFORMATION_TYPE, m);
-        if let Some(f) = file.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
-            let _ = writeln!(f, "serveslotd: {m}");
-        }
-    };
+    let file = cfg.state_dir.join("serveslotd.log");
+    // A runtime launched from --runtime-root logs to the same file.
+    std::env::set_var(crate::handoff::LOG_FILE_ENV, &file);
+    let mut log = file_logger(&file);
     log(&format!("service started, pid {}", std::process::id()));
-    match crate::run_with_runtime(&job.dir, cfg, &STOP, job.runtime_root.as_deref(), log) {
+    match crate::run_with_runtime(&job.dir, cfg, &STOP, job.runtime_root.as_deref(), &mut log) {
         Ok(()) => 0,
         Err(errs) => {
             for e in errs {
-                report(RUNTIME_SOURCE, EVENTLOG_ERROR_TYPE, &format!("error: {e}"));
-                if let Some(f) = file.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
-                    let _ = writeln!(f, "error: {e}");
-                }
+                log(&format!("error: {e}"));
             }
             1
         }

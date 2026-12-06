@@ -9,6 +9,8 @@ pub mod package;
 pub mod systemd;
 // Windows: no systemd or syslog; the service and event log are in winservice.
 #[cfg(windows)]
+pub mod handoff;
+#[cfg(windows)]
 #[path = "service_none.rs"]
 pub mod systemd;
 #[cfg(windows)]
@@ -91,6 +93,21 @@ pub fn run_with_runtime(
     runtime_root: Option<&Path>,
     mut log: impl FnMut(&str),
 ) -> Result<(), Vec<String>> {
+    // Windows: unless launched by one, this process is the launcher of the
+    // current version (handoff.rs); trials are counted by the version.
+    #[cfg(windows)]
+    if let Some(root) = runtime_root {
+        if !handoff::is_child() {
+            if let Some(bin) = handoff::current_bin(root) {
+                let file = std::env::var_os(handoff::LOG_FILE_ENV).map(PathBuf::from);
+                return match handoff::launch(&bin, root, stop, file.as_deref(), &mut log) {
+                    Ok(0) => Ok(()),
+                    Ok(code) => Err(vec![format!("runtime exited with code {code}")]),
+                    Err(e) => Err(vec![format!("cannot start the runtime: {e}")]),
+                };
+            }
+        }
+    }
     let mut msgs = Vec::new();
     let mut runtime = runtime_root.map(|root| {
         let (rt, action) = selfupdate::Runtime::start(root, &mut msgs);
@@ -98,6 +115,16 @@ pub fn run_with_runtime(
     });
     for m in msgs.drain(..) {
         log(&m);
+    }
+    if let Some((rt, _)) = &runtime {
+        log(&format!(
+            "runtime {} running (pid {})",
+            rt.running().unwrap_or("?"),
+            std::process::id()
+        ));
+        if let Some(e) = test_fail_hook(rt.running(), &cfg.state_dir) {
+            return Err(vec![e]);
+        }
     }
     if let Some((rt, selfupdate::Action::Exec(bin))) = &mut runtime {
         // Rolling back before any plugin started.
@@ -189,12 +216,40 @@ fn exec_self(bin: &Path) -> String {
     err.to_string()
 }
 
-/// Windows cannot replace a running process image; the runtime's own
-/// update there goes through the Windows service (faz-3/06c).
+/// Windows cannot replace a running process image: a version started by
+/// the launcher exits with [`handoff::HANDOFF_EXIT`] (its plugins are
+/// already stopped) and the launcher starts the version `current` names.
+/// Without a launcher (no version was installed when serveslotd started)
+/// the switch fails and the running version goes on.
 #[cfg(windows)]
 fn exec_self(bin: &Path) -> String {
+    if handoff::is_child() {
+        std::process::exit(handoff::HANDOFF_EXIT);
+    }
     format!(
-        "cannot switch to {}: replacing the running runtime is not supported on Windows yet",
+        "cannot switch to {} without a launcher: restart serveslotd",
         bin.display()
     )
+}
+
+/// Environment variable of the test hook below.
+pub const TEST_FAIL_ENV: &str = "SERVESLOT_TEST_FAIL_VERSION";
+
+/// Test hook: with `SERVESLOT_TEST_FAIL_VERSION=<v>`, runtime version `v`
+/// fails its first start (after counting its trial attempt), as a broken
+/// release would; a marker in the state folder makes later starts normal.
+fn test_fail_hook(running: Option<&str>, state_dir: &Path) -> Option<String> {
+    let v = std::env::var(TEST_FAIL_ENV).ok()?;
+    if Some(v.as_str()) != running {
+        return None;
+    }
+    let marker = state_dir.join(format!("test-failed-{v}"));
+    if marker.exists() {
+        return None;
+    }
+    let _ = std::fs::create_dir_all(state_dir);
+    let _ = std::fs::write(&marker, "");
+    Some(format!(
+        "{TEST_FAIL_ENV}: runtime {v} fails its first start (test hook)"
+    ))
 }
