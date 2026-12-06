@@ -8,8 +8,13 @@
 //! `ring` (one core ring, K SDK subscribers that copy the
 //! record out: what the SDK offers today), `shm-inplace` (one ring, K
 //! consumers reading in place: what a zero-copy read API gives,
-//! E-2). Credit flow control on the shared paths: the producer waits until
-//! the slowest consumer has freed the slot.
+//! E-2), `ring-lossless` (the SDK's lossless topic with K cursors: every
+//! subscriber reads the slot in place, the publisher waits for the slowest
+//! through the ring's own cursors). Credit flow control on the other
+//! shared paths: the producer waits until the slowest consumer has freed
+//! the slot. On Windows (faz-3/07b) the socket path is AF_UNIX and gRPC
+//! runs over TCP loopback; the consumer connects to an address the
+//! producer listens on, and the rings wake through events.
 //!
 //! `serveslot-bench fanout [--paths a,b] [--consumers 1,2,4] [--size 1m]
 //! [--records N] [--reps R] [--quick] [--out f.json]`; `fanout-run` and
@@ -17,24 +22,35 @@
 
 use std::fmt::Write as _;
 use std::io::{Read, Write};
-use std::os::fd::OwnedFd;
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
+#[cfg(unix)]
 use rustix::net::SocketType;
+use serveslot_proto::layout;
+use serveslot_proto::os::OwnedFd;
 use serveslot_sdk::map::Mapping;
-use serveslot_sdk::{Publisher, Subscriber};
+use serveslot_sdk::{Publisher, Subscriber, TopicInfo};
 
 use crate::paths::{self, Path};
 use crate::sys;
 
+#[cfg(unix)]
 const PATHS: [Path; 4] = [
     Path::UnixStream,
     Path::GrpcStream,
     Path::Ring,
     Path::ShmInplace,
+];
+#[cfg(windows)]
+const PATHS: [Path; 4] = [
+    Path::AfUnix,
+    Path::GrpcStream,
+    Path::Ring,
+    Path::RingLossless,
 ];
 const CTL_LEN: usize = 4096;
 // Control page (u32 words): producer sleep flag, ack generation (bumped by
@@ -46,6 +62,98 @@ const WSEQ: usize = 8;
 const READY: usize = 12; // ring subscribers attached
 const ACK0: usize = 64;
 const MAX_CONSUMERS: usize = 64;
+
+/// The ring's handles: ring, signal page, control page (Windows: and the
+/// notify, release and ack-generation events).
+fn ring_setup(size: usize) -> std::io::Result<Vec<OwnedFd>> {
+    let info = paths::topic_info(size);
+    #[allow(unused_mut)]
+    let mut v = vec![
+        paths::memfd("ring", info.ring_len)?,
+        paths::memfd("signal", info.signal_len)?,
+        paths::memfd("ctl", CTL_LEN as u64)?,
+    ];
+    #[cfg(windows)]
+    for _ in 0..3 {
+        v.push(serveslot_proto::platform::event()?);
+    }
+    Ok(v)
+}
+
+/// The lossless topic's handles for `k` subscribers: ring, signal page
+/// (Windows: and the notify and release events).
+fn lossless_setup(size: usize, k: usize) -> std::io::Result<Vec<OwnedFd>> {
+    let info = paths::lossless_info(size);
+    let sig = paths::memfd("signal", info.signal_len)?;
+    Mapping::new(&sig, info.signal_len as usize, true)?
+        .u32_at(layout::SIGNAL_OFF_NCURSORS)
+        .store(k as u32, Ordering::SeqCst);
+    #[allow(unused_mut)]
+    let mut v = vec![paths::memfd("ring", info.ring_len)?, sig];
+    #[cfg(windows)]
+    for _ in 0..2 {
+        v.push(serveslot_proto::platform::event()?);
+    }
+    Ok(v)
+}
+
+fn clones(fds: &[OwnedFd]) -> Result<Vec<OwnedFd>, String> {
+    fds.iter().map(|f| f.try_clone().map_err(err)).collect()
+}
+
+/// Maps a ring (or lossless topic) from `ring_setup`/`lossless_setup`
+/// handles: (publisher or subscriber parts, control page if any).
+fn publisher(fds: Vec<OwnedFd>, info: TopicInfo) -> Result<(Publisher, Option<Mapping>), String> {
+    let ctl = (!info.lossless)
+        .then(|| Mapping::new(&fds[2], CTL_LEN, true))
+        .transpose()
+        .map_err(err)?;
+    let mut it = fds.into_iter();
+    let (ring, sig) = (it.next().unwrap(), it.next().unwrap());
+    #[cfg(windows)]
+    {
+        if ctl.is_some() {
+            it.next();
+        }
+        let ev = [it.next().unwrap(), it.next().unwrap()];
+        if let Some(c) = &ctl {
+            serveslot_proto::platform::register_waker(word(c, ACKGEN), it.next().unwrap());
+        }
+        let p = Publisher::from_handles(ring, sig, ev, info).map_err(err)?;
+        Ok((p, ctl))
+    }
+    #[cfg(unix)]
+    {
+        let p = Publisher::from_fds(ring, sig, info).map_err(err)?;
+        Ok((p, ctl))
+    }
+}
+
+fn subscriber(fds: Vec<OwnedFd>, info: TopicInfo) -> Result<(Subscriber, Option<Mapping>), String> {
+    let ctl = (!info.lossless)
+        .then(|| Mapping::new(&fds[2], CTL_LEN, true))
+        .transpose()
+        .map_err(err)?;
+    let mut it = fds.into_iter();
+    let (ring, sig) = (it.next().unwrap(), it.next().unwrap());
+    #[cfg(windows)]
+    {
+        if ctl.is_some() {
+            it.next();
+        }
+        let ev = [it.next().unwrap(), it.next().unwrap()];
+        if let Some(c) = &ctl {
+            serveslot_proto::platform::register_waker(word(c, ACKGEN), it.next().unwrap());
+        }
+        let s = Subscriber::from_handles(ring, sig, ev, info).map_err(err)?;
+        Ok((s, ctl))
+    }
+    #[cfg(unix)]
+    {
+        let s = Subscriber::from_fds(ring, sig, info).map_err(err)?;
+        Ok((s, ctl))
+    }
+}
 
 fn word(m: &Mapping, off: usize) -> &AtomicU32 {
     m.u32_at(off)
@@ -90,11 +198,17 @@ pub fn cons(args: &[String]) -> Result<(), String> {
     let size: usize = size.parse().map_err(err)?;
     let n: u64 = n.parse().map_err(err)?;
     let idx: usize = idx.parse().map_err(err)?;
-    let mut fds: Vec<OwnedFd> = fds
-        .iter()
-        .map(|f| sys::take(f))
-        .collect::<std::io::Result<_>>()
-        .map_err(err)?;
+    let addr = path.addressed().then(|| fds[0].clone());
+    let fds: Vec<OwnedFd> = if addr.is_some() {
+        Vec::new()
+    } else {
+        fds.iter()
+            .map(|f| sys::take(f))
+            .collect::<std::io::Result<_>>()
+            .map_err(err)?
+    };
+    #[allow(unused_mut)]
+    let mut fds = fds;
     let u0 = sys::usage();
     let mut good = true;
     let mut sum = 0u64;
@@ -105,8 +219,8 @@ pub fn cons(args: &[String]) -> Result<(), String> {
         sum = sum.wrapping_add(s.sum);
     };
     match path {
-        Path::UnixStream => {
-            let mut s = UnixStream::from(fds.remove(0));
+        Path::UnixStream | Path::AfUnix => {
+            let mut s = consumer_stream(path, &mut fds, addr.as_deref())?;
             let mut buf = vec![0u8; size];
             for want in 0..n {
                 s.read_exact(&mut buf).map_err(err)?;
@@ -114,19 +228,37 @@ pub fn cons(args: &[String]) -> Result<(), String> {
             }
         }
         Path::GrpcStream => {
+            #[cfg(unix)]
             let mut srv = crate::grpc::GrpcServer::start(fds.remove(0)).map_err(err)?;
+            #[cfg(windows)]
+            let mut srv = {
+                let s = std::net::TcpStream::connect(addr.as_deref().unwrap_or("")).map_err(err)?;
+                crate::grpc::GrpcServer::start_tcp(s).map_err(err)?
+            };
             for want in 0..n {
                 let b = srv.recv().ok_or("grpc stream ended")?;
                 check(&b, want);
             }
             grpc = Some(srv);
         }
+        Path::RingLossless => {
+            let info = TopicInfo {
+                cursor: Some(idx as u32),
+                ..paths::lossless_info(size)
+            };
+            let (mut s, _) = subscriber(fds, info)?;
+            for want in 0..n {
+                s.recv_with_timeout(Duration::from_secs(10), |b| check(b, want))
+                    .ok_or("lossless: timeout")?;
+                if s.lost() > 0 {
+                    return Err(format!("lossless: lost {}", s.lost()));
+                }
+            }
+        }
         Path::Ring => {
             let info = paths::topic_info(size);
-            let ctl = Mapping::new(&fds[2], CTL_LEN, true).map_err(err)?;
-            let mut it = fds.into_iter();
-            let mut s =
-                Subscriber::from_fds(it.next().unwrap(), it.next().unwrap(), info).map_err(err)?;
+            let (mut s, ctl) = subscriber(fds, info)?;
+            let ctl = ctl.expect("ring has a control page");
             // Attached at the newest record (none yet): tell the producer,
             // which publishes only once every subscriber is ready.
             let ready = word(&ctl, READY);
@@ -144,6 +276,7 @@ pub fn cons(args: &[String]) -> Result<(), String> {
                 ack(&ctl, idx, want + 1);
             }
         }
+        #[cfg(unix)]
         Path::ShmInplace => {
             let cap = paths::topic_info(size).capacity as u64;
             let m = Mapping::new(&fds[0], CTL_LEN + cap as usize * size, true).map_err(err)?;
@@ -185,6 +318,21 @@ pub fn cons(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// The consumer's end of a socket path.
+#[allow(unused_variables)]
+fn consumer_stream(
+    path: Path,
+    fds: &mut Vec<OwnedFd>,
+    addr: Option<&str>,
+) -> Result<Box<dyn Read>, String> {
+    #[cfg(unix)]
+    return Ok(Box::new(UnixStream::from(fds.remove(0))));
+    #[cfg(windows)]
+    return Ok(Box::new(
+        crate::afunix::UnixSock::connect(std::path::Path::new(addr.unwrap_or(""))).map_err(err)?,
+    ));
+}
+
 fn spawn(args: &[String], fds: Vec<OwnedFd>) -> Result<Child, String> {
     let fds: Vec<OwnedFd> = fds
         .into_iter()
@@ -197,14 +345,17 @@ fn spawn(args: &[String], fds: Vec<OwnedFd>) -> Result<Child, String> {
         .stdout(Stdio::piped())
         .spawn()
         .map_err(err)?;
+    sys::bind_child(&child);
     drop(fds); // the child has its copies; ours close here
     Ok(child)
 }
 
 enum Out {
-    Socks(Vec<UnixStream>),
+    Socks(Vec<Box<dyn Write>>),
+    Lossless(Publisher),
     Grpc(Vec<crate::grpc::GrpcClient>),
     Ring(Publisher, Mapping, u64),
+    #[cfg(unix)]
     Inplace(Mapping, u64),
 }
 
@@ -218,7 +369,7 @@ pub fn run_one(args: &[String]) -> Result<(), String> {
     let size: usize = size_s.parse().map_err(err)?;
     let n: u64 = n_s.parse().map_err(err)?;
     let k: usize = k_s.parse().map_err(err)?;
-    if k == 0 || k > MAX_CONSUMERS {
+    if k == 0 || k > MAX_CONSUMERS.min(layout::MAX_CURSORS) {
         return Err("consumers: 1..64".into());
     }
     let child_args = |i: usize| -> Vec<String> {
@@ -232,6 +383,59 @@ pub fn run_one(args: &[String]) -> Result<(), String> {
     };
     let mut children = Vec::new();
     let mut out = match path {
+        #[cfg(windows)]
+        Path::AfUnix => {
+            let mut socks: Vec<Box<dyn Write>> = Vec::new();
+            for i in 0..k {
+                let p = crate::afunix::temp_path();
+                let l = crate::afunix::UnixSock::listen(&p).map_err(err)?;
+                let mut a = child_args(i);
+                a.push(p.display().to_string());
+                children.push(spawn(&a, vec![])?);
+                socks.push(Box::new(l.accept().map_err(err)?));
+                let _ = std::fs::remove_file(&p);
+            }
+            Out::Socks(socks)
+        }
+        #[cfg(windows)]
+        Path::GrpcStream => {
+            let mut clients = Vec::new();
+            for i in 0..k {
+                let l = std::net::TcpListener::bind("127.0.0.1:0").map_err(err)?;
+                let mut a = child_args(i);
+                a.push(l.local_addr().map_err(err)?.to_string());
+                children.push(spawn(&a, vec![])?);
+                let (s, _) = l.accept().map_err(err)?;
+                clients.push(crate::grpc::GrpcClient::connect_tcp(s, true).map_err(err)?);
+            }
+            Out::Grpc(clients)
+        }
+        Path::RingLossless => {
+            let fds = lossless_setup(size, k).map_err(err)?;
+            for i in 0..k {
+                children.push(spawn(&child_args(i), clones(&fds)?)?);
+            }
+            // A cursor counts once its subscriber joined: publish only
+            // when all K have (as the ring path waits for READY).
+            let info = paths::lossless_info(size);
+            let sig = Mapping::new(&fds[1], info.signal_len as usize, true).map_err(err)?;
+            let joins = word(&sig, layout::SIGNAL_OFF_JOINS);
+            let deadline = sys::now_ns() + 30_000_000_000;
+            loop {
+                let j = joins.load(Ordering::SeqCst);
+                if j as usize >= k {
+                    break;
+                }
+                if sys::now_ns() > deadline {
+                    return Err(format!("only {j} of {k} subscribers joined"));
+                }
+                sys::wait(joins, j, Duration::from_millis(100));
+            }
+            let (mut p, _) = publisher(fds, info)?;
+            p.set_send_timeout(Some(Duration::from_secs(10)));
+            Out::Lossless(p)
+        }
+        #[cfg(unix)]
         Path::UnixStream | Path::GrpcStream => {
             let mut mine = Vec::new();
             for i in 0..k {
@@ -240,7 +444,11 @@ pub fn run_one(args: &[String]) -> Result<(), String> {
                 mine.push(a);
             }
             if path == Path::UnixStream {
-                Out::Socks(mine.into_iter().map(UnixStream::from).collect())
+                Out::Socks(
+                    mine.into_iter()
+                        .map(|fd| Box::new(UnixStream::from(fd)) as Box<dyn Write>)
+                        .collect(),
+                )
             } else {
                 Out::Grpc(
                     mine.into_iter()
@@ -252,20 +460,13 @@ pub fn run_one(args: &[String]) -> Result<(), String> {
         }
         Path::Ring => {
             let info = paths::topic_info(size);
-            let ring = paths::memfd("ring", info.ring_len).map_err(err)?;
-            let sig = paths::memfd("signal", info.signal_len).map_err(err)?;
-            let ctl = paths::memfd("ctl", CTL_LEN as u64).map_err(err)?;
+            let fds = ring_setup(size).map_err(err)?;
             // Subscribers attach before the first record is published.
             for i in 0..k {
-                let fds = vec![
-                    ring.try_clone().map_err(err)?,
-                    sig.try_clone().map_err(err)?,
-                    ctl.try_clone().map_err(err)?,
-                ];
-                children.push(spawn(&child_args(i), fds)?);
+                children.push(spawn(&child_args(i), clones(&fds)?)?);
             }
-            let ctl_map = Mapping::new(&ctl, CTL_LEN, true).map_err(err)?;
-            let p = Publisher::from_fds(ring, sig, info).map_err(err)?;
+            let (p, ctl_map) = publisher(fds, info)?;
+            let ctl_map = ctl_map.expect("ring has a control page");
             let ready = word(&ctl_map, READY);
             let deadline = sys::now_ns() + 30_000_000_000;
             loop {
@@ -280,6 +481,7 @@ pub fn run_one(args: &[String]) -> Result<(), String> {
             }
             Out::Ring(p, ctl_map, u64::from(info.capacity))
         }
+        #[cfg(unix)]
         Path::ShmInplace => {
             let cap = u64::from(paths::topic_info(size).capacity);
             let fd = paths::memfd("inplace", CTL_LEN as u64 + cap * size as u64).map_err(err)?;
@@ -309,10 +511,14 @@ pub fn run_one(args: &[String]) -> Result<(), String> {
                     c.send(&buf).map_err(err)?;
                 }
             }
+            Out::Lossless(p) => {
+                p.send_with(size, |b| paths::fill(b, seq)).map_err(err)?;
+            }
             Out::Ring(p, ctl, cap) => {
                 wait_credit(ctl, k, seq, *cap);
                 p.send_with(size, |b| paths::fill(b, seq)).map_err(err)?;
             }
+            #[cfg(unix)]
             Out::Inplace(m, cap) => {
                 wait_credit(m, k, seq, *cap);
                 let off = CTL_LEN + (seq % *cap) as usize * size;
@@ -488,7 +694,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         let json = format!(
             "{{\"bench\": \"fan-out\", \"machine\": {}, \"record_bytes\": {size}, \"records\": {records}, \"reps\": {reps}, \
              \"quick\": {quick},\n \"workload\": \"one producer process fills every record once; K consumer processes each receive every record and read every byte; lossless (sockets/gRPC by backpressure, shared paths by credit from the slowest consumer); delivered = K x records x size; median of reps after 1 warm-up\",\n \
-             \"note\": \"ring = core ring used directly, subscribers copy out (SDK today); shm-inplace = consumers read slots in place (needs E-2 in the SDK)\",\n \
+             \"note\": \"ring = core ring used directly, subscribers copy out (SDK today); shm-inplace = consumers read slots in place (needs E-2 in the SDK); ring-lossless = SDK lossless topic, K cursors, subscribers read in place\",\n \
              \"socket_buffers\": \"{}\",\n \
              \"points\": [\n  {}\n ]}}\n",
             crate::machine_json(),

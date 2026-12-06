@@ -22,15 +22,14 @@ tonic = { version = "0.14", default-features = false, features = ["transport", "
 tonic-prost = "0.14"
 tokio-stream = { version = "0.1", default-features = false }
 tower = { version = "0.5", features = ["util"] }
+# WASM competitor (faz-0/03b, D-010): wasmtime directly and Extism (same wasmtime major).
+extism = { version = "1.41", default-features = false }
+wasmtime = { version = "49", default-features = false, features = ["cranelift", "runtime", "wat", "std"] }
 
 [target.'cfg(unix)'.dependencies]
 # Already in the tree via serveslot-core: memfd, socketpair, futex (rustix); getrusage (libc).
 libc = "0.2"
 rustix = { version = "1.1.6", features = ["fs", "net", "pipe", "thread", "time"] }
-# WASM competitor (faz-0/03b, D-010): wasmtime directly and Extism (same wasmtime major).
-# Unix only until the Windows Wasm comparison (faz-3/07b).
-extism = { version = "1.41", default-features = false }
-wasmtime = { version = "49", default-features = false, features = ["cranelift", "runtime", "wat", "std"] }
 
 [target.'cfg(windows)'.dependencies]
 # Already in the tree via serveslot-core / -proto.

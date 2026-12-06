@@ -42,6 +42,20 @@ jobs:
           P=afunix-stream,tcp-loopback,named-pipe,ring-copy,ring,ring-lossless,grpc-unary,grpc-stream
           $B --paths $P --out win-ipc.json
           SERVESLOT_BENCH_SOCKBUF=4194304 $B --max-only --paths afunix-stream,tcp-loopback,named-pipe,grpc-stream --out win-ipc-buf.json
+      - name: Fan-out and Wasm (faz-3/07b)
+        if: always()
+        shell: bash
+        run: |
+          B=target/release/serveslot-bench.exe
+          $B fanout --out win-fanout.json
+          SERVESLOT_BENCH_SOCKBUF=4194304 $B fanout --paths afunix-stream,grpc-stream --out win-fanout-buf.json
+          # D-027: five alternating turns, median per size offline.
+          D=$(date +%F)
+          for i in 1 2 3 4 5; do
+            bash scripts/bench_wasm.sh --reps 1
+            mv results/$D-x86-wasm-kiyas.json win-wasm-$i.json
+            mv results/$D-x86-wasm-kiyas-cpu-native.json win-wasm-cpu-native-$i.json
+          done
       - name: Build probe (each crate, errors as annotations)
         if: always()
         continue-on-error: true
@@ -70,3 +84,6 @@ jobs:
             windows-service.json
             win-ipc.json
             win-ipc-buf.json
+            win-fanout.json
+            win-fanout-buf.json
+            win-wasm-*.json

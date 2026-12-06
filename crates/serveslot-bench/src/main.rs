@@ -8,7 +8,6 @@
 
 #[cfg(windows)]
 mod afunix;
-#[cfg(unix)]
 mod fanout;
 mod filter_fn;
 mod grpc;
@@ -18,7 +17,6 @@ mod pipeline;
 #[cfg(unix)]
 mod plugin;
 mod sys;
-#[cfg(unix)]
 mod wasm;
 
 use std::fmt::Write as _;
@@ -497,7 +495,6 @@ fn machine_json() -> String {
     )
 }
 
-#[cfg(unix)]
 /// `wasm [--guests DIR] [--native-only] [--quick] [--reps N] [--sizes ..] [--out f.json]`.
 fn wasm_cmd(args: &[String]) -> Result<(), String> {
     let mut guests = None;
@@ -618,8 +615,7 @@ fn main() -> ExitCode {
     let internal = match args.first().map(String::as_str) {
         Some("produce") => Some(produce(&args[1..])),
         Some("consume") => Some(consume(&args[1..])),
-        #[cfg(unix)]
-        Some(cmd) => unix_cmd(cmd, &args[1..]),
+        Some(cmd) => other_cmd(cmd, &args[1..]),
         _ => None,
     };
     if let Some(r) = internal {
@@ -797,20 +793,26 @@ fn main() -> ExitCode {
     }
 }
 
-/// The commands of the other benchmarks (faz-0..2; Unix for now).
-#[cfg(unix)]
-fn unix_cmd(cmd: &str, args: &[String]) -> Option<Result<(), String>> {
+/// The commands of the other benchmarks (the media pipeline: Unix for now).
+fn other_cmd(cmd: &str, args: &[String]) -> Option<Result<(), String>> {
     Some(match cmd {
         "wasm" => wasm_cmd(args),
+        #[cfg(unix)]
         "pipeline" => pipeline::run(args),
         "fanout" => fanout::run(args),
         "fanout-run" => fanout::run_one(args),
         "fanout-cons" => fanout::cons(args),
+        #[cfg(unix)]
         "pipe-sink" => pipeline::sink(args),
+        #[cfg(unix)]
         "pipe-filter" => pipeline::filter(args),
+        #[cfg(unix)]
         "pipe-src" => pipeline::src(args),
+        #[cfg(unix)]
         "plugin-src" => plugin::src(args),
+        #[cfg(unix)]
         "plugin-filter" => plugin::filter(args),
+        #[cfg(unix)]
         "plugin-sink" => plugin::sink(args),
         _ => return None,
     })
@@ -842,7 +844,6 @@ fn transport_settings() -> String {
 
 /// The instruction set the native rows were compiled for (from the build's
 /// target features), for the result file.
-#[cfg(unix)]
 fn native_build() -> &'static str {
     if cfg!(target_arch = "x86_64") {
         if cfg!(target_feature = "avx2") {
