@@ -7,7 +7,7 @@ pub mod launchd;
 pub mod package;
 #[cfg(unix)]
 pub mod systemd;
-// Windows: no systemd or syslog; the Windows service comes with faz-3/06.
+// Windows: no systemd or syslog; the service and event log are in winservice.
 #[cfg(windows)]
 #[path = "service_none.rs"]
 pub mod systemd;
@@ -190,7 +190,7 @@ fn exec_self(bin: &Path) -> String {
 }
 
 /// Windows cannot replace a running process image; the runtime's own
-/// update there goes through the Windows service (faz-3/06).
+/// update there goes through the Windows service (faz-3/06b).
 #[cfg(windows)]
 fn exec_self(bin: &Path) -> String {
     format!(

@@ -123,3 +123,32 @@ LaunchDaemon:
   is exec'd in place (same pid, launchd sees no restart), a version that
   dies during its trial is rolled back at the next start.
 - `scripts/launchd_check.py` checks all of this on macOS.
+
+## Windows (service)
+
+`serveslotd service run <folder> [--state-dir <dir>]` is the entry point
+the Service Control Manager starts (from a console it refuses and points
+to `serveslotd run`). As an administrator:
+
+    mkdir C:\ProgramData\Serveslot\slots
+    copy target\release\serveslotd.exe "C:\Program Files\Serveslot\"
+    sc.exe create serveslotd start= auto binPath= "\"C:\Program Files\Serveslot\serveslotd.exe\" service run C:\ProgramData\Serveslot\slots"
+    sc.exe failure serveslotd reset= 60 actions= restart/1000/restart/1000/restart/1000
+    sc.exe start serveslotd
+
+- The failure actions restart serveslotd when it dies; `sc.exe stop
+  serveslotd` stops its plugins first. Each plugin is in a job object that
+  ends with the serveslotd process, so a killed serveslotd leaves no
+  plugin behind.
+- Every plugin line goes to the Application event log, source
+  `Serveslot`, as `<plugin>: <line>` (outside the service with
+  `SERVESLOT_EVENTLOG=1`); the runtime's own messages go there as source
+  `serveslotd` and to `<state>\serveslotd.log`. Read them with
+  `wevtutil qe Application "/q:*[System[Provider[@Name='Serveslot']]]" /f:text`.
+  The sources are not registered, so Event Viewer adds a "description not
+  found" note around each line.
+- The state folder defaults to `C:\ProgramData\Serveslot\state`. Plugins
+  run in AppContainers with job object limits (MANIFEST.md).
+- Signed packages and the runtime's own update on Windows: faz-3/06b.
+- `scripts/windows_service_check.py` checks this on Windows (9/9 on
+  Windows Server 2025, results/2026-12-06-x86-windows-servis.json).

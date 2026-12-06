@@ -47,3 +47,11 @@
 - Ölçüm: Windows Server 2025: large 2/2 (4 MiB kayıt; kayıpsız 1 MiB 300 kayıt, lost 0), proto 11/11, bus/smoke/embedded yeşil (run 47652713761, results/2026-12-06-x86-windows-uyandirma.json); gecikme/CPU ölçülmedi (07)
 - Karar: D-036
 - Açık: 2 ms dilim boşta bekleyen başına ~500 uyanma/s → 07'de CPU ölçülecek; stage soket kipi Windows AF_UNIX ile 07'de
+
+### faz-3/04-windows-sandbox — tamam (9367db6)
+- Ne var: platform/windows/sandbox.rs (`probe` tek sefer, `profile` kilitli, `grant`/`grant_if_allowed` ACL, `Container{sid, capabilities}`, `profile_name`); child.rs öznitelik listesine `SECURITY_CAPABILITIES`, AppContainer'da `LOCALAPPDATA`; tüm platformlarda `Rules.name` = "<eklenti>:<çalışma klasörü>"; testee Windows ağ/süreç yoklaması
+- Sonraki adımın kullanacağı: Job nesnesi `child::spawn` içinde (05'te sınırlar oraya); eklentiler artık varsayılan olarak AppContainer'da
+- Çalıştır: Actions "windows"
+- Ölçüm: Windows Server 2025: sandbox 4/4 (izinsiz dosya err5, izinsiz TCP err10013, izinsiz UDP yanıtsız), bus/devices/smoke/embedded/large AppContainer'da yeşil (run 47662467083, results/2026-12-06-x86-windows-sandbox.json); başlatma maliyeti ölçülmedi (test süresi large 2.6→4.4 s)
+- Karar: D-037
+- Açık: ACL girdileri yollarda kalır (eklenti kaldırılınca temizlik 06); sistem çağrısı süzgeci yok; ağ testi 1.1.1.1'e bağlı (internetsiz makinede online kısmı düşer)

@@ -1,0 +1,37 @@
+{
+ "step": "faz-3/06a",
+ "date": "2026-12-06",
+ "machine": {
+  "system": "Windows Server 2025 (10.0.26100), GitHub Actions windows-2025",
+  "arch": "AMD64",
+  "cpus": 4,
+  "runner": "GitHub Actions 1000006718"
+ },
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47680491213",
+ "checks": {
+  "start: the SCM runs serveslotd": true,
+  "plugins running": true,
+  "event log: plugin lines under their name": true,
+  "runtime log: crasher restarts reported": true,
+  "taskkill plugin: only it restarts": true,
+  "service entry outside the SCM refused": true,
+  "taskkill serveslotd: the SCM restarts it": true,
+  "no plugin of the killed runtime left running": true,
+  "sc stop stops serveslotd and its plugins": true
+ },
+ "passed": "9/9",
+ "info": {
+  "eventlog_ticker_lines": 17,
+  "eventlog_runtime_events": 12,
+  "outside_scm": [
+   1,
+   "serveslotd service: not started by the Service Control Manager (The service process could not connect to the service controller. (os error 1063)); use `serveslotd run` in a console"
+  ],
+  "old_plugins_alive": [],
+  "left_after_stop": "INFO: No tasks are running which match the specified criteria.",
+  "stopping_logged": true,
+  "serveslotd_log_tail": "serveslotd: service started, pid 5724\nserveslotd: beat Running { pid: 6476 } (restarts 0)\nserveslotd: crasher Running { pid: 5480 } (restarts 0)\nserveslotd: ticker Running { pid: 10072 } (restarts 0)\nserveslotd: crasher Backoff (restarts 0)\nserveslotd: crasher Running { pid: 6356 } (restarts 1)\nserveslotd: crasher Backoff (restarts 1)\nserveslotd: crasher Running { pid: 8784 } (restarts 2)\nserveslotd: crasher Backoff (restarts 2)\nserveslotd: crasher Running { pid: 1980 } (restarts 3)\nserveslotd: crasher Backoff (restarts 3)\nserveslotd: crasher Running { pid: 3832 } (restarts 4)\nserveslotd: beat Backoff (restarts 0)\nserveslotd: crasher Failed(\"5 consecutive failures, last: Code(3)\") (restarts 4)\nserveslotd: beat Running { pid: 2180 } (restarts 1)\nserveslotd: service started, pid 6976\nserveslotd: beat Running { pid: 3664 } (restarts 0)\nserveslotd: crasher Running { pid: 8556 } (restarts 0)\nserveslotd: ticker Running { pid: 9080 } (restarts 0)\nserveslotd: crasher Backoff (restarts 0)\nserveslotd: crasher Running { pid: 1068 } (restarts 1)\nserveslotd: crasher Backoff (restarts 1)\nserveslotd: crasher Running { pid: 2068 } (restarts 2)\nserveslotd: stopping\n"
+ },
+ "commit": "612ec7b",
+ "note": "service runs as LocalSystem; plugins in AppContainers; Ctrl+C in a console not tested"
+}
