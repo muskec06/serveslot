@@ -9,8 +9,8 @@ the producer waits, the consumer reads in place), and once through
 Unix stream sockets, the SDK ring with copy-out and the SDK lossless ring.
 Same binaries, same machine, back to back.
 
-serveslotd mode: CPU of the three plugin processes from /proc over a 3 s
-window after 2 s warm-up; fps and latency from the sink (it skips the
+serveslotd mode: CPU of the three plugin processes (/proc on Linux, `ps`
+on macOS) over a 3 s window after 2 s warm-up; fps and latency from the sink (it skips the
 first frames, then summarises a fixed number). Direct mode: the pipeline
 command's own numbers (getrusage over the whole run).
 
@@ -38,7 +38,14 @@ TICK = os.sysconf("SC_CLK_TCK")
 MODES = {"max": (0, 30, 300), "30": (1_000_000_000 // 30, 15, 150)}  # interval ns, skip, frames
 
 
+DARWIN = sys.platform == "darwin"
+
+
 def build():
+    if DARWIN:  # no static libc on macOS; same binaries for every row
+        subprocess.run(["cargo", "build", "-q", "--release", "-p", "serveslotd", "-p", "serveslot-bench"],
+                       check=True, cwd=ROOT)
+        return ROOT / "target/release"
     env = dict(os.environ, RUSTFLAGS="-C target-feature=+crt-static")
     subprocess.run(["cargo", "build", "-q", "--release", "--target", dc.TARGET, "--target-dir",
                     str(ROOT / "target/static"), "-p", "serveslotd", "-p", "serveslot-bench"],
@@ -46,9 +53,25 @@ def build():
     return ROOT / "target/static" / dc.TARGET / "release"
 
 
-def cpu_ticks(pid):
+def cpu_secs(pid):
+    """User + system CPU seconds of a running process."""
+    if DARWIN:
+        t = subprocess.run(["ps", "-o", "time=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+        secs = 0.0
+        for part in t.replace("-", ":").split(":"):  # [[dd-]hh:]mm:ss.cc
+            secs = secs * 60 + float(part)
+        return secs
     f = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
-    return int(f[11]) + int(f[12])
+    return (int(f[11]) + int(f[12])) / TICK
+
+
+def machine():
+    m = {"arch": platform.machine(), "kernel": platform.release(), "cpus": os.cpu_count()}
+    if DARWIN:
+        m["cpu"] = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True,
+                                  text=True).stdout.strip()
+        m["os"] = "macOS " + platform.mac_ver()[0]
+    return m
 
 
 def pids(pattern):
@@ -87,9 +110,9 @@ def run_serveslotd(bins, mode):
                 time.sleep(0.05)
             ps = pids(f"{exe} plugin-")
             time.sleep(2)
-            c0, t0 = sum(cpu_ticks(p) for p in ps), time.time()
+            c0, t0 = sum(cpu_secs(p) for p in ps), time.time()
             time.sleep(3)
-            c1, t1 = sum(cpu_ticks(p) for p in ps), time.time()
+            c1, t1 = sum(cpu_secs(p) for p in ps), time.time()
             res = out / "r.json"
             end = time.time() + 60
             while not res.exists() and time.time() < end:
@@ -99,7 +122,7 @@ def run_serveslotd(bins, mode):
             daemon.terminate()
             daemon.wait(timeout=30)
     fps = (r["frames"] - 1) / r["secs"] if r.get("secs") else 0
-    cpu_s = (c1 - c0) / TICK
+    cpu_s = c1 - c0
     per_s = fps if mode == "max" else 30
     return {"fps": round(fps, 2), "cpu_ms_per_frame": round(cpu_s / ((t1 - t0) * per_s) * 1e3, 3),
             "cores": round(cpu_s / (t1 - t0), 3), "p50_us": r.get("p50_us"), "p99_us": r.get("p99_us"),
@@ -130,9 +153,10 @@ def main():
         print(f"{p['path']:<20} {p['fps_target']:>4}  fps {m.get('fps')}  cpu {m.get('cpu_ms_per_frame')} ms/f  "
               f"p50 {m.get('p50_us', 0) / 1e3:.1f} ms", flush=True)
     out = {"bench": "media-pipeline-serveslotd", "frame_bytes": FRAME, "reps": a.reps,
-           "machine": {"arch": platform.machine(), "kernel": platform.release(), "cpus": os.cpu_count()},
+           "machine": machine(),
            "workload": "source fills a 1080p RGB frame -> filter (gain 1.5, native) -> sink (256-bin histogram of every byte, sampled check); three processes; latency = source stamp to summary done",
-           "settings": "serveslotd-lossless: plugins under serveslotd run (default sandbox; as root as nobody), manifest topics capacity 8, lossless = true, filter and sink read in place (recv_with), CPU from /proc over 3 s after 2 s, frames from the sink (max: skip 30, 300 frames; 30 fps: skip 15, 150 frames); others: serveslot-bench pipeline (memfds handed to child processes, getrusage over the run, 300 frames at max), same static binary",
+           "settings": "serveslotd-lossless: plugins under serveslotd run (default sandbox; as root as nobody), manifest topics capacity 8, lossless = true, filter and sink read in place (recv_with), CPU from /proc (macOS: ps, 10 ms resolution) over 3 s after 2 s, frames from the sink (max: skip 30, 300 frames; 30 fps: skip 15, 150 frames); others: serveslot-bench pipeline (memfds handed to child processes, getrusage over the run, 300 frames at max), same binary (static on Linux)",
+           "socket_buffers": os.environ.get("SERVESLOT_BENCH_SOCKBUF", "default"),
            "rows": rows}
     if a.out:
         Path(a.out).write_text(json.dumps(out, indent=1) + "\n")

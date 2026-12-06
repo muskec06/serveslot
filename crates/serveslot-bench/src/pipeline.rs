@@ -409,8 +409,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
             "{{\"bench\": \"media-pipeline\", \"machine\": {}, \"frame_bytes\": {size}, \"frames_max_mode\": {frames}, \
              \"reps\": {reps}, \"quick\": {quick},\n \"workload\": \"source fills a frame -> filter (gain 1.5, native) -> sink (256-bin histogram of every byte, sampled check); three processes; lossless (credit flow control on memfd paths); latency = source stamp to summary done; median of reps after 1 warm-up\",\n \
              \"note\": \"ring paths use the core ring directly (memfds), not serveslotd manifests (64 KiB record limit until E-1); shm-inplace reads slots in place, which the SDK cannot yet (E-2)\",\n \
+             \"socket_buffers\": \"{}\",\n \
              \"points\": [\n  {}\n ]}}\n",
             crate::machine_json(),
+            crate::sys::sockbuf().map_or("default".to_string(), |n| format!("{n} bytes")),
             points.join(",\n  ")
         );
         std::fs::write(&out, json).map_err(|e| e.to_string())?;

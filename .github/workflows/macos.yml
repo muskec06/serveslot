@@ -81,6 +81,42 @@ jobs:
         run: |
           ./target/release/serveslot-bench --paths unix-stream,grpc-unary,grpc-stream --out arm64-ipc-sockbuf.json
           ./target/release/serveslot-bench fanout --out arm64-dagitim-sockbuf.json
+      - name: Media pipeline (direct, default and 4 MiB socket buffers)
+        if: always()
+        run: |
+          ./target/release/serveslot-bench pipeline --out arm64-medya-hatti.json
+          SERVESLOT_BENCH_SOCKBUF=4194304 ./target/release/serveslot-bench pipeline --paths unix-stream,grpc-stream,grpc-unary --out arm64-medya-hatti-sockbuf.json
+      - name: Media pipeline as plugins under serveslotd
+        if: always()
+        env:
+          SERVESLOT_BENCH_SOCKBUF: "4194304"
+        run: python3 scripts/media_serveslotd.py --out arm64-medya-serveslotd.json
+      - name: Native vs WebAssembly (5 alternating rounds, D-027)
+        if: always()
+        run: |
+          rustup target add wasm32-unknown-unknown
+          for i in 1 2 3 4 5; do
+            bash scripts/bench_wasm.sh --reps 1 > /dev/null
+            for f in results/*-arm64-wasm-kiyas.json results/*-arm64-wasm-kiyas-cpu-native.json; do
+              mv "$f" "arm64-wasm-r$i-$(basename "$f" | sed 's/.*wasm-kiyas/wasm-kiyas/')"
+            done
+          done
+      - name: Docker / nested virtualization probe
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, shutil, subprocess
+          def sh(*c):
+              r = subprocess.run(c, capture_output=True, text=True)
+              return (r.stdout + r.stderr).strip()
+          out = {"bench": "docker-probe",
+                 "kern.hv_support": sh("sysctl", "-n", "kern.hv_support"),
+                 "hw.model": sh("sysctl", "-n", "hw.model"),
+                 "docker": shutil.which("docker"), "colima": shutil.which("colima"),
+                 "podman": shutil.which("podman"), "lima": shutil.which("limactl")}
+          print(out)
+          json.dump(out, open("arm64-docker-probe.json", "w"), indent=1)
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
