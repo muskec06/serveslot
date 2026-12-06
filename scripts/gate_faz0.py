@@ -47,11 +47,11 @@ def points(path):
     return {(p["path"], p["size"]): p for p in d["points"]}
 
 
-def ipc_criteria(pts, sizes, rivals):
-    """Per size: ring beats every rival in MB/s and CPU/GB."""
+def ipc_criteria(pts, sizes, rivals, ours=("ring", "ring-copy")):
+    """Per size: the best of `ours` beats every rival in MB/s and CPU/GB."""
     rows, ok = [], True
     for size in sizes:
-        rings = [pts.get((r, size)) for r in ("ring", "ring-copy")]
+        rings = [pts.get((r, size)) for r in ours]
         rings = [r for r in rings if r and r["status"] == "ok"]
         best = max(rings, key=lambda r: r["median"]["mb_s"])
         for rival in rivals:

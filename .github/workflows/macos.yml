@@ -6,6 +6,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      job:
+        description: "Manual jobs to run: bench, gate or both"
+        default: both
 permissions:
   contents: read
 jobs:
@@ -57,7 +61,7 @@ jobs:
             launchd-check.json
   # Competitor comparison on Apple Silicon (faz-2/07): manual runs only.
   bench:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.job != 'gate'
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -122,3 +126,21 @@ jobs:
         with:
           name: macos-bench
           path: arm64-*.json
+  # Phase 2 gate (faz-2/08): scripts/gate_faz2.py, manual runs only.
+  gate:
+    if: github.event_name == 'workflow_dispatch' && inputs.job != 'bench'
+    runs-on: macos-15
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add wasm32-unknown-unknown
+      - name: Gate
+        run: python3 scripts/gate_faz2.py --out arm64-gate-faz2.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-gate
+          path: arm64-gate-faz2.json

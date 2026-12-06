@@ -48,6 +48,16 @@ enum In {
     Sock(UnixStream),
 }
 
+/// `SERVESLOT_BENCH_SOCKBUF=<bytes>`: send/receive buffer size of the
+/// socket mode (comparisons on macOS, whose default is 8 KiB; D-031).
+fn sockbuf(s: UnixStream) -> io::Result<UnixStream> {
+    if let Some(n) = std::env::var("SERVESLOT_BENCH_SOCKBUF").ok().and_then(|v| v.parse().ok()) {
+        rustix::net::sockopt::set_socket_send_buffer_size(&s, n)?;
+        rustix::net::sockopt::set_socket_recv_buffer_size(&s, n)?;
+    }
+    Ok(s)
+}
+
 fn src(size: usize, interval: Duration, socket: Option<&str>, topic: &str) -> io::Result<()> {
     let mut out = match socket {
         Some(p) => {
@@ -55,7 +65,7 @@ fn src(size: usize, interval: Duration, socket: Option<&str>, topic: &str) -> io
             let end = Instant::now() + Duration::from_secs(60);
             loop {
                 match UnixStream::connect(p) {
-                    Ok(s) => break Out::Sock(s),
+                    Ok(s) => break Out::Sock(sockbuf(s)?),
                     Err(e) if Instant::now() > end => return Err(e),
                     Err(_) => std::thread::sleep(Duration::from_millis(5)),
                 }
@@ -94,7 +104,7 @@ fn sink(size: usize, n: usize, result: &str, socket: Option<&str>, topic: &str) 
         Some(p) => {
             let _ = std::fs::remove_file(p);
             let l = UnixListener::bind(p)?;
-            In::Sock(l.accept()?.0)
+            In::Sock(sockbuf(l.accept()?.0)?)
         }
         None => In::Bus(serveslot_sdk::Client::from_env()?.subscriber(topic)?),
     };

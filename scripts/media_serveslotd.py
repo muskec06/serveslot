@@ -53,6 +53,13 @@ def build():
     return ROOT / "target/static" / dc.TARGET / "release"
 
 
+def build_stage():
+    """macOS: serveslotd and serveslot-stage, dynamically linked (large_records.py)."""
+    subprocess.run(["cargo", "build", "-q", "--release", "-p", "serveslotd", "-p", "serveslot-stage"],
+                   check=True, cwd=ROOT)
+    return ROOT / "target/release"
+
+
 def cpu_secs(pid):
     """User + system CPU seconds of a running process."""
     if DARWIN:
