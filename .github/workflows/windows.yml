@@ -25,7 +25,7 @@ jobs:
         run: cargo test -p serveslot-proto -p serveslot-sdk -- --nocapture
       - name: Test runtime (core, serveslotd, embedded)
         shell: bash
-        run: cargo test -p serveslot-core -p serveslotd -p serveslot -- --nocapture
+        run: cargo test --no-fail-fast -p serveslot-core -p serveslotd -p serveslot -- --nocapture
       - name: Build probe (each crate, errors as annotations)
         if: always()
         continue-on-error: true

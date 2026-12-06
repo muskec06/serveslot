@@ -47,7 +47,10 @@ fn main() -> std::io::Result<()> {
         .cloned();
 
     let exe = std::env::current_exe()?;
-    let relay = exe.with_file_name("serveslot-demo-relay");
+    let relay = exe.with_file_name(format!(
+        "serveslot-demo-relay{}",
+        std::env::consts::EXE_SUFFIX
+    ));
     let dir = std::env::temp_dir().join(format!("serveslot-frames-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("slots/relay"))?;
