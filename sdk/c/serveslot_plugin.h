@@ -382,8 +382,15 @@ static int ssp__error(ssp__dec *d) {
 
 int ssp_init(ssp_client *c) {
     memset(c, 0, sizeof *c);
+#ifdef _WIN32
+    /* getenv is deprecated by the MSVC runtime. */
+    char fd[32];
+    DWORD got = GetEnvironmentVariableA("SERVESLOT_CONTROL_FD", fd, sizeof fd);
+    if (got == 0 || got >= sizeof fd) { errno = ENOTCONN; return -1; }
+#else
     const char *fd = getenv("SERVESLOT_CONTROL_FD");
     if (!fd) { errno = ENOTCONN; return -1; }
+#endif
     c->sock = (ssp_handle)strtoll(fd, NULL, 10);
 #ifdef SO_NOSIGPIPE
     { int one = 1; setsockopt(c->sock, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one); }

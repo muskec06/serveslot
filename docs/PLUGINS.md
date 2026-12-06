@@ -69,6 +69,14 @@ so on a lossless topic they read lossy. A Python plugin keeps its script
 and `serveslot_plugin.py` in its own slot folder: the sandbox lets a plugin
 read its folder, not the rest of the file system.
 
+On Windows the C header builds with clang (`clang -fms-runtime-lib=static
+-I sdk/c ...`; cl.exe lacks the `__atomic` builtins), and device or socket
+values are `HANDLE`s (`ssp_handle`). Windows starts no script by its `#!`
+line: a Python plugin's `exec` is the interpreter (`python.exe`), its
+first argument the script (`"${SLOT_DIR}/relay.py"`), and `needs.read`
+lists the Python installation (`sys.base_prefix`) so the AppContainer can
+load it. `ssp_connect` / `Client.connect` are not available on Windows yet.
+
 ## Four languages in one chain
 
 A Rust source, a C relay, a Python relay and a Rust sink (the sink checks
