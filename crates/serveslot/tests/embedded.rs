@@ -30,6 +30,17 @@ fn relay_slot(d: &Path, crash_after: u64) {
 }
 
 /// Running and not a zombie.
+#[cfg(windows)]
+fn alive(pid: u32) -> bool {
+    let out = Command::new("tasklist")
+        .args(["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"])
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&out.stdout).contains(&format!("\"{pid}\""))
+}
+
+/// Running and not a zombie.
+#[cfg(unix)]
 fn alive(pid: u32) -> bool {
     if cfg!(target_os = "linux") {
         return match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
@@ -180,6 +191,7 @@ fn c_abi_round_trip() {
 /// skipped with a message otherwise). The C side also sees a plugin crash,
 /// the restart and the exit code through `serveslot_next_event`.
 #[test]
+#[cfg(unix)] // the C SDK on Windows: faz-3/05b
 fn c_program_uses_the_abi() {
     if !Command::new("sh")
         .args(["-c", "command -v cc"])

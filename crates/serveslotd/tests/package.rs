@@ -2,6 +2,7 @@
 //! (faz-1/06a): keygen, pack (signed), inspect, install into a slots root
 //! watched by a running `serveslotd run`; a crashing version is rolled back
 //! to the previous one, a healthy one passes probation.
+#![cfg(unix)] // installed slots and the service on Windows: faz-3/06
 
 use std::fs;
 use std::path::{Path, PathBuf};

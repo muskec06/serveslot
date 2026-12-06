@@ -2,6 +2,7 @@
 //! Seatbelt): what a plugin did not declare is refused, what it declared
 //! works. Assertions that need a system feature are skipped (with a note)
 //! where it is missing, e.g. under qemu-user.
+#![cfg(unix)] // Windows sandbox (AppContainer): faz-3/04
 
 use std::fs;
 use std::path::{Path, PathBuf};

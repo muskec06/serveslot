@@ -16,3 +16,4 @@ crate-type = ["rlib", "cdylib", "staticlib"]
 [dependencies]
 serveslot-core.workspace = true
 serveslot-sdk.workspace = true
+serveslot-proto.workspace = true

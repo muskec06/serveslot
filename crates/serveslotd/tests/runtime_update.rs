@@ -6,6 +6,7 @@
 //! back when it is started again. The plugin gap of the healthy update
 //! (last heartbeat of the old plugin process to the first of the new one)
 //! is printed as `MEASURE`.
+#![cfg(unix)] // the runtime update on Windows goes through the service: faz-3/06
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;

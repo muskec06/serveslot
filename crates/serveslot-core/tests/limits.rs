@@ -2,6 +2,7 @@
 //! restarted alone; one under its limit keeps running. Linux without a
 //! delegated cgroup uses RLIMIT_DATA (the allocation fails); macOS kills
 //! the plugin from the runtime's footprint check (`OutOfMemory`).
+#![cfg(unix)] // Windows limits (Job object): faz-3/05
 
 use std::fs;
 use std::path::Path;

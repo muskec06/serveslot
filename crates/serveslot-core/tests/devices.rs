@@ -2,6 +2,7 @@
 //! reachable. Uses the fake device provider (pty serial, in-memory I2C/GPIO).
 
 use std::fs;
+#[cfg(unix)]
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -69,6 +70,7 @@ fn wait_log(sup: &mut Supervisor, name: &str, needle: &str) -> String {
 const SERIAL: &str = "[needs]\nserial = [{ path = \"/dev/ttyFAKE0\", baud = 9600 }]\n";
 
 #[test]
+#[cfg(unix)] // pty serial ports and uids are Unix-only
 fn declared_serial_port_works_through_its_fd_only() {
     let d = tmp("serial");
     let fake = FakeDevices::new();
@@ -95,6 +97,7 @@ fn declared_serial_port_works_through_its_fd_only() {
 }
 
 #[test]
+#[cfg(unix)] // pty serial ports and uids are Unix-only
 fn undeclared_device_is_unreachable() {
     let d = tmp("deny");
     let fake = FakeDevices::new();
@@ -125,6 +128,7 @@ fn undeclared_device_is_unreachable() {
 }
 
 #[test]
+#[cfg(unix)] // pty serial ports and uids are Unix-only
 fn two_plugins_claiming_one_port_do_not_start() {
     let d = tmp("conflict");
     let fake = FakeDevices::new();
@@ -207,6 +211,7 @@ fn fake_gpio_lines() {
 }
 
 #[test]
+#[cfg(unix)] // pty serial ports and uids are Unix-only
 fn plugins_run_as_nobody_with_private_dev() {
     let d = tmp("nobody");
     // nobody must be able to reach the executable (CI homes are 0750).

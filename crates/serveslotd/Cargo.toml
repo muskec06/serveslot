@@ -13,5 +13,7 @@ workspace = true
 [dependencies]
 serveslot-core.workspace = true
 serveslot-sdk.workspace = true
-libc = "0.2"
 signal-hook = { version = "0.4.6", default-features = false }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

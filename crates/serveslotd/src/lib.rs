@@ -2,9 +2,17 @@
 //! `serveslot-core`. Everything `serveslotd run` does is
 //! here so it can be tested in-process.
 
+#[cfg(unix)]
 pub mod launchd;
 pub mod package;
+#[cfg(unix)]
 pub mod systemd;
+// Windows: no systemd or syslog; the Windows service comes with faz-3/06.
+#[cfg(windows)]
+#[path = "service_none.rs"]
+pub mod systemd;
+#[cfg(windows)]
+pub use systemd as launchd;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,7 +22,11 @@ pub use serveslot_core::supervisor::{Config, State, Status, Supervisor};
 use serveslot_core::{install, manifest, selfupdate};
 
 /// Default state folder on servers.
+#[cfg(unix)]
 pub const DEFAULT_STATE_DIR: &str = "/var/lib/serveslot/state";
+/// Default state folder on Windows (machine-wide program data).
+#[cfg(windows)]
+pub const DEFAULT_STATE_DIR: &str = r"C:\ProgramData\Serveslot\state";
 /// Supervisor poll interval.
 pub const TICK: Duration = Duration::from_millis(50);
 /// How often installed slots are checked for a new `current` version.
@@ -166,10 +178,21 @@ pub fn run_with_runtime(
 
 /// Replaces this process by `bin` with the same arguments (pid kept).
 /// Returns only on failure, with the error text.
+#[cfg(unix)]
 fn exec_self(bin: &Path) -> String {
     use std::os::unix::process::CommandExt;
     let err = std::process::Command::new(bin)
         .args(std::env::args_os().skip(1))
         .exec();
     err.to_string()
+}
+
+/// Windows cannot replace a running process image; the runtime's own
+/// update there goes through the Windows service (faz-3/06).
+#[cfg(windows)]
+fn exec_self(bin: &Path) -> String {
+    format!(
+        "cannot switch to {}: replacing the running runtime is not supported on Windows yet",
+        bin.display()
+    )
 }

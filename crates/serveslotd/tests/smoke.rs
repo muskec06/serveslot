@@ -93,6 +93,17 @@ fn report(file: &Path) -> Option<(u32, u64)> {
 }
 
 /// Running and not a zombie.
+#[cfg(windows)]
+fn alive(pid: u32) -> bool {
+    let out = Command::new("tasklist")
+        .args(["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"])
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&out.stdout).contains(&format!("\"{pid}\""))
+}
+
+/// Running and not a zombie.
+#[cfg(unix)]
 fn alive(pid: u32) -> bool {
     if cfg!(target_os = "linux") {
         return match fs::read_to_string(format!("/proc/{pid}/stat")) {
@@ -109,11 +120,16 @@ fn alive(pid: u32) -> bool {
     !stat.is_empty() && !stat.starts_with('Z')
 }
 
+/// Kills `pid` at once (SIGKILL; Windows: TerminateProcess).
 fn kill9(pid: u32) {
-    let ok = Command::new("kill")
-        .args(["-9", &pid.to_string()])
-        .status()
-        .unwrap();
+    let ok = if cfg!(windows) {
+        Command::new("taskkill")
+            .args(["/F", "/PID", &pid.to_string()])
+            .status()
+    } else {
+        Command::new("kill").args(["-9", &pid.to_string()]).status()
+    }
+    .unwrap();
     assert!(ok.success());
 }
 
@@ -198,12 +214,7 @@ fn line_sink_gets_plugin_lines_live() {
 
     let extra = d.join("extra");
     fs::create_dir_all(extra.join("late")).unwrap();
-    fs::write(
-        extra.join("late").join("slot.toml"),
-        "name = \"late\"\nversion = \"1\"\nexec = \"/bin/sh\"\n\
-         args = [\"-c\", \"echo late started; exec sleep 30\"]\n",
-    )
-    .unwrap();
+    fs::write(extra.join("late").join("slot.toml"), late_manifest()).unwrap();
     let late = serveslot_core::manifest::check_dir(&extra).loaded.remove(0);
     sup.add(late).expect("add");
     wait(
@@ -243,4 +254,22 @@ fn cli_check_and_version() {
     let out = Command::new(SERVESLOTD).arg("--version").output().unwrap();
     assert!(String::from_utf8_lossy(&out.stdout).starts_with("serveslotd "));
     let _ = fs::remove_dir_all(&d);
+}
+
+/// A shell plugin that prints one line and keeps running.
+#[cfg(unix)]
+fn late_manifest() -> String {
+    "name = \"late\"\nversion = \"1\"\nexec = \"/bin/sh\"\n\
+     args = [\"-c\", \"echo late started; exec sleep 30\"]\n"
+        .into()
+}
+
+#[cfg(windows)]
+fn late_manifest() -> String {
+    let cmd = Path::new(&std::env::var_os("SystemRoot").unwrap()).join(r"System32\cmd.exe");
+    format!(
+        "name = \"late\"\nversion = \"1\"\nexec = {:?}\n\
+         args = [\"/c\", \"echo late started& ping -n 30 127.0.0.1 >nul\"]\n",
+        cmd.display().to_string()
+    )
 }

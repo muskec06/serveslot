@@ -1,6 +1,7 @@
 //! The C and Python SDKs against the runtime and the Rust SDK on one topic:
 //! a Rust publisher feeds a C and a Python subscriber, then C and Python
 //! publish to each other. Skips when `cc` or `python3` is missing.
+#![cfg(unix)] // C and Python SDKs on Windows: faz-3/05b
 
 use std::fs;
 use std::path::{Path, PathBuf};

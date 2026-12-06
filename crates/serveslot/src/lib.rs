@@ -21,7 +21,6 @@ pub mod ffi;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
-use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
@@ -31,6 +30,7 @@ use std::time::{Duration, Instant};
 
 pub use serveslot_core::supervisor::{Config, Exit, RunAs, State, Status};
 use serveslot_core::{manifest, supervisor::Supervisor};
+use serveslot_proto::os::OwnedFd;
 pub use serveslot_sdk::{Publisher, Subscriber, TopicInfo};
 
 /// Something that happened to a plugin.

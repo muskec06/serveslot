@@ -1659,6 +1659,7 @@ name = "serveslot"
 version = "0.0.1"
 dependencies = [
  "serveslot-core",
+ "serveslot-proto",
  "serveslot-sdk",
 ]
 
