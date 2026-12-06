@@ -1,0 +1,45 @@
+# Windows (faz-3): probes the whole workspace on windows-2025 and reports
+# every compile error as an annotation (faz-3/01). Crates are ported step by
+# step; tests are added here as they start to build.
+name: windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustc -Vv
+          cmd //c ver
+      - name: Build probe (each crate, errors as annotations)
+        continue-on-error: true
+        shell: bash
+        run: python scripts/ci_build.py --out windows-build.json
+      - name: Machine
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os, platform, subprocess
+          d = json.load(open("windows-build.json"))
+          d["machine"].update({"version": platform.version(), "cpus": os.cpu_count(),
+                               "cpu": platform.processor(),
+                               "rustc": subprocess.run(["rustc", "-V"], capture_output=True, text=True).stdout.strip()})
+          d["run"] = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+          json.dump(d, open("windows-build.json", "w"), indent=1)
+          PY
+          cat windows-build.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-build
+          path: windows-build.json
