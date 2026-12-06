@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-3/02b Windows Rust SDK.
-**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-3/02c Windows çekirdekte süreç başlatma.
+**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-06 faz-2 faz sonu](reports/2026-12-06-faz-2-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032)
 
@@ -24,7 +24,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | --- | --- | --- |
 | [01-windows-ortam](steps/faz-3/01-windows-ortam.md) | tamam | 3d34fd9 |
 | [02a-windows-kontrol-kanali-handle](steps/faz-3/02a-windows-kontrol-kanali-handle.md) | tamam | 9c7e66d |
-| [02b-windows-sdk](steps/faz-3/02b-windows-sdk.md) | bekliyor | |
+| [02b-windows-sdk](steps/faz-3/02b-windows-sdk.md) | tamam | HASH |
 | [02c-windows-cekirdek-surec](steps/faz-3/02c-windows-cekirdek-surec.md) | bekliyor | |
 | [03-windows-uyandirma](steps/faz-3/03-windows-uyandirma.md) | bekliyor | |
 | [04-windows-sandbox](steps/faz-3/04-windows-sandbox.md) | bekliyor | |
@@ -44,6 +44,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Devir notları (son 3)
 
+### faz-3/02b-windows-sdk — tamam (HASH)
+- Ne var: sdk map.rs (`map`/`unmap` mmap|MapViewOfFile, `inherited_fd(i64)` fd|handle), sys.rs (`write`/`read`/`packet_call`), client/ring/devices `serveslot_proto::os`; proto `platform::packet_pair` (Windows mesaj kipli boru); Windows'ta `Client::connect` Unsupported
+- Sonraki adımın kullanacağı: 02c sahte cihaz kanalı için Windows'ta `platform::packet_pair`; eklentiye `SERVESLOT_CONTROL_FD`=handle değeri (onluk)
+- Çalıştır: Actions "windows" (`cargo test -p serveslot-proto -p serveslot-sdk`)
+- Ölçüm: Windows Server 2025: proto 10/10, sdk 12/12 + doctest (run 47646110402); Linux A/B (Xeon VM) fanout K=4 ve medya hattı ±%5 içinde (en büyük −3.8 %; results/2026-12-06-x86-ab-windows-sdk.json)
+- Karar: —
+- Açık: aracılı TCP (`connect`) Windows'ta WSADuplicateSocketW ister (02c)
+
 ### faz-3/02a-windows-kontrol-kanali-handle — tamam (9c7e66d)
 - Ne var: proto/src/os.rs (`OwnedFd`/`BorrowedFd`/`AsFd` Unix'te std, Windows'ta handle); proto/platform/windows.rs (`control_pair` adlandırılmış boru + istemci pid denetimi, `shared_memory(_ro)` bölüm + FILE_MAP_READ, `set_peer`/`forget_peer`/`duplicate_for`/`received_handle`, `wait` geçici yoklama); wire.rs Windows çerçevesi (mesaj + u8 sayı + u64 handle'lar)
 - Sonraki adımın kullanacağı: `serveslot_proto::os::*` (sdk/core `std::os::fd` yerine); 02c her eklenti kanalı için `platform::set_peer(sock, süreç)` ve kapanışta `forget_peer`
@@ -59,11 +67,3 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm: Windows Server 2025 (10.0.26100, 4 vCPU AMD): 7/7 crate proto'nun açık "desteklenmiyor" hatasında duruyor (results/2026-12-06-x86-windows-ortam.json)
 - Karar: D-034 (handle çoğaltma, adlandırılmış boru kontrol kanalı, windows-sys)
 - Açık: soket aracılığı (`Connect`) WSADuplicateSocketW ister; gpio Windows'ta yok
-
-### faz-2/08-faz2-kapisi — tamam (deeccc2)
-- Ne var: scripts/gate_faz2.py (9 ölçüt, macOS; launchd_check sudo ile); macos.yml `gate` işi (`inputs.job`: bench|gate|both); large_records.py ve media_serveslotd.py macOS'ta; serveslot-stage `SERVESLOT_BENCH_SOCKBUF`; docs/steps/faz-3/01–08; rapor docs/reports/2026-12-06-faz-2-faz-sonu.md
-- Sonraki adımın kullanacağı: macos.yml (windows.yml şablonu), scripts/ci_build.py, gate_faz2.py (gate_faz3 şablonu)
-- Çalıştır: `gh api -X POST repos/muskec06/serveslot/actions/workflows/macos.yml/dispatches -f ref=<dal> -f 'inputs[job]=gate'`; Linux: `sudo python3 scripts/gate_faz1.py`
-- Ölçüm: macOS (Apple M1 Virtual) gate_faz2 9/9: kayıpsız konu vs soket (4 MiB) 1.9–3.6×, medya CPU 15.7 vs 19.2 ms; Linux (Xeon VM) gate_faz1 9/9 (results/2026-12-06-*-gate-*.json)
-- Karar: D-032 (kapı geçti), D-033 (kullanıcı: devam, Faz 3 Windows, GitHub Actions)
-- Açık: Linux sdks testi bir kez yük altında 60 s zaman aşımı (tekrarda 6/6 geçti)
