@@ -1,0 +1,449 @@
+{
+ "machine": {
+  "system": "Windows",
+  "release": "2025Server",
+  "arch": "AMD64",
+  "version": "10.0.26100",
+  "cpus": 4,
+  "cpu": "AMD64 Family 26 Model 2 Stepping 1, AuthenticAMD",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+ },
+ "crates": {
+  "serveslot-proto": {
+   "ok": false,
+   "errors": [
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\platform\\mod.rs",
+     "line": 27,
+     "code": null,
+     "message": "serveslot: this operating system is not supported yet (Linux and macOS only)"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\platform\\mod.rs",
+     "line": 27,
+     "code": null,
+     "message": "serveslot: this operating system is not supported yet (Linux and macOS only)"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 9,
+     "code": "E0432",
+     "message": "unresolved import `std::os::fd`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 9,
+     "code": "E0432",
+     "message": "unresolved import `std::os::fd`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 12,
+     "code": "E0432",
+     "message": "unresolved imports `rustix::net::RecvAncillaryBuffer`, `rustix::net::RecvAncillaryMessage`, `rustix::net::SendAncillaryBuffer`, `rustix::net::SendAncillaryMessage`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 12,
+     "code": "E0432",
+     "message": "unresolved imports `rustix::net::RecvAncillaryBuffer`, `rustix::net::RecvAncillaryMessage`, `rustix::net::SendAncillaryBuffer`, `rustix::net::SendAncillaryMessage`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 29,
+     "code": "E0433",
+     "message": "cannot find `cmsg_space` in `rustix`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 29,
+     "code": "E0433",
+     "message": "cannot find `cmsg_space` in `rustix`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 71,
+     "code": "E0433",
+     "message": "cannot find `cmsg_space` in `rustix`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 71,
+     "code": "E0433",
+     "message": "cannot find `cmsg_space` in `rustix`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 35,
+     "code": "E0425",
+     "message": "cannot find function `sendmsg` in module `rustix::net`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 35,
+     "code": "E0425",
+     "message": "cannot find function `sendmsg` in module `rustix::net`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 74,
+     "code": "E0425",
+     "message": "cannot find function `recvmsg` in module `rustix::net`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 74,
+     "code": "E0425",
+     "message": "cannot find function `recvmsg` in module `rustix::net`"
+    }
+   ],
+   "stderr_tail": "    Updating crates.io index\n Downloading crates ...\n  Downloaded errno v0.3.15\n  Downloaded bitflags v2.13.2\n  Downloaded windows-link v0.2.1\n  Downloaded rustix v1.1.6\n  Downloaded windows-sys v0.61.2\n   Compiling windows-link v0.2.1\n   Compiling rustix v1.1.6\n   Compiling bitflags v2.13.2\n   Compiling windows-sys v0.61.2\n   Compiling errno v0.3.15\n   Compiling serveslot-proto v0.0.1 (D:\\a\\serveslot\\serveslot\\crates\\serveslot-proto)\nerror: could not compile `serveslot-proto` (lib) due to 7 previous errors\nwarning: build failed, waiting for other jobs to finish...\nerror: could not compile `serveslot-proto` (lib test) due to 7 previous errors\n"
+  },
+  "serveslot-sdk": {
+   "ok": false,
+   "errors": [
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\platform\\mod.rs",
+     "line": 27,
+     "code": null,
+     "message": "serveslot: this operating system is not supported yet (Linux and macOS only)"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 9,
+     "code": "E0432",
+     "message": "unresolved import `std::os::fd`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 12,
+     "code": "E0432",
+     "message": "unresolved imports `rustix::net::RecvAncillaryBuffer`, `rustix::net::RecvAncillaryMessage`, `rustix::net::SendAncillaryBuffer`, `rustix::net::SendAncillaryMessage`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 29,
+     "code": "E0433",
+     "message": "cannot find `cmsg_space` in `rustix`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 71,
+     "code": "E0433",
+     "message": "cannot find `cmsg_space` in `rustix`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 35,
+     "code": "E0425",
+     "message": "cannot find function `sendmsg` in module `rustix::net`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 74,
+     "code": "E0425",
+     "message": "cannot find function `recvmsg` in module `rustix::net`"
+    }
+   ],
+   "stderr_tail": "   Compiling rustix v1.1.6\n   Compiling serveslot-proto v0.0.1 (D:\\a\\serveslot\\serveslot\\crates\\serveslot-proto)\nerror: could not compile `serveslot-proto` (lib) due to 7 previous errors\nwarning: build failed, waiting for other jobs to finish...\n"
+  },
+  "serveslot-core": {
+   "ok": false,
+   "errors": [
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\platform\\mod.rs",
+     "line": 27,
+     "code": null,
+     "message": "serveslot: this operating system is not supported yet (Linux and macOS only)"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 9,
+     "code": "E0432",
+     "message": "unresolved import `std::os::fd`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 12,
+     "code": "E0432",
+     "message": "unresolved imports `rustix::net::RecvAncillaryBuffer`, `rustix::net::RecvAncillaryMessage`, `rustix::net::SendAncillaryBuffer`, `rustix::net::SendAncillaryMessage`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 29,
+     "code": "E0433",
+     "message": "cannot find `cmsg_space` in `rustix`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 71,
+     "code": "E0433",
+     "message": "cannot find `cmsg_space` in `rustix`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 35,
+     "code": "E0425",
+     "message": "cannot find function `sendmsg` in module `rustix::net`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 74,
+     "code": "E0425",
+     "message": "cannot find function `recvmsg` in module `rustix::net`"
+    }
+   ],
+   "stderr_tail": " Downloading crates ...\n  Downloaded toml_parser v1.1.7+spec-1.1.0\n  Downloaded proc-macro2 v1.0.107\n  Downloaded serde_derive v1.0.229\n  Downloaded serde_spanned v1.1.3\n  Downloaded signal-hook-registry v1.4.8\n  Downloaded toml_datetime v1.1.3+spec-1.1.0\n  Downloaded quote v1.0.47\n  Downloaded signal-hook v0.4.6\n  Downloaded unicode-ident v1.0.27\n  Downloaded serde_core v1.0.229\n  Downloaded toml v1.2.3+spec-1.1.0\n  Downloaded serde v1.0.229\n  Downloaded ed25519-compact v2.6.1\n  Downloaded winnow v1.0.5\n  Downloaded syn v3.0.10\n  Downloaded libc v0.2.191\n   Compiling serde_core v1.0.229\n   Compiling proc-macro2 v1.0.107\n   Compiling quote v1.0.47\n   Compiling errno v0.3.15\n   Compiling unicode-ident v1.0.27\n   Compiling rustix v1.1.6\n   Compiling libc v0.2.191\n   Compiling syn v3.0.10\n   Compiling winnow v1.0.5\n   Compiling signal-hook v0.4.6\n   Compiling serde v1.0.229\n   Compiling toml_parser v1.1.7+spec-1.1.0\n   Compiling signal-hook-registry v1.4.8\n   Compiling serveslot-proto v0.0.1 (D:\\a\\serveslot\\serveslot\\crates\\serveslot-proto)\nerror: could not compile `serveslot-proto` (lib) due to 7 previous errors\nwarning: build failed, waiting for other jobs to finish...\n"
+  },
+  "serveslotd": {
+   "ok": false,
+   "errors": [
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\platform\\mod.rs",
+     "line": 27,
+     "code": null,
+     "message": "serveslot: this operating system is not supported yet (Linux and macOS only)"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 9,
+     "code": "E0432",
+     "message": "unresolved import `std::os::fd`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 12,
+     "code": "E0432",
+     "message": "unresolved imports `rustix::net::RecvAncillaryBuffer`, `rustix::net::RecvAncillaryMessage`, `rustix::net::SendAncillaryBuffer`, `rustix::net::SendAncillaryMessage`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 29,
+     "code": "E0433",
+     "message": "cannot find `cmsg_space` in `rustix`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 71,
+     "code": "E0433",
+     "message": "cannot find `cmsg_space` in `rustix`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 35,
+     "code": "E0425",
+     "message": "cannot find function `sendmsg` in module `rustix::net`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 74,
+     "code": "E0425",
+     "message": "cannot find function `recvmsg` in module `rustix::net`"
+    }
+   ],
+   "stderr_tail": "   Compiling serde_derive v1.0.229\n   Compiling serveslot-proto v0.0.1 (D:\\a\\serveslot\\serveslot\\crates\\serveslot-proto)\n   Compiling toml_datetime v1.1.3+spec-1.1.0\n   Compiling serde_spanned v1.1.3\nerror: could not compile `serveslot-proto` (lib) due to 7 previous errors\nwarning: build failed, waiting for other jobs to finish...\n"
+  },
+  "serveslot": {
+   "ok": false,
+   "errors": [
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\platform\\mod.rs",
+     "line": 27,
+     "code": null,
+     "message": "serveslot: this operating system is not supported yet (Linux and macOS only)"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 9,
+     "code": "E0432",
+     "message": "unresolved import `std::os::fd`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 12,
+     "code": "E0432",
+     "message": "unresolved imports `rustix::net::RecvAncillaryBuffer`, `rustix::net::RecvAncillaryMessage`, `rustix::net::SendAncillaryBuffer`, `rustix::net::SendAncillaryMessage`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 29,
+     "code": "E0433",
+     "message": "cannot find `cmsg_space` in `rustix`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 71,
+     "code": "E0433",
+     "message": "cannot find `cmsg_space` in `rustix`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 35,
+     "code": "E0425",
+     "message": "cannot find function `sendmsg` in module `rustix::net`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 74,
+     "code": "E0425",
+     "message": "cannot find function `recvmsg` in module `rustix::net`"
+    }
+   ],
+   "stderr_tail": "   Compiling serveslot-proto v0.0.1 (D:\\a\\serveslot\\serveslot\\crates\\serveslot-proto)\n   Compiling serde v1.0.229\n   Compiling signal-hook v0.4.6\n   Compiling toml v1.2.3+spec-1.1.0\nerror: could not compile `serveslot-proto` (lib) due to 7 previous errors\nwarning: build failed, waiting for other jobs to finish...\n"
+  },
+  "serveslot-bench": {
+   "ok": false,
+   "errors": [
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\platform\\mod.rs",
+     "line": 27,
+     "code": null,
+     "message": "serveslot: this operating system is not supported yet (Linux and macOS only)"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 9,
+     "code": "E0432",
+     "message": "unresolved import `std::os::fd`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 12,
+     "code": "E0432",
+     "message": "unresolved imports `rustix::net::RecvAncillaryBuffer`, `rustix::net::RecvAncillaryMessage`, `rustix::net::SendAncillaryBuffer`, `rustix::net::SendAncillaryMessage`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 29,
+     "code": "E0433",
+     "message": "cannot find `cmsg_space` in `rustix`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 71,
+     "code": "E0433",
+     "message": "cannot find `cmsg_space` in `rustix`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 35,
+     "code": "E0425",
+     "message": "cannot find function `sendmsg` in module `rustix::net`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 74,
+     "code": "E0425",
+     "message": "cannot find function `recvmsg` in module `rustix::net`"
+    }
+   ],
+   "stderr_tail": "v0.136.7\n   Compiling atomic-waker v1.1.2\n   Compiling io-lifetimes v3.0.2\n   Compiling multiversion_no_op v1.0.0\n   Compiling winnow v0.7.15\n   Compiling core_detect v1.0.0\n   Compiling rand_core v0.10.1\n   Compiling io-lifetimes v2.0.4\n   Compiling try-lock v0.2.5\n   Compiling scopeguard v1.2.0\n   Compiling simdutf8 v0.1.5\n   Compiling want v0.3.2\n   Compiling h2 v0.4.21\n   Compiling wat v1.264.0\n   Compiling icu_properties v2.4.0\n   Compiling icu_normalizer v2.4.0\n   Compiling rayon v1.12.0\n   Compiling witx v0.9.1\n   Compiling proc-macro-utils v0.10.0\n   Compiling itertools v0.15.0\n   Compiling wasmtime-internal-jit-icache-coherence v49.0.7\n   Compiling toml_datetime v0.7.5+spec-1.1.0\n   Compiling wiggle-macro v49.0.7\n   Compiling prettyplease v0.2.37\n   Compiling sync_wrapper v1.0.2\n   Compiling cbindgen v0.29.3\n   Compiling fastrand v2.5.0\n   Compiling tower-layer v0.3.3\n   Compiling io-extras v0.19.1\n   Compiling httpdate v1.0.3\n   Compiling tempfile v3.27.0\n   Compiling hyper v1.13.0\n   Compiling prost-derive v0.14.6\n   Compiling toml_edit v0.25.21+spec-1.1.0\n   Compiling toml v0.9.12+spec-1.1.0\n   Compiling manyhow-macros v0.11.4\n   Compiling wiggle-generate v49.0.7\n   Compiling idna_adapter v1.2.2\n   Compiling http-body-util v0.1.5\n   Compiling futures-io v0.3.34\n   Compiling mime v0.3.18\n   Compiling cap-primitives v4.0.3\n   Compiling regex-syntax v0.8.12\n   Compiling cpufeatures v0.3.1\n   Compiling chacha20 v0.10.2\n   Compiling regex-automata v0.4.19\n   Compiling axum-core v0.5.6\n   Compiling futures v0.3.34\n   Compiling fs-set-times v0.20.4\n   Compiling idna v1.1.0\n   Compiling rmp v0.8.15\n   Compiling manyhow v0.11.4\n   Compiling prost v0.14.6\n   Compiling hyper-util v0.1.21\n   Compiling proc-macro-crate v3.5.0\n   Compiling tower v0.5.3\n   Compiling serveslot-proto v0.0.1 (D:\\a\\serveslot\\serveslot\\crates\\serveslot-proto)\nerror: could not compile `serveslot-proto` (lib) due to 7 previous errors\nwarning: build failed, waiting for other jobs to finish...\n"
+  },
+  "serveslot-stage": {
+   "ok": false,
+   "errors": [
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\platform\\mod.rs",
+     "line": 27,
+     "code": null,
+     "message": "serveslot: this operating system is not supported yet (Linux and macOS only)"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 9,
+     "code": "E0432",
+     "message": "unresolved import `std::os::fd`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 12,
+     "code": "E0432",
+     "message": "unresolved imports `rustix::net::RecvAncillaryBuffer`, `rustix::net::RecvAncillaryMessage`, `rustix::net::SendAncillaryBuffer`, `rustix::net::SendAncillaryMessage`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 29,
+     "code": "E0433",
+     "message": "cannot find `cmsg_space` in `rustix`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 71,
+     "code": "E0433",
+     "message": "cannot find `cmsg_space` in `rustix`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 35,
+     "code": "E0425",
+     "message": "cannot find function `sendmsg` in module `rustix::net`"
+    },
+    {
+     "package": "serveslot-proto",
+     "file": "crates\\serveslot-proto\\src\\wire.rs",
+     "line": 74,
+     "code": "E0425",
+     "message": "cannot find function `recvmsg` in module `rustix::net`"
+    }
+   ],
+   "stderr_tail": "   Compiling serveslot-proto v0.0.1 (D:\\a\\serveslot\\serveslot\\crates\\serveslot-proto)\n   Compiling ed25519-compact v2.6.1\nerror: could not compile `serveslot-proto` (lib) due to 7 previous errors\nwarning: build failed, waiting for other jobs to finish...\n"
+  }
+ },
+ "all_ok": false,
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47639619573"
+}

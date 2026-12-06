@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-3/01 Windows deneme ortamı.
-**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-3/02a Windows kontrol kanalı ve handle geçişi.
+**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-06 faz-2 faz sonu](reports/2026-12-06-faz-2-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032)
 
@@ -22,7 +22,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 | Adım | Durum | Commit |
 | --- | --- | --- |
-| [01-windows-ortam](steps/faz-3/01-windows-ortam.md) | bekliyor | |
+| [01-windows-ortam](steps/faz-3/01-windows-ortam.md) | tamam | HASH |
 | [02a-windows-kontrol-kanali-handle](steps/faz-3/02a-windows-kontrol-kanali-handle.md) | bekliyor | |
 | [02b-windows-cekirdek-surec](steps/faz-3/02b-windows-cekirdek-surec.md) | bekliyor | |
 | [03-windows-uyandirma](steps/faz-3/03-windows-uyandirma.md) | bekliyor | |
@@ -42,6 +42,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Seatbelt'te kök dizin (`/`) okunamazsa her program dyld'de SIGABRT ile, çıktısız ölür; /private/var/db ve /private/preboot eklemek çözmez, `(literal "/")` çözer (CI ikiye bölme, results/2026-12-05-arm64-macos-sandbox.json)
 
 ## Devir notları (son 3)
+
+### faz-3/01-windows-ortam — tamam (HASH)
+- Ne var: .github/workflows/windows.yml (windows-2025, ci_build.py ile crate başına derleme, makine bilgisi); docs/plans/windows-kirilma.md (envanter + yetki=handle tasarımı)
+- Sonraki adımın kullanacağı: windows.yml (testler buraya eklenir); yerelde `cargo check --target x86_64-pc-windows-msvc -p <crate>`
+- Çalıştır: `gh api -X POST repos/muskec06/serveslot/actions/workflows/windows.yml/dispatches -f ref=<dal>`
+- Ölçüm: Windows Server 2025 (10.0.26100, 4 vCPU AMD): 7/7 crate proto'nun açık "desteklenmiyor" hatasında duruyor (results/2026-12-06-x86-windows-ortam.json)
+- Karar: D-034 (handle çoğaltma, adlandırılmış boru kontrol kanalı, windows-sys)
+- Açık: soket aracılığı (`Connect`) WSADuplicateSocketW ister; gpio Windows'ta yok
 
 ### faz-2/08-faz2-kapisi — tamam (deeccc2)
 - Ne var: scripts/gate_faz2.py (9 ölçüt, macOS; launchd_check sudo ile); macos.yml `gate` işi (`inputs.job`: bench|gate|both); large_records.py ve media_serveslotd.py macOS'ta; serveslot-stage `SERVESLOT_BENCH_SOCKBUF`; docs/steps/faz-3/01–08; rapor docs/reports/2026-12-06-faz-2-faz-sonu.md
