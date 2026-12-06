@@ -24,7 +24,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | --- | --- | --- |
 | [01-windows-ortam](steps/faz-3/01-windows-ortam.md) | tamam | 3d34fd9 |
 | [02a-windows-kontrol-kanali-handle](steps/faz-3/02a-windows-kontrol-kanali-handle.md) | tamam | 9c7e66d |
-| [02b-windows-sdk](steps/faz-3/02b-windows-sdk.md) | tamam | HASH |
+| [02b-windows-sdk](steps/faz-3/02b-windows-sdk.md) | tamam | 51623c0 |
 | [02c-windows-cekirdek-surec](steps/faz-3/02c-windows-cekirdek-surec.md) | bekliyor | |
 | [03-windows-uyandirma](steps/faz-3/03-windows-uyandirma.md) | bekliyor | |
 | [04-windows-sandbox](steps/faz-3/04-windows-sandbox.md) | bekliyor | |
@@ -44,7 +44,7 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Devir notları (son 3)
 
-### faz-3/02b-windows-sdk — tamam (HASH)
+### faz-3/02b-windows-sdk — tamam (51623c0)
 - Ne var: sdk map.rs (`map`/`unmap` mmap|MapViewOfFile, `inherited_fd(i64)` fd|handle), sys.rs (`write`/`read`/`packet_call`), client/ring/devices `serveslot_proto::os`; proto `platform::packet_pair` (Windows mesaj kipli boru); Windows'ta `Client::connect` Unsupported
 - Sonraki adımın kullanacağı: 02c sahte cihaz kanalı için Windows'ta `platform::packet_pair`; eklentiye `SERVESLOT_CONTROL_FD`=handle değeri (onluk)
 - Çalıştır: Actions "windows" (`cargo test -p serveslot-proto -p serveslot-sdk`)
