@@ -272,10 +272,49 @@ itself a VM (`hw.model` VirtualMac2,1) and exposes no hypervisor to its
 guest (`kern.hv_support` is absent). Docker Desktop, colima, Podman and
 lima all need to start a Linux VM, and none is installed.
 
+## Windows (x86_64)
+
+`serveslot-bench` in the `IPC comparison` step of
+`.github/workflows/windows.yml`; run
+[47691435223](https://github.com/muskec06/serveslot/actions/runs/47691435223).
+Machine: AMD EPYC 7763, 4 vCPU, Windows Server 2025 (10.0.26100), GitHub
+Actions windows-2025 runner (image win25-vs2026 20261129.326.1), rustc
+1.100.1. Same work as on Linux and macOS: producer and consumer processes,
+every byte written and read, median of 5 after a warm-up. Rivals on
+Windows: AF_UNIX stream sockets (Winsock), TCP loopback with
+TCP_NODELAY, a named pipe (byte mode), gRPC over TCP loopback (go-plugin's
+transport on Windows). As on macOS (D-031) the rivals ran twice: default
+buffers (named pipe 64 KiB, the Linux pipe default) and 4 MiB
+(`SERVESLOT_BENCH_SOCKBUF=4194304`), in the same job. The rings wake the
+other side through events (D-036); the ring keeps the capacity the runtime
+gives it.
+
+MB/s (CPU s/GB of both processes), max rate:
+
+| record | SDK lossless topic (0 copies) | Core ring (1 copy) | AF_UNIX, default | AF_UNIX, 4 MiB buf | TCP loopback, default / 4 MiB | named pipe, 64 KiB / 4 MiB | gRPC stream, default / 4 MiB | gRPC unary |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 4 KiB | 10132 (0.191) | 12629 (0.153) | 2434 (0.839) | 2507 (0.763) | 344 / 349 | 1087 / 845 | 427 / 403 | 22 |
+| 64 KiB | 16538 (0.116) | 16778 (0.116) | 8507 (0.204) | 9816 (0.175) | 2897 / 2924 | 5918 / 7042 | 736 / 750 | 249 |
+| 1 MiB | 41482 (0.058) | 18223 (0.058) | 7368 (0.233) | 7227 (0.233) | 4084 / 6237 | 6268 / 6027 | 842 / 882 | 632 |
+| 4 MiB | 17297 (0.093) | 7856 (0.186) | 8240 (0.205) | 7687 (0.205) | 2937 / 6422 | 7680 / 6492 | 754 / 885 | 526 |
+
+Files: `results/2026-12-06-x86-win-ipc.json` (all paths, default buffers,
+max and fixed rate), `results/2026-12-06-x86-win-ipc-buf.json` (rivals
+with 4 MiB buffers). Against the fastest rival at each size (AF_UNIX) the
+zero-copy lossless topic moves 1.7× (64 KiB) to 5.6× (1 MiB) more data,
+at 34 % (64 KiB) to 4× (1 MiB) less CPU per GB; against gRPC it is 19–47×
+faster. The ring that copies out (today's C/Python path) is level with
+AF_UNIX at 4 MiB (7856 vs 8240 MB/s): there the copy costs as much as the
+socket. At a fixed 200 MB/s the lossless topic delivers a 4 MiB record in
+18 µs (p50; AF_UNIX 460 µs, named pipe 529 µs, gRPC stream 6.4 ms) and a
+1 MiB record in 19 µs (AF_UNIX 135 µs). One VM, one run: the lossless row
+varied 25.6–42.7 GB/s at 1 MiB between repetitions.
+
 ## Not measured
 
 - Bare metal (all numbers are from one VM).
-- ARM64 Linux servers, Windows; macOS outside CI VMs.
+- ARM64 Linux servers; macOS outside CI VMs.
+- Windows: fan-out, media pipeline, Wasm (faz-3/07b); Docker.
 - Docker/Podman on macOS (no nested virtualization on the CI runner).
 - cgroup v2 timings (the v2 run is emulated).
 - Fan-out (K consumers) through the SDK's lossless topic.

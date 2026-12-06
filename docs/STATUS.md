@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-3/07 Windows'ta rakip kıyası.
-**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-3/07b Windows'ta dağıtım, medya, Wasm; ACL temizliği.
+**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-06 faz-3 ara-3](reports/2026-12-06-faz-3-ara-3.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032)
 
@@ -16,7 +16,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | 0 | Kanıt (Linux x86_64) | 9 | tamam |
 | 1 | Linux sunucu ve masaüstü ürünü | 14 | tamam |
 | 2 | macOS | 12 | tamam |
-| 3 | Windows | 12 | aktif |
+| 3 | Windows | 13 | aktif |
 
 ## Faz 3
 
@@ -34,7 +34,8 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [06a-windows-servis](steps/faz-3/06a-windows-servis.md) | tamam | 612ec7b |
 | [06b-windows-paket](steps/faz-3/06b-windows-paket.md) | tamam | 14714f6 |
 | [06c-windows-kendini-guncelleme](steps/faz-3/06c-windows-kendini-guncelleme.md) | tamam | 79de9a9 |
-| [07-windows-kiyas](steps/faz-3/07-windows-kiyas.md) | bekliyor | |
+| [07a-windows-ipc-kiyas](steps/faz-3/07a-windows-ipc-kiyas.md) | tamam | 6d313bb |
+| [07b-windows-dagitim-medya-wasm](steps/faz-3/07b-windows-dagitim-medya-wasm.md) | bekliyor | |
 | [08-faz3-kapisi](steps/faz-3/08-faz3-kapisi.md) | bekliyor | |
 
 Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
@@ -46,6 +47,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Seatbelt'te kök dizin (`/`) okunamazsa her program dyld'de SIGABRT ile, çıktısız ölür; /private/var/db ve /private/preboot eklemek çözmez, `(literal "/")` çözer (CI ikiye bölme, results/2026-12-05-arm64-macos-sandbox.json)
 
 ## Devir notları (son 3)
+
+### faz-3/07a-windows-ipc-kiyas — tamam (6d313bb)
+- Ne var: serveslot-bench Windows'ta: sys/win.rs (QPC saat, GetProcessTimes, adlandırılmış boru, kill-on-close Job `bind_child`, `set_socket_buffers`), afunix.rs (Winsock AF_UNIX), paths.rs `Setup.addr`/`Listener`/`Producer::connect`/`Consumer::listening`, olaylı halkalar; grpc.rs `start_tcp`/`connect_tcp`; CI adımı "IPC comparison"
+- Sonraki adımın kullanacağı: fanout/pipeline/plugin/wasm `#[cfg(unix)]`; wasmtime/extism yalnız Unix bağımlılığı; Windows yolu adresli (`Path::addressed`)
+- Çalıştır: Actions "windows" (adım "IPC comparison")
+- Ölçüm: EPYC 7763 4 vCPU Server 2025: kayıpsız konu 1 MiB 41482 MB/s / AF_UNIX 7368 (5,6×), 4 MiB 17297 / 8240 (2,1×), 64 KiB 1,7×; CPU/GB 34 %–4× az; gRPC'ye 19–47× (run 47691435223, results/2026-12-06-x86-win-ipc{,-buf}.json)
+- Karar: D-043; 07 → 07a/07b bölündü
+- Açık: 1 kopyalı halka 4 MiB'de AF_UNIX düzeyinde (7856/8240); servis denetiminde v3 geri alma beklemesi 30→60 s (SCM zinciri uzun sürdü, geri alma doğru)
 
 ### faz-3/06c-windows-kendini-guncelleme — tamam (79de9a9)
 - Ne var: serveslotd handoff.rs (`launch`, `current_bin`, `is_child`, `watch_stop_event`, `HANDOFF_EXIT`=75, kill-on-close Job); lib.rs Windows başlatıcı dalı, `exec_self` çocukta 75 ile çıkar, `test_fail_hook` (SERVESLOT_TEST_FAIL_VERSION); selfupdate `bin_name()`, `running()`; winservice `file_logger`; prune Windows'ta çalışan sürüm klasörünü atlar
@@ -62,11 +71,3 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm: Windows Server 2025: package 1/1, servis denetimleri 12/12 (imzalı v1 çalışır, çöken v2 geri alınır, güvenilmeyen imza reddedilir) (run 47685139192, results/2026-12-06-x86-windows-paket.json)
 - Karar: D-041; 06b → 06b/06c bölündü
 - Açık: AppContainer profili ve ACL girdileri eklenti kaldırılınca kalıyor (06c)
-
-### faz-3/06a-windows-servis — tamam (612ec7b)
-- Ne var: serveslotd winservice.rs (`dispatch(Job)`, `service_main`, `handler` STOP/SHUTDOWN, `eventlog_sink`, `report`, `env_sink`); main.rs `parse_run` + `service run` alt komutu; service_none `syslog_sink` = olay günlüğü (SERVESLOT_EVENTLOG=1); scripts/windows_service_check.py + CI adımı
-- Sonraki adımın kullanacağı: servis günlüğü `<state>\serveslotd.log` ("<ad> Running { pid: N }" satırları); `exec_self` Windows'ta hâlâ hata döner (06b)
-- Çalıştır: Actions "windows" (adım "Windows service")
-- Ölçüm: Windows Server 2025: servis denetimleri 9/9 (SCM başlatır, olay günlüğünde 17 ticker satırı, taskkill edilen eklenti yalnız kendisi, öldürülen serveslotd SCM ile döner ve eski eklenti kalmaz, sc stop hepsini durdurur) (run 47680491213, results/2026-12-06-x86-windows-servis.json)
-- Karar: D-040; adım 06a/06b diye bölündü
-- Açık: olay kaynakları kayıtsız (Event Viewer "açıklama bulunamadı" notu); konsolda Ctrl+C sınanmadı

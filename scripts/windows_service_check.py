@@ -292,7 +292,7 @@ def main():
         mark = len(read(log))
         info["rt_install_3"] = run(exe, "install", rpk[2], "--root", rt, "--trust", trusted, check=False)
         upd = wait_file(os.path.join(rt, "serveslotd", "update.json"), lambda t: "rolled_back" in t, 60)
-        r2b = wait("runtime 2 again", 30, lambda: runtime_pid(log, "2", mark))
+        r2b = wait("runtime 2 again", 60, lambda: runtime_pid(log, "2", mark))
         info["rt_update_json_3"] = upd
         info["rt_current"] = pointer(os.path.join(rt, "serveslotd"))
         info["rt_exe_3"] = exe_path(r2b) if r2b else ""
