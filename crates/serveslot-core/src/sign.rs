@@ -14,7 +14,7 @@
 //! package signature and the other way round.
 
 use std::fs;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use ed25519_compact::{KeyPair, PublicKey, Seed, Signature};
@@ -95,20 +95,13 @@ impl Signer {
 
 /// Writes `<base>.key` (mode 600, never overwritten) and `<base>.pub`.
 pub fn keygen(base: &Path, comment: &str) -> Result<(PathBuf, PathBuf), String> {
-    use std::os::unix::fs::OpenOptionsExt;
     let mut seed = [0u8; Seed::BYTES];
-    fs::File::open("/dev/urandom")
-        .and_then(|mut f| f.read_exact(&mut seed))
-        .map_err(|e| format!("/dev/urandom: {e}"))?;
+    crate::osutil::random(&mut seed).map_err(|e| format!("random seed: {e}"))?;
     let kp = KeyPair::from_seed(Seed::new(seed));
     let key = base.with_extension("key");
     let public = base.with_extension("pub");
-    let mut f = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&key)
-        .map_err(|e| format!("{}: {e}", key.display()))?;
+    let mut f =
+        crate::osutil::create_new(&key, 0o600).map_err(|e| format!("{}: {e}", key.display()))?;
     f.write_all(format!("{SECRET_TAG} {}\n", hex(&seed)).as_bytes())
         .and_then(|()| f.sync_all())
         .map_err(|e| e.to_string())?;
@@ -260,11 +253,14 @@ mod tests {
     fn sign_and_verify() {
         let d = tmp("sv");
         let (key, public) = keygen(&d.join("dev"), "dev key").unwrap();
-        use std::os::unix::fs::PermissionsExt;
-        assert_eq!(
-            fs::metadata(&key).unwrap().permissions().mode() & 0o777,
-            0o600
-        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                fs::metadata(&key).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
+        }
         assert!(keygen(&d.join("dev"), "again").is_err(), "overwrote a key");
         let s = Signer::load(&key).unwrap();
         assert_eq!(load_public(&public).unwrap(), s.public());

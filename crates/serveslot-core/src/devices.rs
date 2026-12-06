@@ -9,13 +9,12 @@
 use std::collections::BTreeMap;
 use std::ffi::CString;
 use std::io;
-use std::os::fd::{AsFd, OwnedFd};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use rustix::fs::{Mode, OFlags};
 use serveslot_proto::fake::*;
 use serveslot_proto::msg::{Backend, DeviceKind};
+use serveslot_proto::os::OwnedFd;
 
 use crate::manifest::{Direction, Gpio, I2c, Needs, Serial};
 
@@ -58,21 +57,140 @@ pub fn open_all(p: &dyn DeviceProvider, needs: &Needs) -> io::Result<Vec<Opened>
     Ok(out)
 }
 
-/// Raw mode at `baud`.
-pub fn configure_tty(fd: impl AsFd, baud: u32) -> io::Result<()> {
-    let mut t = rustix::termios::tcgetattr(&fd)?;
-    t.make_raw();
-    t.set_speed(baud)?;
-    rustix::termios::tcsetattr(&fd, rustix::termios::OptionalActions::Now, &t)?;
-    Ok(())
+pub use sys::configure_tty;
+use sys::{exclusive, open_pty, open_rw, packet_pair, packet_recv, packet_send};
+
+/// The few device primitives that differ between systems.
+#[cfg(unix)]
+mod sys {
+    use std::ffi::{CStr, CString};
+    use std::io;
+    use std::os::fd::{AsFd, OwnedFd};
+
+    use rustix::fs::{Mode, OFlags};
+
+    /// Raw mode at `baud`.
+    pub fn configure_tty(fd: impl AsFd, baud: u32) -> io::Result<()> {
+        let mut t = rustix::termios::tcgetattr(&fd)?;
+        t.make_raw();
+        t.set_speed(baud)?;
+        rustix::termios::tcsetattr(&fd, rustix::termios::OptionalActions::Now, &t)?;
+        Ok(())
+    }
+
+    pub fn open_rw(path: &str) -> io::Result<OwnedFd> {
+        open_c(path)
+    }
+
+    fn open_c(path: impl rustix::path::Arg) -> io::Result<OwnedFd> {
+        Ok(rustix::fs::open(
+            path,
+            OFlags::RDWR | OFlags::NOCTTY | OFlags::CLOEXEC,
+            Mode::empty(),
+        )?)
+    }
+
+    /// Opens the slave side of a fake serial port.
+    pub fn open_slave(path: &CStr) -> io::Result<OwnedFd> {
+        open_c(path)
+    }
+
+    /// No other process may open the port while the plugin holds it.
+    pub fn exclusive(fd: impl AsFd) -> io::Result<()> {
+        Ok(rustix::termios::ioctl_tiocexcl(&fd)?)
+    }
+
+    /// A pty pair: (master, slave path).
+    pub fn open_pty() -> io::Result<(OwnedFd, CString)> {
+        use rustix::pty::{grantpt, openpt, ptsname, unlockpt, OpenptFlags};
+        let master = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY)?;
+        serveslot_proto::platform::set_cloexec(&master)?;
+        grantpt(&master)?;
+        unlockpt(&master)?;
+        let slave = ptsname(&master, Vec::new())?;
+        Ok((master, slave))
+    }
+
+    /// A channel keeping packet boundaries (the fake devices' requests).
+    pub fn packet_pair() -> io::Result<(OwnedFd, OwnedFd)> {
+        serveslot_proto::wire::pair()
+    }
+
+    pub fn packet_recv(fd: impl AsFd, buf: &mut [u8]) -> io::Result<usize> {
+        Ok(rustix::net::recv(&fd, buf, rustix::net::RecvFlags::empty())?.0)
+    }
+
+    pub fn packet_send(fd: impl AsFd, buf: &[u8]) -> io::Result<()> {
+        rustix::net::send(&fd, buf, serveslot_proto::platform::SEND_FLAGS)?;
+        Ok(())
+    }
 }
 
-fn open_rw(path: &str) -> io::Result<OwnedFd> {
-    Ok(rustix::fs::open(
-        path,
-        OFlags::RDWR | OFlags::NOCTTY | OFlags::CLOEXEC,
-        Mode::empty(),
-    )?)
+/// Windows (faz-3/02c): fake I2C/GPIO over a message-mode pipe; serial
+/// ports are not supported yet (COM ports: later step), nor fake ones (no
+/// pty).
+#[cfg(windows)]
+mod sys {
+    use std::ffi::{CStr, CString};
+    use std::io::{self, Read, Write};
+
+    use serveslot_proto::os::{AsFd, OwnedFd};
+
+    fn unsupported<T>(what: &str) -> io::Result<T> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            format!("{what} is not supported on Windows yet"),
+        ))
+    }
+
+    pub fn configure_tty(_fd: impl AsFd, _baud: u32) -> io::Result<()> {
+        unsupported("serial port setup")
+    }
+
+    pub fn open_rw(path: &str) -> io::Result<OwnedFd> {
+        let f = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(path)?;
+        Ok(OwnedFd::from(f))
+    }
+
+    pub fn open_slave(_path: &CStr) -> io::Result<OwnedFd> {
+        unsupported("a fake serial port")
+    }
+
+    pub fn exclusive(_fd: impl AsFd) -> io::Result<()> {
+        Ok(())
+    }
+
+    pub fn open_pty() -> io::Result<(OwnedFd, CString)> {
+        unsupported("a fake serial port")
+    }
+
+    pub fn packet_pair() -> io::Result<(OwnedFd, OwnedFd)> {
+        serveslot_proto::platform::packet_pair()
+    }
+
+    #[allow(unsafe_code)]
+    fn file(fd: &impl AsFd) -> std::mem::ManuallyDrop<std::fs::File> {
+        use std::os::windows::io::{AsRawHandle, FromRawHandle};
+        // SAFETY: FFI boundary; the handle stays owned by the caller (the
+        // File is never dropped) and outlives this call.
+        std::mem::ManuallyDrop::new(unsafe {
+            std::fs::File::from_raw_handle(fd.as_fd().as_raw_handle())
+        })
+    }
+
+    pub fn packet_recv(fd: impl AsFd, buf: &mut [u8]) -> io::Result<usize> {
+        file(&fd).read(buf)
+    }
+
+    pub fn packet_send(fd: impl AsFd, buf: &[u8]) -> io::Result<()> {
+        if file(&fd).write(buf)? != buf.len() {
+            return Err(io::Error::other("short packet write"));
+        }
+        Ok(())
+    }
 }
 
 /// Real hardware.
@@ -82,8 +200,7 @@ impl DeviceProvider for KernelDevices {
     fn open_serial(&self, s: &Serial) -> io::Result<Opened> {
         let fd = open_rw(&s.path)?;
         configure_tty(&fd, s.baud)?;
-        // No other process may open the port while the plugin holds it.
-        rustix::termios::ioctl_tiocexcl(&fd)?;
+        exclusive(&fd)?;
         Ok(Opened {
             kind: DeviceKind::Serial,
             backend: Backend::Kernel,
@@ -196,7 +313,8 @@ mod gpio_cdev {
 #[cfg(not(target_os = "linux"))]
 mod gpio_cdev {
     use std::io;
-    use std::os::fd::{AsFd, OwnedFd};
+
+    use serveslot_proto::os::{AsFd, OwnedFd};
 
     pub fn request_lines(_chip: impl AsFd, _lines: &[u32], _output: bool) -> io::Result<OwnedFd> {
         Err(io::Error::new(
@@ -230,12 +348,7 @@ impl FakeDevices {
     /// Registers a fake serial port for `path`; returns the pty master
     /// (the "other end of the cable").
     pub fn add_serial(&self, path: &str) -> io::Result<OwnedFd> {
-        use rustix::pty::{grantpt, openpt, ptsname, unlockpt, OpenptFlags};
-        let master = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY)?;
-        serveslot_proto::platform::set_cloexec(&master)?;
-        grantpt(&master)?;
-        unlockpt(&master)?;
-        let slave = ptsname(&master, Vec::new())?;
+        let (master, slave) = open_pty()?;
         let mine = master.try_clone()?;
         self.lock().serial.insert(path.into(), (master, slave));
         Ok(mine)
@@ -278,7 +391,7 @@ impl FakeDevices {
         name: String,
         handler: impl FnMut(&FakeDevices, &[u8]) -> Vec<u8> + Send + 'static,
     ) -> io::Result<OwnedFd> {
-        let (rt, plugin) = serveslot_proto::wire::pair()?;
+        let (rt, plugin) = packet_pair()?;
         let me = self.clone();
         let mut handler = handler;
         std::thread::Builder::new()
@@ -286,15 +399,12 @@ impl FakeDevices {
             .stack_size(64 * 1024)
             .spawn(move || {
                 let mut buf = [0u8; 8 + MAX_DATA];
-                while let Ok(n) = rustix::net::recv(&rt, &mut buf, rustix::net::RecvFlags::empty())
-                {
-                    if n.0 == 0 {
+                while let Ok(n) = packet_recv(&rt, &mut buf) {
+                    if n == 0 {
                         return;
                     }
-                    let reply = handler(&me, &buf[..n.0]);
-                    if rustix::net::send(&rt, &reply, serveslot_proto::platform::SEND_FLAGS)
-                        .is_err()
-                    {
+                    let reply = handler(&me, &buf[..n]);
+                    if packet_send(&rt, &reply).is_err() {
                         return;
                     }
                 }
@@ -376,11 +486,7 @@ impl DeviceProvider for FakeDevices {
             })?;
             slave.clone()
         };
-        let fd = rustix::fs::open(
-            slave.as_c_str(),
-            OFlags::RDWR | OFlags::NOCTTY | OFlags::CLOEXEC,
-            Mode::empty(),
-        )?;
+        let fd = sys::open_slave(slave.as_c_str())?;
         configure_tty(&fd, s.baud)?;
         Ok(Opened {
             kind: DeviceKind::Serial,
@@ -429,6 +535,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg(unix)]
     fn kernel_serial_on_pty_is_raw_at_requested_baud() {
         let fake = FakeDevices::new();
         fake.add_serial("/dev/ttyX").unwrap();

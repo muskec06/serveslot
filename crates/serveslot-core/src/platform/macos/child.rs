@@ -159,8 +159,8 @@ fn identity(pid: u32) -> Option<(u32, u64, u64)> {
 }
 
 /// Records a started plugin (its main pid leads its process group).
-pub fn record_plugin(dir: &std::path::Path, pid: Pid) {
-    let raw = pid.as_raw_nonzero().get() as u32;
+pub fn record_plugin(dir: &std::path::Path, g: &crate::platform::Group) {
+    let raw = g.pid();
     if let Some((_, sec, usec)) = identity(raw) {
         let _ = std::fs::write(dir.join(PID_FILE), format!("{raw} {sec} {usec}\n"));
     }

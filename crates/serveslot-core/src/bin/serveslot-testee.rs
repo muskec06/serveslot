@@ -60,7 +60,10 @@ fn main() {
                 println!("env {k}={v}");
             }
             println!("cwd {}", std::env::current_dir().unwrap().display());
+            #[cfg(unix)]
             println!("uid {}", rustix::process::getuid().as_raw());
+            #[cfg(windows)]
+            println!("uid -");
             // No OOM score outside Linux.
             let oom =
                 std::fs::read_to_string("/proc/self/oom_score_adj").unwrap_or_else(|_| "-".into());
@@ -90,7 +93,11 @@ fn main() {
         }
         "ignore-term" => {
             let flag = Arc::new(AtomicBool::new(false));
+            // Windows has no SIGTERM: the runtime ends the Job outright.
+            #[cfg(unix)]
             signal_hook::flag::register(signal_hook::consts::SIGTERM, flag).unwrap();
+            #[cfg(windows)]
+            drop(flag);
             println!("ignoring SIGTERM");
             forever();
         }
@@ -199,7 +206,10 @@ fn main() {
             };
             let tcp = std::net::TcpListener::bind("127.0.0.1:0").map(|_| ());
             let udp = std::net::UdpSocket::bind("127.0.0.1:0").map(|_| ());
+            #[cfg(unix)]
             let unix = std::os::unix::net::UnixDatagram::unbound().map(|_| ());
+            #[cfg(windows)]
+            let unix: std::io::Result<()> = Err(std::io::ErrorKind::Unsupported.into());
             println!(
                 "probe tcp={} udp={} unix={}",
                 show(tcp),
@@ -213,7 +223,10 @@ fn main() {
                 Ok(()) => "ok".to_string(),
                 Err(e) => format!("err{}", e.raw_os_error().unwrap_or(0)),
             };
+            #[cfg(unix)]
             let chroot = std::os::unix::fs::chroot("/");
+            #[cfg(windows)]
+            let chroot: std::io::Result<()> = Err(std::io::ErrorKind::Unsupported.into());
             // A thread still works (clone without namespace flags).
             let thread = std::thread::spawn(|| 7)
                 .join()

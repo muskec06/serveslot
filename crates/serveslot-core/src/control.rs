@@ -1,8 +1,8 @@
 //! Per-plugin control channel: handshake, then topic grants limited to what
 //! the plugin's manifest declares.
 
+use serveslot_proto::os::{AsFd, OwnedFd};
 use std::io;
-use std::os::fd::OwnedFd;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -63,33 +63,47 @@ fn connect(sock: &OwnedFd, grants: &Grants, addr: String) -> io::Result<()> {
         Err(last)
     };
     match attempt() {
+        #[cfg(unix)]
         Ok(stream) => {
             let fd = OwnedFd::from(stream);
-            wire::send(
-                sock,
-                &Msg::Connected { addr },
-                &[std::os::fd::AsFd::as_fd(&fd)],
-            )
+            wire::send(sock, &Msg::Connected { addr }, &[fd.as_fd()])
         }
+        // A socket does not travel as a duplicated handle: Windows needs
+        // WSADuplicateSocketW (docs/plans/windows-kirilma.md).
+        #[cfg(windows)]
+        Ok(_) => error(
+            sock,
+            ErrorCode::ConnectFailed,
+            format!("{addr}: brokered connections are not available on Windows yet"),
+        ),
         Err(e) => error(sock, ErrorCode::ConnectFailed, format!("{addr}: {e}")),
     }
 }
 
 /// Serves one plugin until it closes the socket or misbehaves. `devices`
 /// are handed over right after the handshake and closed on our side.
+/// On Windows the channel's peer process (set by the supervisor) is
+/// forgotten when the channel closes.
 pub fn serve(sock: OwnedFd, grants: Grants, bus: Arc<Bus>, devices: Vec<Opened>) -> io::Result<()> {
+    let r = serve_on(&sock, grants, bus, devices);
+    #[cfg(windows)]
+    serveslot_proto::platform::forget_peer(sock.as_fd());
+    r
+}
+
+fn serve_on(sock: &OwnedFd, grants: Grants, bus: Arc<Bus>, devices: Vec<Opened>) -> io::Result<()> {
     let peer;
     // Lossless topics this connection already holds a cursor of: one cursor
     // per plugin and topic, a second subscription reads lossy.
     let mut cursors_held: Vec<String> = Vec::new();
-    match wire::recv(&sock)? {
+    match wire::recv(sock)? {
         None => return Ok(()),
         Some((Msg::Hello { version }, _))
             if (PROTOCOL_VERSION_MIN..=PROTOCOL_VERSION).contains(&version) =>
         {
             peer = version;
             wire::send(
-                &sock,
+                sock,
                 &Msg::Welcome {
                     version,
                     name: grants.name.clone(),
@@ -99,38 +113,38 @@ pub fn serve(sock: OwnedFd, grants: Grants, bus: Arc<Bus>, devices: Vec<Opened>)
             )?;
             for d in devices {
                 wire::send(
-                    &sock,
+                    sock,
                     &Msg::Device {
                         kind: d.kind,
                         backend: d.backend,
                         name: d.name,
                         items: d.items,
                     },
-                    &[std::os::fd::AsFd::as_fd(&d.fd)],
+                    &[d.fd.as_fd()],
                 )?;
             }
             grants.ready.store(true, Ordering::Relaxed);
         }
         Some((Msg::Hello { version }, _)) => {
             return error(
-                &sock,
+                sock,
                 ErrorCode::VersionMismatch,
                 format!(
                     "runtime speaks protocol {PROTOCOL_VERSION_MIN}..={PROTOCOL_VERSION}, plugin {version}"
                 ),
             );
         }
-        Some(_) => return error(&sock, ErrorCode::BadMessage, "expected Hello".into()),
+        Some(_) => return error(sock, ErrorCode::BadMessage, "expected Hello".into()),
     }
-    while let Some((msg, _fds)) = wire::recv(&sock)? {
+    while let Some((msg, _fds)) = wire::recv(sock)? {
         let (kind, topic) = match msg {
             Msg::Open { kind, topic } => (kind, topic),
             Msg::Connect { addr } => {
-                connect(&sock, &grants, addr)?;
+                connect(sock, &grants, addr)?;
                 continue;
             }
             _ => {
-                error(&sock, ErrorCode::BadMessage, "expected Open".into())?;
+                error(sock, ErrorCode::BadMessage, "expected Open".into())?;
                 continue;
             }
         };
@@ -140,7 +154,7 @@ pub fn serve(sock: OwnedFd, grants: Grants, bus: Arc<Bus>, devices: Vec<Opened>)
         };
         if !allowed.contains(&topic) {
             error(
-                &sock,
+                sock,
                 ErrorCode::NotPermitted,
                 format!(
                     "{kind:?} {topic} is not declared in the manifest of {}",
@@ -150,7 +164,7 @@ pub fn serve(sock: OwnedFd, grants: Grants, bus: Arc<Bus>, devices: Vec<Opened>)
             continue;
         }
         let Some(t) = bus.get(&topic) else {
-            error(&sock, ErrorCode::UnknownTopic, topic)?;
+            error(sock, ErrorCode::UnknownTopic, topic)?;
             continue;
         };
         let ring = match kind {
@@ -171,7 +185,7 @@ pub fn serve(sock: OwnedFd, grants: Grants, bus: Arc<Bus>, devices: Vec<Opened>)
             }
         });
         wire::send(
-            &sock,
+            sock,
             &Msg::Granted {
                 kind,
                 topic: topic.clone(),

@@ -492,7 +492,6 @@ pub fn extract(
 }
 
 fn extract_into(path: &Path, dest: &Path, pkg: &Package, arch: &str) -> Result<(), String> {
-    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     let exec = exec_name(&pkg.manifest)?.to_string();
     let bin = format!("bin/{arch}/{exec}");
     let mut r = io::BufReader::new(File::open(path).map_err(|e| e.to_string())?);
@@ -520,15 +519,10 @@ fn extract_into(path: &Path, dest: &Path, pkg: &Package, arch: &str) -> Result<(
             fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         // create_new: never follows or overwrites anything already there.
-        let mut f = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(mode)
-            .open(&target)
+        let mut f = crate::osutil::create_new(&target, mode)
             .map_err(|e| format!("{}: {e}", target.display()))?;
         f.write_all(data).map_err(|e| e.to_string())?;
-        f.set_permissions(fs::Permissions::from_mode(mode))
-            .map_err(|e| e.to_string())?;
+        crate::osutil::set_mode(&f, mode).map_err(|e| e.to_string())?;
         f.sync_all().map_err(|e| e.to_string())
     })?;
     if read.0 != pkg.sums || read.1 != pkg.signature {
@@ -690,12 +684,15 @@ mod tests {
                 .map(|x| x.to_string())
                 .collect();
             assert_eq!(have, want, "{a}");
-            use std::os::unix::fs::PermissionsExt;
-            let mode = fs::metadata(dest.join("meter"))
-                .unwrap()
-                .permissions()
-                .mode();
-            assert_eq!(mode & 0o777, 0o755);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let mode = fs::metadata(dest.join("meter"))
+                    .unwrap()
+                    .permissions()
+                    .mode();
+                assert_eq!(mode & 0o777, 0o755);
+            }
             let l = crate::manifest::Loaded {
                 manifest: crate::manifest::parse(
                     &dest.join("slot.toml"),

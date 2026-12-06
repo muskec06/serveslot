@@ -48,8 +48,7 @@ pub struct Installed {
 /// itself at that step, to test that every step is crash safe.
 fn crash_point(step: &str) {
     if std::env::var_os("SERVESLOT_INSTALL_CRASH").is_some_and(|s| s == step) {
-        let _ =
-            rustix::process::kill_process(rustix::process::getpid(), rustix::process::Signal::KILL);
+        crate::osutil::crash_now();
     }
 }
 
@@ -58,9 +57,7 @@ fn err(p: &Path, e: impl std::fmt::Display) -> String {
 }
 
 fn sync_dir(dir: &Path) -> Result<(), String> {
-    File::open(dir)
-        .and_then(|f| f.sync_all())
-        .map_err(|e| err(dir, e))
+    crate::osutil::sync_dir(dir).map_err(|e| err(dir, e))
 }
 
 /// fsyncs every folder below and including `dir` (files are synced when
@@ -99,7 +96,7 @@ fn read_link(dir: &Path, name: &str) -> Option<String> {
 fn swap_link(dir: &Path, name: &str, target: &str) -> Result<(), String> {
     let tmp = dir.join(format!("{name}{NEW_SUFFIX}"));
     let _ = fs::remove_file(&tmp);
-    std::os::unix::fs::symlink(target, &tmp).map_err(|e| err(&tmp, e))?;
+    crate::osutil::symlink(target, &tmp).map_err(|e| err(&tmp, e))?;
     fs::rename(&tmp, dir.join(name)).map_err(|e| err(&tmp, e))?;
     sync_dir(dir)
 }

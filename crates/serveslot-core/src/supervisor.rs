@@ -9,13 +9,13 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+#[cfg(unix)]
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use rustix::process::Signal;
-use rustix::process::{Pid, WaitOptions};
+use serveslot_proto::os::AsRawFd;
 
 use crate::bus::Bus;
 use crate::control::{self, Grants};
@@ -25,8 +25,9 @@ use crate::logfile::{LineSink, RotatingLog};
 use crate::manifest::{Loaded, Net};
 use crate::platform::child::{
     become_subreaper, cloexec_pipe, forget_plugin, mark_inherited_cloexec, probe_mount_namespace,
-    probe_net_namespace, protect_from_oom_killer, record_plugin, stop_leftover, ChildSetup,
+    probe_net_namespace, protect_from_oom_killer, record_plugin, stop_leftover,
 };
+use crate::platform::Group;
 
 /// Supervisor settings.
 #[derive(Debug, Clone)]
@@ -143,8 +144,8 @@ struct Slot {
     loaded: Loaded,
     prepared: Prepared,
     state: State,
-    /// Main pid (= process group id) while running.
-    pid: Option<Pid>,
+    /// The running instance (its process group / Job object).
+    pid: Option<Group>,
     started: Instant,
     restart_at: Option<Instant>,
     failures: u32,
@@ -152,7 +153,7 @@ struct Slot {
     last_exit: Option<Exit>,
     oom_before: u64,
     /// Groups of exited instances whose leftovers are still being reaped.
-    dead_groups: Vec<Pid>,
+    dead_groups: Vec<Group>,
     /// Set by the control thread once the current instance said Hello.
     ready: Arc<AtomicBool>,
     /// A newly installed version on probation (faz-2/04).
@@ -239,7 +240,7 @@ impl Supervisor {
             uid: match cfg.run_as {
                 RunAs::Same => None,
                 RunAs::User { uid, .. } => Some(uid),
-                RunAs::Auto => rustix::process::getuid().is_root().then_some(NOBODY),
+                RunAs::Auto => is_root().then_some(NOBODY),
             },
             sandbox: if cfg.sandbox {
                 crate::sandbox::probe()
@@ -297,6 +298,7 @@ impl Supervisor {
                 "serveslotd: {name}: stopped plugin process {pid} left by a previous runtime"
             );
         }
+        #[cfg(unix)]
         if let Some(uid) = self.isolation.uid {
             let gid = run_as_gid(self.cfg.run_as);
             rustix::fs::chown(
@@ -416,17 +418,17 @@ impl Supervisor {
         let s = &mut self.slots[i];
         s.restart_at = None;
         if let Some(pid) = s.pid.take() {
-            let _ = rustix::process::kill_process_group(pid, Signal::TERM);
+            pid.terminate();
             let deadline = Instant::now() + grace;
             while Instant::now() < deadline {
-                if let Some(exit) = reap_group(pid, Some(pid)).flatten() {
+                if let Some(exit) = pid.reap(true).flatten() {
                     let exit = classify(s, exit);
                     s.last_exit = Some(exit);
                     break;
                 }
                 std::thread::sleep(Duration::from_millis(10));
             }
-            let _ = rustix::process::kill_process_group(pid, Signal::KILL);
+            pid.kill();
             s.dead_groups.push(pid);
             forget_plugin(&self.cfg.state_dir.join(&s.loaded.manifest.name));
         }
@@ -598,14 +600,12 @@ impl Supervisor {
             isolation: self.isolation,
         };
         match spawn_plugin(&env, slot) {
-            Ok(pid) => {
-                record_plugin(&self.cfg.state_dir.join(&slot.loaded.manifest.name), pid);
-                slot.pid = Some(pid);
+            Ok(group) => {
+                record_plugin(&self.cfg.state_dir.join(&slot.loaded.manifest.name), &group);
+                slot.state = State::Running { pid: group.pid() };
+                slot.pid = Some(group);
                 slot.started = Instant::now();
                 slot.oom_before = limits::oom_kills(&slot.prepared);
-                slot.state = State::Running {
-                    pid: pid.as_raw_nonzero().get() as u32,
-                };
             }
             Err(e) => {
                 slot.pid = None;
@@ -619,13 +619,13 @@ impl Supervisor {
         let now = Instant::now();
         for i in 0..self.slots.len() {
             let slot = &mut self.slots[i];
-            slot.dead_groups.retain(|g| reap_group(*g, None).is_some());
-            if let Some(pid) = slot.pid {
-                if let Some(exit) = reap_group(pid, Some(pid)).flatten() {
+            slot.dead_groups.retain(|g| g.reap(false).is_some());
+            if let Some(group) = slot.pid.clone() {
+                if let Some(exit) = group.reap(true).flatten() {
                     let exit = classify(slot, exit);
                     self.on_exit(i, exit);
                 } else {
-                    limits::enforce(pid, &slot.prepared);
+                    limits::enforce(&group, &slot.prepared);
                     if slot.failures > 0 && now - slot.started >= self.cfg.stable_after {
                         slot.failures = 0;
                     }
@@ -646,7 +646,7 @@ impl Supervisor {
         let pid = slot.pid.take().expect("running slot has a pid");
         forget_plugin(&cfg.state_dir.join(&slot.loaded.manifest.name));
         // The plugin is its process group: clear out anything it left behind.
-        let _ = rustix::process::kill_process_group(pid, Signal::KILL);
+        pid.kill();
         slot.dead_groups.push(pid);
         slot.last_exit = Some(exit);
         // A dead subscriber must not stall a lossless publisher; the next
@@ -687,19 +687,16 @@ impl Supervisor {
     pub fn shutdown(&mut self) {
         for s in &mut self.slots {
             s.restart_at = None;
-            if let Some(pid) = s.pid {
-                let _ = rustix::process::kill_process_group(pid, Signal::TERM);
+            if let Some(pid) = &s.pid {
+                pid.terminate();
             }
         }
         let deadline = Instant::now() + self.cfg.stop_grace;
         while Instant::now() < deadline && self.slots.iter().any(|s| s.pid.is_some()) {
             for s in &mut self.slots {
-                if let Some(pid) = s.pid {
-                    if let Some(exit) = reap_group(pid, Some(pid)).flatten() {
-                        s.last_exit = Some(classify(s, exit));
-                        s.dead_groups.push(pid);
-                        s.pid = None;
-                    }
+                if let Some(exit) = s.pid.as_ref().and_then(|g| g.reap(true).flatten()) {
+                    s.last_exit = Some(classify(s, exit));
+                    s.dead_groups.extend(s.pid.take());
                 }
             }
             std::thread::sleep(Duration::from_millis(10));
@@ -710,8 +707,8 @@ impl Supervisor {
             }
             s.state = State::Stopped;
             for g in std::mem::take(&mut s.dead_groups) {
-                let _ = rustix::process::kill_process_group(g, Signal::KILL);
-                while reap_group_blocking(g) {}
+                g.kill();
+                while g.reap_blocking() {}
             }
         }
     }
@@ -738,9 +735,6 @@ fn classify(slot: &Slot, exit: Exit) -> Exit {
     }
 }
 
-/// Reaps whatever has exited in group `pgid` without blocking.
-/// Returns `None` when the group has no children left, otherwise
-/// `Some(exit of main)` (inner `None` if `main` has not exited).
 /// Whether `l` publishes `topic` lossless.
 fn p_lossless(l: &Loaded, topic: &str) -> bool {
     l.manifest
@@ -749,41 +743,12 @@ fn p_lossless(l: &Loaded, topic: &str) -> bool {
         .any(|p| p.topic == topic && p.lossless)
 }
 
-fn reap_group(pgid: Pid, main: Option<Pid>) -> Option<Option<Exit>> {
-    let mut main_exit = None;
-    loop {
-        match rustix::process::waitpgid(pgid, WaitOptions::NOHANG) {
-            Ok(Some((pid, st))) => {
-                if Some(pid) == main {
-                    main_exit = Some(match st.terminating_signal() {
-                        Some(sig) => Exit::Signal(sig),
-                        None => Exit::Code(st.exit_status().unwrap_or(-1)),
-                    });
-                }
-            }
-            Ok(None) => return Some(main_exit),
-            Err(rustix::io::Errno::INTR) => {}
-            // ECHILD: nothing of ours is left in this group.
-            Err(_) => return main_exit.map(Some),
-        }
-    }
-}
-
-/// Blocks until one member of `pgid` is reaped; false when none are left.
-fn reap_group_blocking(pgid: Pid) -> bool {
-    loop {
-        match rustix::process::waitpgid(pgid, WaitOptions::empty()) {
-            Ok(_) => return true,
-            Err(rustix::io::Errno::INTR) => {}
-            Err(_) => return false,
-        }
-    }
-}
-
+#[cfg(unix)]
 const PLUGIN_PATH: &str = "/usr/local/bin:/usr/bin:/bin";
 
 const NOBODY: u32 = 65534;
 
+#[cfg(unix)]
 fn run_as_gid(r: RunAs) -> u32 {
     match r {
         RunAs::User { gid, .. } => gid,
@@ -798,7 +763,7 @@ struct SpawnEnv<'a> {
     isolation: Isolation,
 }
 
-fn spawn_plugin(env: &SpawnEnv<'_>, slot: &Slot) -> io::Result<Pid> {
+fn spawn_plugin(env: &SpawnEnv<'_>, slot: &Slot) -> io::Result<Group> {
     let (cfg, bus) = (env.cfg, env.bus);
     let m = &slot.loaded.manifest;
     // Devices first: if one is missing the plugin does not start.
@@ -808,48 +773,41 @@ fn spawn_plugin(env: &SpawnEnv<'_>, slot: &Slot) -> io::Result<Pid> {
     let work = dir.join("work");
     let log = RotatingLog::open(&dir.join("plugin.log"), cfg.log_max_bytes)?;
     let (rd, wr) = cloexec_pipe()?;
-    let wr2 = wr.try_clone()?;
-    // Control socket. Both ends stay close-on-exec in the runtime; only the
-    // forked child clears the flag on its end (see `ChildSetup::run`), so a
-    // concurrent spawn elsewhere can never inherit it.
+    // Control channel. Both ends stay close-on-exec (non-inheritable) in
+    // the runtime; only the new process gets its end (Unix: the forked
+    // child clears the flag, see `ChildSetup::run`; Windows: an explicit
+    // handle list), so a concurrent spawn elsewhere can never inherit it.
     let sandbox = sandbox_for(env, slot, &work)?;
     let (rt_end, plugin_end) = serveslot_proto::wire::pair()?;
-    let control_fd = std::os::fd::AsRawFd::as_raw_fd(&plugin_end).to_string();
+    // Inherited handles keep their value on Windows, as fds do on Unix.
+    let control_fd = (plugin_end.as_raw_fd() as usize).to_string();
 
     // Absolute: the child changes into its work dir before exec, where a
     // manifest-relative path would no longer resolve.
     let exec = std::path::absolute(slot.loaded.exec_path())?;
     let args = expand_args(&m.args, slot.loaded.dir(), &exec)?;
-    let mut cmd = sandbox.command(&exec);
-    cmd.args(&args)
-        .env_clear()
-        .envs(&m.env)
-        .env("PATH", PLUGIN_PATH)
-        .env("HOME", &work)
-        .env("TMPDIR", &work)
-        .env(serveslot_proto::PLUGIN_NAME_ENV, &m.name)
-        .env(serveslot_proto::CONTROL_FD_ENV, control_fd)
-        .current_dir(&work)
-        .stdin(Stdio::null())
-        .stdout(Stdio::from(wr))
-        .stderr(Stdio::from(wr2));
-    let child_setup = ChildSetup {
-        parent: rustix::process::getpid(),
-        cgroup_procs: slot.prepared.cgroup_procs.clone(),
-        data_limit: slot.prepared.data_limit,
+    let mut vars: Vec<(String, std::ffi::OsString)> =
+        m.env.iter().map(|(k, v)| (k.clone(), v.into())).collect();
+    vars.push((
+        serveslot_proto::PLUGIN_NAME_ENV.into(),
+        m.name.as_str().into(),
+    ));
+    vars.push((serveslot_proto::CONTROL_FD_ENV.into(), control_fd.into()));
+    let launch = Launch {
+        exec: &exec,
+        args: &args,
+        vars,
+        work: &work,
+        stdout: wr,
         control: plugin_end,
-        hide_dev: env.isolation.dev_hidden,
-        ids: env.isolation.uid.map(|uid| (uid, run_as_gid(cfg.run_as))),
-        new_netns: env.isolation.netns && m.needs.net == Net::None,
         sandbox,
     };
-    child_setup.install(&mut cmd);
-    let child = cmd.spawn()?;
-    // `cmd` holds the pipe's write ends and the plugin's control end; drop
-    // it so the logger sees EOF and the socket closes when the plugin dies.
-    drop(cmd);
-    let pid = Pid::from_child(&child);
-    drop(child); // We reap by pid ourselves.
+    let group = launch_plugin(env, slot, launch)?;
+    #[cfg(windows)]
+    serveslot_proto::platform::set_peer(
+        serveslot_proto::os::AsFd::as_fd(&rt_end),
+        group.process(),
+    )?;
     let mut grants = Grants::from_manifest(m);
     grants.ready = Arc::clone(&slot.ready);
     let bus = Arc::clone(bus);
@@ -872,7 +830,78 @@ fn spawn_plugin(env: &SpawnEnv<'_>, slot: &Slot) -> io::Result<Pid> {
                 sink.as_ref().map(|s| (name.as_str(), s.clone())),
             )
         })?;
-    Ok(pid)
+    Ok(group)
+}
+
+/// What every platform needs to start a plugin process.
+struct Launch<'a> {
+    exec: &'a Path,
+    args: &'a [String],
+    /// The manifest's variables and the runtime's (name, control channel).
+    vars: Vec<(String, std::ffi::OsString)>,
+    work: &'a Path,
+    /// Write end of the log pipe: the plugin's stdout and stderr.
+    stdout: serveslot_proto::os::OwnedFd,
+    /// The plugin's end of the control channel.
+    control: serveslot_proto::os::OwnedFd,
+    sandbox: crate::sandbox::Prepared,
+}
+
+/// Linux/macOS: fork into a new session; the child is prepared between
+/// fork and exec (`ChildSetup`).
+#[cfg(unix)]
+fn launch_plugin(env: &SpawnEnv<'_>, slot: &Slot, l: Launch<'_>) -> io::Result<Group> {
+    use crate::platform::child::ChildSetup;
+    let m = &slot.loaded.manifest;
+    let wr2 = l.stdout.try_clone()?;
+    let mut cmd = l.sandbox.command(l.exec);
+    cmd.args(l.args)
+        .env_clear()
+        .envs(l.vars)
+        .env("PATH", PLUGIN_PATH)
+        .env("HOME", l.work)
+        .env("TMPDIR", l.work)
+        .current_dir(l.work)
+        .stdin(Stdio::null())
+        .stdout(Stdio::from(l.stdout))
+        .stderr(Stdio::from(wr2));
+    let child_setup = ChildSetup {
+        parent: rustix::process::getpid(),
+        cgroup_procs: slot.prepared.cgroup_procs.clone(),
+        data_limit: slot.prepared.data_limit,
+        control: l.control,
+        hide_dev: env.isolation.dev_hidden,
+        ids: env
+            .isolation
+            .uid
+            .map(|uid| (uid, run_as_gid(env.cfg.run_as))),
+        new_netns: env.isolation.netns && m.needs.net == Net::None,
+        sandbox: l.sandbox,
+    };
+    child_setup.install(&mut cmd);
+    let child = cmd.spawn()?;
+    // `cmd` holds the pipe's write ends and the plugin's control end; drop
+    // it so the logger sees EOF and the socket closes when the plugin dies.
+    drop(cmd);
+    let group = Group::from_child(&child);
+    drop(child); // We reap by group ourselves.
+    Ok(group)
+}
+
+/// Windows: `CreateProcessW` into a new Job object (the plugin's group),
+/// inheriting only the log pipe and the control channel.
+#[cfg(windows)]
+fn launch_plugin(_env: &SpawnEnv<'_>, _slot: &Slot, l: Launch<'_>) -> io::Result<Group> {
+    use crate::platform::child::{spawn, Spawn};
+    let _ = &l.sandbox; // AppContainer: faz-3/04
+    spawn(Spawn {
+        exec: l.exec,
+        args: l.args,
+        vars: l.vars,
+        work: l.work,
+        stdout: l.stdout,
+        control: l.control,
+    })
 }
 
 /// `${SLOT_DIR}` in an argument is the plugin's folder (absolute), `${ARCH}`
@@ -935,17 +964,45 @@ pub fn features_json() -> String {
     let s = crate::sandbox::probe();
     let (mode, why) = limits::detect(true);
     let cgroup = matches!(mode, Mode::Cgroup { .. });
-    let release = rustix::system::uname()
-        .release()
-        .to_string_lossy()
-        .into_owned();
+    let release = kernel_release();
     format!(
         "{{\"kernel\": {release:?}, \"arch\": {:?}, \"root\": {}, {}, \"mount_namespace\": {}, \"net_namespace\": {}, \"cgroup_v2_memory\": {cgroup}, \"cgroup_note\": {:?}}}",
         std::env::consts::ARCH,
-        rustix::process::getuid().is_root(),
+        is_root(),
         s.json_fields(),
         probe_mount_namespace(),
         probe_net_namespace(),
         why.unwrap_or_default(),
     )
+}
+
+#[cfg(unix)]
+fn kernel_release() -> String {
+    rustix::system::uname()
+        .release()
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// Windows: the build number is enough to tell versions apart.
+#[cfg(windows)]
+fn kernel_release() -> String {
+    std::process::Command::new("cmd")
+        .args(["/c", "ver"])
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_else(|| "windows".into())
+}
+
+#[cfg(unix)]
+fn is_root() -> bool {
+    rustix::process::getuid().is_root()
+}
+
+/// Windows has no root uid; plugins run as the runtime's user (a separate
+/// low-rights identity comes with AppContainer, faz-3/04).
+#[cfg(windows)]
+fn is_root() -> bool {
+    false
 }

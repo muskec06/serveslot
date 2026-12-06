@@ -134,7 +134,7 @@ pub const FALLBACK_NOTE: &str = "memory limited with RLIMIT_DATA, cpu limits not
 
 /// Called on every supervisor tick for a running plugin. On Linux the
 /// kernel enforces limits itself (cgroup or rlimit): nothing to do.
-pub fn enforce(_pid: rustix::process::Pid, _p: &Prepared) {}
+pub fn enforce(_g: &crate::platform::Group, _p: &Prepared) {}
 
 /// Number of OOM kills recorded for a plugin's cgroup (0 if unknown).
 pub fn oom_kills(p: &Prepared) -> u64 {

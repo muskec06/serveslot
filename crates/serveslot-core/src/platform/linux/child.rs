@@ -249,7 +249,7 @@ pub fn probe_mount_namespace() -> bool {
 }
 
 /// PDEATHSIG stops plugins with the runtime on Linux: nothing to record.
-pub fn record_plugin(_dir: &std::path::Path, _pid: Pid) {}
+pub fn record_plugin(_dir: &std::path::Path, _g: &crate::platform::Group) {}
 
 pub fn forget_plugin(_dir: &std::path::Path) {}
 

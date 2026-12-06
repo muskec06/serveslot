@@ -2,9 +2,9 @@
 //! at startup and kept for its lifetime (a restarted publisher continues the
 //! same ring, sequence numbers included).
 
+use serveslot_proto::os::{AsFd, BorrowedFd, OwnedFd};
 use std::collections::BTreeMap;
 use std::io;
-use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 
 use serveslot_proto::layout::{self, *};
 
@@ -28,8 +28,24 @@ pub struct Topic {
 }
 
 fn round_to_page(v: usize) -> u64 {
-    let p = rustix::param::page_size();
+    let p = page_size();
     (v.div_ceil(p) * p) as u64
+}
+
+#[cfg(unix)]
+fn page_size() -> usize {
+    rustix::param::page_size()
+}
+
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn page_size() -> usize {
+    use windows_sys::Win32::System::SystemInformation::{GetSystemInfo, SYSTEM_INFO};
+    // SAFETY: FFI boundary; all-zero is a valid SYSTEM_INFO and the call
+    // only fills it in.
+    let mut si: SYSTEM_INFO = unsafe { std::mem::zeroed() };
+    unsafe { GetSystemInfo(&mut si) };
+    si.dwPageSize as usize
 }
 
 fn sealed_memfd(name: &str, len: u64) -> io::Result<OwnedFd> {
@@ -219,6 +235,8 @@ mod tests {
         assert!(
             serveslot_sdk::map::Mapping::new(t.ring_ro_fd(), t.ring_len as usize, false).is_ok()
         );
+        // Windows: a section's size is fixed at creation.
+        #[cfg(unix)]
         assert!(
             rustix::fs::ftruncate(t.ring_fd(), 1).is_err(),
             "ring must be sealed"

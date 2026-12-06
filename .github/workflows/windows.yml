@@ -23,6 +23,9 @@ jobs:
       - name: Test (crates ported to Windows)
         shell: bash
         run: cargo test -p serveslot-proto -p serveslot-sdk -- --nocapture
+      - name: Test core (library and bus through the supervisor)
+        shell: bash
+        run: cargo test -p serveslot-core --lib --test bus -- --nocapture
       - name: Build probe (each crate, errors as annotations)
         if: always()
         continue-on-error: true

@@ -298,7 +298,13 @@ pub fn validate(file: &Path, m: &Manifest) -> Vec<Diag> {
     }
     for (key, list) in [("read", &m.needs.read), ("write", &m.needs.write)] {
         for (i, p) in list.iter().enumerate() {
-            if !p.starts_with('/') || p.split('/').any(|c| c == "..") {
+            // Absolute for this system (`C:\...` on Windows), no `..`.
+            let path = std::path::Path::new(p);
+            if !path.is_absolute()
+                || path
+                    .components()
+                    .any(|c| c == std::path::Component::ParentDir)
+            {
                 out.push(diag(
                     file,
                     format!("needs.{key}[{i}]"),

@@ -15,8 +15,14 @@ serveslot-proto = { path = "../serveslot-proto" }
 serveslot-sdk = { path = "../serveslot-sdk" }
 # Package signatures: no dependencies with default features off.
 ed25519-compact = { version = "2.6.1", default-features = false, features = ["std", "opt_size"] }
-libc = "0.2"
-rustix = { version = "1.1.6", features = ["process", "pipe", "fs", "thread", "net", "mm", "param", "mount", "termios", "pty", "system"] }
 serde = { version = "1.0.229", features = ["derive"] }
 signal-hook = { version = "0.4.6", default-features = false }
 toml = { version = "1.0.7", default-features = false, features = ["parse", "serde"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+rustix = { version = "1.1.6", features = ["process", "pipe", "fs", "thread", "net", "mm", "param", "mount", "termios", "pty", "system"] }
+
+# Processes, job objects, randomness on Windows (faz-3/02c, D-034).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_System_JobObjects", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Pipes", "Win32_Storage_FileSystem", "Win32_Networking_WinSock"] }

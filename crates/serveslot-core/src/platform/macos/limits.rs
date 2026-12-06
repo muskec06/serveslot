@@ -16,7 +16,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-use rustix::process::{Pid, Signal};
+use rustix::process::Pid;
 
 use crate::manifest::Limits;
 
@@ -84,10 +84,10 @@ pub fn footprint(pid: Pid) -> Option<u64> {
 
 /// Called on every supervisor tick for a running plugin: kills its process
 /// group when it is over its memory limit.
-pub fn enforce(pid: Pid, p: &Prepared) {
+pub fn enforce(g: &crate::platform::Group, p: &Prepared) {
     let Some(limit) = p.memory_limit else { return };
-    if footprint(pid).is_some_and(|b| b > limit) {
+    if footprint(g.pgid()).is_some_and(|b| b > limit) {
         p.killed.fetch_add(1, Ordering::Relaxed);
-        let _ = rustix::process::kill_process_group(pid, Signal::KILL);
+        g.kill();
     }
 }

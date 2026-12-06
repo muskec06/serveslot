@@ -6,6 +6,7 @@ pub mod devices;
 pub mod install;
 pub mod logfile;
 pub mod manifest;
+pub mod osutil;
 pub mod package;
 pub mod platform;
 pub mod selfupdate;
