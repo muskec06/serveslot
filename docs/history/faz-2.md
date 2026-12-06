@@ -63,4 +63,4 @@
 | [06b-macos-paket-guncelleme](../steps/faz-2/06b-macos-paket-guncelleme.md) | tamam | 5574adc |
 | [07a-macos-ipc-kiyas](../steps/faz-2/07a-macos-ipc-kiyas.md) | tamam | add2e42 |
 | [07b-macos-hat-wasm-kiyas](../steps/faz-2/07b-macos-hat-wasm-kiyas.md) | tamam | 2d9faad |
-| [08-faz2-kapisi](../steps/faz-2/08-faz2-kapisi.md) | tamam | HASH |
+| [08-faz2-kapisi](../steps/faz-2/08-faz2-kapisi.md) | tamam | deeccc2 |
