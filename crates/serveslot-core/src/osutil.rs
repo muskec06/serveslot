@@ -78,9 +78,9 @@ pub fn sync_dir(dir: &Path) -> io::Result<()> {
     }
 }
 
-/// `fs::rename`. On Windows a rename that is denied (a virus scanner or
-/// the indexer still has a freshly written file open) is retried for up
-/// to 5 s.
+/// `fs::rename`. On Windows a rename that is denied (the target is open in
+/// a reader that does not share deletion, or a virus scanner still has a
+/// freshly written file open) is retried for up to 5 s.
 pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
     #[cfg(windows)]
     {

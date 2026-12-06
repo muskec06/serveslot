@@ -326,6 +326,6 @@ pub fn write_status(
     fs::write(&tmp, text)
         .and_then(|()| File::open(&tmp)?.sync_all())
         .map_err(|e| err(&tmp, e))?;
-    fs::rename(&tmp, slot.join(STATUS_FILE)).map_err(|e| err(&tmp, e))?;
+    crate::osutil::rename(&tmp, &slot.join(STATUS_FILE)).map_err(|e| err(&tmp, e))?;
     sync_dir(slot)
 }
