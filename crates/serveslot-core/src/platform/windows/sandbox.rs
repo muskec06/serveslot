@@ -21,7 +21,9 @@ use std::io;
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
-use windows_sys::Win32::Foundation::{LocalFree, ERROR_ALREADY_EXISTS, ERROR_SUCCESS};
+use windows_sys::Win32::Foundation::{
+    LocalFree, ERROR_ALREADY_EXISTS, ERROR_PATH_NOT_FOUND, ERROR_SUCCESS,
+};
 use windows_sys::Win32::Security::Authorization::{
     ConvertStringSidToSidW, GetNamedSecurityInfoW, SetEntriesInAclW, SetNamedSecurityInfoW,
     EXPLICIT_ACCESS_W, GRANT_ACCESS, NO_MULTIPLE_TRUSTEE, SE_FILE_OBJECT, TRUSTEE_IS_SID,
@@ -223,6 +225,7 @@ fn profile(name: &str) -> io::Result<Sid> {
     // One profile operation at a time in this process (see `probe`).
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    ensure_packages_dir();
     let w = wide(OsStr::new(name));
     let mut p: PSID = std::ptr::null_mut();
     // SAFETY: FFI boundary; NUL-terminated strings (display name and
@@ -238,7 +241,11 @@ fn profile(name: &str) -> io::Result<Sid> {
         )
     };
     let exists = hresult_from_win32(ERROR_ALREADY_EXISTS);
-    if hr == exists {
+    // The first profile on a fresh account failed with
+    // ERROR_PATH_NOT_FOUND in CI although the profile was registered (later
+    // processes found it): `ensure_packages_dir` prevents it, and the SID
+    // is derived from the name in that case too.
+    if hr == exists || hr == hresult_from_win32(ERROR_PATH_NOT_FOUND) {
         // SAFETY: as above.
         let hr = unsafe { DeriveAppContainerSidFromAppContainerName(w.as_ptr(), &mut p) };
         if hr < 0 {
@@ -255,6 +262,14 @@ fn profile(name: &str) -> io::Result<Sid> {
     // SAFETY: both functions allocate the SID for FreeSid.
     unsafe { FreeSid(p) };
     sid
+}
+
+/// AppContainer folders live in `%LOCALAPPDATA%\Packages`, which a fresh
+/// account (a CI runner, a service account) may not have yet.
+fn ensure_packages_dir() {
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        let _ = std::fs::create_dir_all(Path::new(&local).join("Packages"));
+    }
 }
 
 fn hresult_from_win32(e: u32) -> i32 {
