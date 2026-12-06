@@ -525,9 +525,10 @@ fn wasm_cmd(args: &[String]) -> Result<(), String> {
         let json = format!(
             "{{\n\"bench\": \"wasm\",\n\"version\": \"{}\",\n\"quick\": {quick},\n\"reps\": {reps},\n\"warmup_reps\": 1,\n\
              \"guest\": \"{source}\",\n\"work\": \"out[i] = min(255, in[i]*3/2) over the record (src/filter_fn.rs, same source native and wasm)\",\n\
-             \"settings\": \"wasmtime 49 default config (Cranelift); Extism 1.41 (wasmtime 49) without WASI; native built for x86_64 baseline (SSE2), wasm with simd128\",\n\
+             \"settings\": \"wasmtime 49 default config (Cranelift); Extism 1.41 (wasmtime 49) without WASI; native built for {}, wasm with simd128\",\n\
              \"machine\": {},\n\"rows\": [\n{}\n]\n}}\n",
             env!("CARGO_PKG_VERSION"),
+            native_build(),
             machine_json(),
             rows.join(",\n")
         );
@@ -733,5 +734,25 @@ fn main() -> ExitCode {
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS
+    }
+}
+
+/// The instruction set the native rows were compiled for (from the build's
+/// target features), for the result file.
+fn native_build() -> &'static str {
+    if cfg!(target_arch = "x86_64") {
+        if cfg!(target_feature = "avx2") {
+            "x86_64 with AVX2 (target-cpu=native)"
+        } else {
+            "x86_64 baseline (SSE2)"
+        }
+    } else if cfg!(target_arch = "aarch64") {
+        if cfg!(target_feature = "dotprod") {
+            "aarch64 at Apple M1 level (NEON, dotprod; the default CPU of aarch64-apple-darwin)"
+        } else {
+            "aarch64 baseline (NEON)"
+        }
+    } else {
+        "the target's baseline"
     }
 }

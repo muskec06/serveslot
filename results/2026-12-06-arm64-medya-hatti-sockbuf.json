@@ -1,0 +1,600 @@
+{
+ "bench": "media-pipeline",
+ "machine": {
+  "arch": "aarch64",
+  "cpu": "Apple M1 (Virtual)",
+  "cpus": 3,
+  "mem": "7516192768 bytes",
+  "kernel": "Darwin 24.6.0",
+  "os": "macOS 15.8.2",
+  "virtualized": true,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+ },
+ "frame_bytes": 6220800,
+ "frames_max_mode": 300,
+ "reps": 3,
+ "quick": false,
+ "workload": "source fills a frame -> filter (gain 1.5, native) -> sink (256-bin histogram of every byte, sampled check); three processes; lossless (credit flow control on memfd paths); latency = source stamp to summary done; median of reps after 1 warm-up",
+ "note": "ring paths use the core ring directly (memfds), not serveslotd manifests (64 KiB record limit until E-1); shm-inplace reads slots in place, which the SDK cannot yet (E-2)",
+ "socket_buffers": "4194304 bytes",
+ "points": [
+  {
+   "path": "unix-stream",
+   "copies_per_link": "2 (user->kernel->user)",
+   "fps_target": "max",
+   "status": "ok",
+   "median": {
+    "fps": 59.56,
+    "p50_us": 45851.0,
+    "p99_us": 69106.0,
+    "cpu_ms_per_frame": 21.865,
+    "cores": 1.297
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 5.0368,
+     "fps": 59.56,
+     "p50_us": 45851.0,
+     "p99_us": 69106.0,
+     "max_us": 72961.0,
+     "cpu_ms_per_frame": 21.865,
+     "cores": 1.302,
+     "stages": {
+      "src": {
+       "user_s": 0.0722,
+       "sys_s": 0.4875,
+       "maxrss_kb": 7968
+      },
+      "filter": {
+       "user_s": 0.1644,
+       "sys_s": 0.8838,
+       "maxrss_kb": 14336
+      },
+      "sink": {
+       "user_s": 4.5749,
+       "sys_s": 0.3766,
+       "maxrss_kb": 8176
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 5.071,
+     "fps": 59.16,
+     "p50_us": 46190.0,
+     "p99_us": 68075.0,
+     "max_us": 76578.0,
+     "cpu_ms_per_frame": 21.874,
+     "cores": 1.294,
+     "stages": {
+      "src": {
+       "user_s": 0.068,
+       "sys_s": 0.5205,
+       "maxrss_kb": 7968
+      },
+      "filter": {
+       "user_s": 0.1736,
+       "sys_s": 0.9519,
+       "maxrss_kb": 14336
+      },
+      "sink": {
+       "user_s": 4.4769,
+       "sys_s": 0.3711,
+       "maxrss_kb": 8176
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 5.0006,
+     "fps": 59.99,
+     "p50_us": 44582.0,
+     "p99_us": 69497.0,
+     "max_us": 74355.0,
+     "cpu_ms_per_frame": 21.615,
+     "cores": 1.297,
+     "stages": {
+      "src": {
+       "user_s": 0.0603,
+       "sys_s": 0.4878,
+       "maxrss_kb": 7968
+      },
+      "filter": {
+       "user_s": 0.1557,
+       "sys_s": 0.884,
+       "maxrss_kb": 14336
+      },
+      "sink": {
+       "user_s": 4.5273,
+       "sys_s": 0.3693,
+       "maxrss_kb": 8176
+      }
+     }
+    }
+   ]
+  },
+  {
+   "path": "unix-stream",
+   "copies_per_link": "2 (user->kernel->user)",
+   "fps_target": "30",
+   "status": "ok",
+   "median": {
+    "fps": 29.94,
+    "p50_us": 34148.0,
+    "p99_us": 60738.0,
+    "cpu_ms_per_frame": 21.085,
+    "cores": 0.633
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 10.0991,
+     "fps": 29.71,
+     "p50_us": 33938.0,
+     "p99_us": 64011.0,
+     "max_us": 71108.0,
+     "cpu_ms_per_frame": 20.991,
+     "cores": 0.624,
+     "stages": {
+      "src": {
+       "user_s": 0.0634,
+       "sys_s": 0.4966,
+       "maxrss_kb": 7984
+      },
+      "filter": {
+       "user_s": 0.1422,
+       "sys_s": 0.8066,
+       "maxrss_kb": 14336
+      },
+      "sink": {
+       "user_s": 4.4283,
+       "sys_s": 0.3602,
+       "maxrss_kb": 8176
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 9.9933,
+     "fps": 30.02,
+     "p50_us": 34148.0,
+     "p99_us": 60738.0,
+     "max_us": 65034.0,
+     "cpu_ms_per_frame": 21.085,
+     "cores": 0.633,
+     "stages": {
+      "src": {
+       "user_s": 0.0616,
+       "sys_s": 0.4806,
+       "maxrss_kb": 7984
+      },
+      "filter": {
+       "user_s": 0.1439,
+       "sys_s": 0.8159,
+       "maxrss_kb": 14336
+      },
+      "sink": {
+       "user_s": 4.4681,
+       "sys_s": 0.3554,
+       "maxrss_kb": 8176
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 10.0199,
+     "fps": 29.94,
+     "p50_us": 39020.0,
+     "p99_us": 60598.0,
+     "max_us": 67186.0,
+     "cpu_ms_per_frame": 21.605,
+     "cores": 0.647,
+     "stages": {
+      "src": {
+       "user_s": 0.0637,
+       "sys_s": 0.4999,
+       "maxrss_kb": 7984
+      },
+      "filter": {
+       "user_s": 0.1529,
+       "sys_s": 0.8487,
+       "maxrss_kb": 14336
+      },
+      "sink": {
+       "user_s": 4.5353,
+       "sys_s": 0.3812,
+       "maxrss_kb": 8176
+      }
+     }
+    }
+   ]
+  },
+  {
+   "path": "grpc-stream",
+   "copies_per_link": ">=4 (buf->message, encode->frame, user->kernel->user, decode)",
+   "fps_target": "max",
+   "status": "ok",
+   "median": {
+    "fps": 52.31,
+    "p50_us": 474316.0,
+    "p99_us": 606685.0,
+    "cpu_ms_per_frame": 38.617,
+    "cores": 2.02
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 5.5849,
+     "fps": 53.72,
+     "p50_us": 474316.0,
+     "p99_us": 517330.0,
+     "max_us": 519067.0,
+     "cpu_ms_per_frame": 39.047,
+     "cores": 2.097,
+     "stages": {
+      "src": {
+       "user_s": 0.4856,
+       "sys_s": 1.2589,
+       "maxrss_kb": 125504
+      },
+      "filter": {
+       "user_s": 1.115,
+       "sys_s": 2.581,
+       "maxrss_kb": 282736
+      },
+      "sink": {
+       "user_s": 5.1264,
+       "sys_s": 1.1472,
+       "maxrss_kb": 130896
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 5.7355,
+     "fps": 52.31,
+     "p50_us": 429832.0,
+     "p99_us": 612689.0,
+     "max_us": 623651.0,
+     "cpu_ms_per_frame": 38.617,
+     "cores": 2.02,
+     "stages": {
+      "src": {
+       "user_s": 0.5175,
+       "sys_s": 1.2945,
+       "maxrss_kb": 119344
+      },
+      "filter": {
+       "user_s": 1.1344,
+       "sys_s": 2.3631,
+       "maxrss_kb": 244016
+      },
+      "sink": {
+       "user_s": 5.2236,
+       "sys_s": 1.0522,
+       "maxrss_kb": 122272
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 5.7756,
+     "fps": 51.94,
+     "p50_us": 479138.0,
+     "p99_us": 606685.0,
+     "max_us": 607760.0,
+     "cpu_ms_per_frame": 38.229,
+     "cores": 1.986,
+     "stages": {
+      "src": {
+       "user_s": 0.478,
+       "sys_s": 1.2854,
+       "maxrss_kb": 125408
+      },
+      "filter": {
+       "user_s": 1.1289,
+       "sys_s": 2.4291,
+       "maxrss_kb": 256320
+      },
+      "sink": {
+       "user_s": 5.0784,
+       "sys_s": 1.069,
+       "maxrss_kb": 134192
+      }
+     }
+    }
+   ]
+  },
+  {
+   "path": "grpc-stream",
+   "copies_per_link": ">=4 (buf->message, encode->frame, user->kernel->user, decode)",
+   "fps_target": "30",
+   "status": "ok",
+   "median": {
+    "fps": 29.86,
+    "p50_us": 60403.0,
+    "p99_us": 140638.0,
+    "cpu_ms_per_frame": 35.643,
+    "cores": 1.065
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 10.0426,
+     "fps": 29.87,
+     "p50_us": 60403.0,
+     "p99_us": 137173.0,
+     "max_us": 151126.0,
+     "cpu_ms_per_frame": 35.643,
+     "cores": 1.065,
+     "stages": {
+      "src": {
+       "user_s": 0.5365,
+       "sys_s": 1.1779,
+       "maxrss_kb": 89040
+      },
+      "filter": {
+       "user_s": 0.9679,
+       "sys_s": 1.8135,
+       "maxrss_kb": 96160
+      },
+      "sink": {
+       "user_s": 5.2659,
+       "sys_s": 0.9311,
+       "maxrss_kb": 89584
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 10.1345,
+     "fps": 29.6,
+     "p50_us": 59725.0,
+     "p99_us": 140638.0,
+     "max_us": 156518.0,
+     "cpu_ms_per_frame": 35.524,
+     "cores": 1.052,
+     "stages": {
+      "src": {
+       "user_s": 0.5346,
+       "sys_s": 1.1312,
+       "maxrss_kb": 82848
+      },
+      "filter": {
+       "user_s": 0.9873,
+       "sys_s": 1.8394,
+       "maxrss_kb": 108400
+      },
+      "sink": {
+       "user_s": 5.178,
+       "sys_s": 0.9866,
+       "maxrss_kb": 105072
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 10.0485,
+     "fps": 29.86,
+     "p50_us": 64472.0,
+     "p99_us": 154074.0,
+     "max_us": 168652.0,
+     "cpu_ms_per_frame": 37.327,
+     "cores": 1.114,
+     "stages": {
+      "src": {
+       "user_s": 0.5918,
+       "sys_s": 1.2147,
+       "maxrss_kb": 82944
+      },
+      "filter": {
+       "user_s": 1.0661,
+       "sys_s": 2.0354,
+       "maxrss_kb": 120720
+      },
+      "sink": {
+       "user_s": 5.361,
+       "sys_s": 0.9291,
+       "maxrss_kb": 83792
+      }
+     }
+    }
+   ]
+  },
+  {
+   "path": "grpc-unary",
+   "copies_per_link": ">=4 (buf->message, encode->frame, user->kernel->user, decode)",
+   "fps_target": "max",
+   "status": "ok",
+   "median": {
+    "fps": 56.63,
+    "p50_us": 185577.0,
+    "p99_us": 250921.0,
+    "cpu_ms_per_frame": 35.325,
+    "cores": 1.908
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 5.6398,
+     "fps": 53.19,
+     "p50_us": 192162.0,
+     "p99_us": 292860.0,
+     "max_us": 299189.0,
+     "cpu_ms_per_frame": 35.325,
+     "cores": 1.879,
+     "stages": {
+      "src": {
+       "user_s": 0.5272,
+       "sys_s": 1.1113,
+       "maxrss_kb": 46608
+      },
+      "filter": {
+       "user_s": 1.0193,
+       "sys_s": 2.0268,
+       "maxrss_kb": 169552
+      },
+      "sink": {
+       "user_s": 5.0612,
+       "sys_s": 0.8517,
+       "maxrss_kb": 102208
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 5.2975,
+     "fps": 56.63,
+     "p50_us": 185577.0,
+     "p99_us": 224280.0,
+     "max_us": 231185.0,
+     "cpu_ms_per_frame": 35.329,
+     "cores": 2.001,
+     "stages": {
+      "src": {
+       "user_s": 0.566,
+       "sys_s": 1.125,
+       "maxrss_kb": 46624
+      },
+      "filter": {
+       "user_s": 1.01,
+       "sys_s": 2.0486,
+       "maxrss_kb": 169504
+      },
+      "sink": {
+       "user_s": 4.9402,
+       "sys_s": 0.9088,
+       "maxrss_kb": 108144
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 5.2352,
+     "fps": 57.3,
+     "p50_us": 179087.0,
+     "p99_us": 250921.0,
+     "max_us": 262042.0,
+     "cpu_ms_per_frame": 33.296,
+     "cores": 1.908,
+     "stages": {
+      "src": {
+       "user_s": 0.4977,
+       "sys_s": 1.0268,
+       "maxrss_kb": 46640
+      },
+      "filter": {
+       "user_s": 0.9324,
+       "sys_s": 1.8603,
+       "maxrss_kb": 169632
+      },
+      "sink": {
+       "user_s": 4.8457,
+       "sys_s": 0.826,
+       "maxrss_kb": 114432
+      }
+     }
+    }
+   ]
+  },
+  {
+   "path": "grpc-unary",
+   "copies_per_link": ">=4 (buf->message, encode->frame, user->kernel->user, decode)",
+   "fps_target": "30",
+   "status": "ok",
+   "median": {
+    "fps": 29.81,
+    "p50_us": 45262.0,
+    "p99_us": 120669.0,
+    "cpu_ms_per_frame": 34.344,
+    "cores": 1.02
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 10.0272,
+     "fps": 29.92,
+     "p50_us": 43804.0,
+     "p99_us": 120669.0,
+     "max_us": 145554.0,
+     "cpu_ms_per_frame": 34.912,
+     "cores": 1.045,
+     "stages": {
+      "src": {
+       "user_s": 0.4996,
+       "sys_s": 1.1292,
+       "maxrss_kb": 46624
+      },
+      "filter": {
+       "user_s": 0.9742,
+       "sys_s": 1.9585,
+       "maxrss_kb": 96336
+      },
+      "sink": {
+       "user_s": 5.0425,
+       "sys_s": 0.8697,
+       "maxrss_kb": 77936
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 10.0654,
+     "fps": 29.81,
+     "p50_us": 45262.0,
+     "p99_us": 97627.0,
+     "max_us": 130675.0,
+     "cpu_ms_per_frame": 33.456,
+     "cores": 0.997,
+     "stages": {
+      "src": {
+       "user_s": 0.4599,
+       "sys_s": 1.0261,
+       "maxrss_kb": 46592
+      },
+      "filter": {
+       "user_s": 0.9207,
+       "sys_s": 1.8819,
+       "maxrss_kb": 108544
+      },
+      "sink": {
+       "user_s": 4.9575,
+       "sys_s": 0.7907,
+       "maxrss_kb": 84000
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 10.1043,
+     "fps": 29.69,
+     "p50_us": 47474.0,
+     "p99_us": 154348.0,
+     "max_us": 168546.0,
+     "cpu_ms_per_frame": 34.344,
+     "cores": 1.02,
+     "stages": {
+      "src": {
+       "user_s": 0.4814,
+       "sys_s": 1.0675,
+       "maxrss_kb": 46592
+      },
+      "filter": {
+       "user_s": 0.9683,
+       "sys_s": 1.9497,
+       "maxrss_kb": 114656
+      },
+      "sink": {
+       "user_s": 5.0262,
+       "sys_s": 0.81,
+       "maxrss_kb": 96144
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47605597641",
+ "runner": "GitHub Actions macos-15 (arm64)"
+}

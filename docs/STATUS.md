@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-2/07b macOS'ta medya hattı, Wasm ve Docker kıyası.
-**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-2/08 Faz 2 kapısı.
+**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-05 faz-2 ara (2)](reports/2026-12-05-faz-2-ara-2.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028)
 
@@ -32,7 +32,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [06a-macos-servis](steps/faz-2/06a-macos-servis.md) | tamam | a82a6bf |
 | [06b-macos-paket-guncelleme](steps/faz-2/06b-macos-paket-guncelleme.md) | tamam | 5574adc |
 | [07a-macos-ipc-kiyas](steps/faz-2/07a-macos-ipc-kiyas.md) | tamam | add2e42 |
-| [07b-macos-hat-wasm-kiyas](steps/faz-2/07b-macos-hat-wasm-kiyas.md) | bekliyor | |
+| [07b-macos-hat-wasm-kiyas](steps/faz-2/07b-macos-hat-wasm-kiyas.md) | tamam | HASH |
 | [08-faz2-kapisi](steps/faz-2/08-faz2-kapisi.md) | bekliyor | |
 
 Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
@@ -44,6 +44,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Seatbelt'te kök dizin (`/`) okunamazsa her program dyld'de SIGABRT ile, çıktısız ölür; /private/var/db ve /private/preboot eklemek çözmez, `(literal "/")` çözer (CI ikiye bölme, results/2026-12-05-arm64-macos-sandbox.json)
 
 ## Devir notları (son 3)
+
+### faz-2/07b-macos-hat-wasm-kiyas — tamam (HASH)
+- Ne var: scripts/media_serveslotd.py macOS'ta (`cpu_secs` ps ile, `machine`, dinamik derleme); bench pipeline/fanout JSON'unda `socket_buffers`; wasm `native_build()`; CI bench işine medya hattı, 5 turlu Wasm ve Docker yoklaması; BENCHMARKS macOS alt bölümleri
+- Sonraki adımın kullanacağı: results/2026-12-05-arm64-* ve 2026-12-06-arm64-* (kapı bunları ya da CI bench işini kullanır)
+- Çalıştır: macos.yml `bench` işi (workflow_dispatch)
+- Ölçüm: Apple M1 (Virtual), run 47605597641: serveslotd altında medya hattı 65.8 fps / 16.6 ms CPU / p50 32.1 ms vs Unix soket (4 MiB) 59.9 / 21.5 / 34.6; native wasmtime'dan 1.2–1.8× hızlı (5 tur ortanca); Docker ölçülemedi (VM içinde hipervizör yok)
+- Karar: —
+- Açık: macOS koşucusu VM, çıplak donanım ölçülmedi
 
 ### faz-2/07a-macos-ipc-kiyas — tamam (add2e42)
 - Ne var: serveslot-bench macOS'ta (sys.rs `socket_pair`/`pipe`/`sockbuf`, POSIX shm, ulock, seqpacket atlanır); CI `bench` işi (elle tetiklenir); docs/BENCHMARKS.md "macOS (Apple Silicon)"
@@ -60,11 +68,3 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm: macOS 15.8.2 arm64: launchd 16/16; runtime güncellemesinde eklenti boşluğu 178.8 / 64.3 ms (iki koşu, debug, CI VM) (results/2026-12-05-arm64-macos-launchd-paket.json)
 - Karar: —
 - Açık: imzasız ret denetimi başka anahtara güvenerek yapılır (systemd_check `--trust /tmp` ile anahtarsız dizini sınıyor; aynı düzeltme oraya da uygulanabilir)
-
-### faz-2/06a-macos-servis — tamam (a82a6bf)
-- Ne var: packaging/com.serveslot.serveslotd.plist (KeepAlive, günlük dosyası, SERVESLOT_SYSLOG=1); serveslotd/src/launchd.rs (`syslog_sink`, `send`); core platform child `record_plugin`/`forget_plugin`/`stop_leftover` (macOS: `<state>/<ad>/pid` + başlangıç zamanı, Linux: boş); scripts/launchd_check.py; docs/SERVER.md macOS bölümü
-- Sonraki adımın kullanacağı: launchd_check.py (`slot`, `heartbeat`, `daemon_pid`, `beat`) — 06b paket/runtime denetimlerini buna ekler
-- Çalıştır: macOS'ta `sudo python3 scripts/launchd_check.py --bin target/debug/serveslotd --out x.json` (CI adımı "launchd check")
-- Ölçüm: macOS 15.8.2 arm64: launchd 9/9 (results/2026-12-05-arm64-macos-launchd.json)
-- Karar: 06 → 06a/06b; günlük kancası syslog(3) (os_log C makrosu, FFI'den kullanışsız)
-- Açık: serveslot-bench macOS'ta derlenmiyor (memfd, futex, pipe_with, PDEATHSIG) → 07'de

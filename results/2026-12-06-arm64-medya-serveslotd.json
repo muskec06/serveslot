@@ -1,0 +1,185 @@
+{
+ "bench": "media-pipeline-serveslotd",
+ "frame_bytes": 6220800,
+ "reps": 3,
+ "machine": {
+  "arch": "arm64",
+  "kernel": "24.6.0",
+  "cpus": 3,
+  "cpu": "Apple M1 (Virtual)",
+  "os": "macOS 15.8.2"
+ },
+ "workload": "source fills a 1080p RGB frame -> filter (gain 1.5, native) -> sink (256-bin histogram of every byte, sampled check); three processes; latency = source stamp to summary done",
+ "settings": "serveslotd-lossless: plugins under serveslotd run (default sandbox; as root as nobody), manifest topics capacity 8, lossless = true, filter and sink read in place (recv_with), CPU from /proc (macOS: ps, 10 ms resolution) over 3 s after 2 s, frames from the sink (max: skip 30, 300 frames; 30 fps: skip 15, 150 frames); others: serveslot-bench pipeline (memfds handed to child processes, getrusage over the run, 300 frames at max), same binary (static on Linux)",
+ "socket_buffers": "4194304",
+ "rows": [
+  {
+   "path": "serveslotd-lossless",
+   "fps_target": "max",
+   "median": {
+    "fps": 65.77,
+    "cpu_ms_per_frame": 16.581,
+    "cores": 1.071,
+    "p50_us": 238269.0,
+    "p99_us": 284718.0
+   },
+   "clean": true,
+   "runs": [
+    {
+     "fps": 61.58,
+     "cpu_ms_per_frame": 17.382,
+     "cores": 1.07,
+     "p50_us": 250938.0,
+     "p99_us": 292998.0,
+     "gaps": 0,
+     "bad": 0,
+     "lost": 0,
+     "in_place": true
+    },
+    {
+     "fps": 66.61,
+     "cpu_ms_per_frame": 16.581,
+     "cores": 1.104,
+     "p50_us": 238269.0,
+     "p99_us": 272143.0,
+     "gaps": 0,
+     "bad": 0,
+     "lost": 0,
+     "in_place": true
+    },
+    {
+     "fps": 65.77,
+     "cpu_ms_per_frame": 16.285,
+     "cores": 1.071,
+     "p50_us": 235023.0,
+     "p99_us": 284718.0,
+     "gaps": 0,
+     "bad": 0,
+     "lost": 0,
+     "in_place": true
+    }
+   ]
+  },
+  {
+   "path": "serveslotd-lossless",
+   "fps_target": "30",
+   "median": {
+    "fps": 30.12,
+    "cpu_ms_per_frame": 15.999,
+    "cores": 0.48,
+    "p50_us": 32148.0,
+    "p99_us": 76732.0
+   },
+   "clean": true,
+   "runs": [
+    {
+     "fps": 30.36,
+     "cpu_ms_per_frame": 15.373,
+     "cores": 0.461,
+     "p50_us": 32148.0,
+     "p99_us": 76174.0,
+     "gaps": 0,
+     "bad": 0,
+     "lost": 0,
+     "in_place": true
+    },
+    {
+     "fps": 29.68,
+     "cpu_ms_per_frame": 17.423,
+     "cores": 0.523,
+     "p50_us": 31869.0,
+     "p99_us": 88188.0,
+     "gaps": 0,
+     "bad": 0,
+     "lost": 0,
+     "in_place": true
+    },
+    {
+     "fps": 30.12,
+     "cpu_ms_per_frame": 15.999,
+     "cores": 0.48,
+     "p50_us": 32722.0,
+     "p99_us": 76732.0,
+     "gaps": 0,
+     "bad": 0,
+     "lost": 0,
+     "in_place": true
+    }
+   ]
+  },
+  {
+   "path": "unix-stream",
+   "fps_target": "max",
+   "median": {
+    "fps": 59.89,
+    "p50_us": 46115.0,
+    "p99_us": 61264.0,
+    "cpu_ms_per_frame": 21.475,
+    "cores": 1.298
+   },
+   "clean": true
+  },
+  {
+   "path": "unix-stream",
+   "fps_target": "30",
+   "median": {
+    "fps": 29.96,
+    "p50_us": 34567.0,
+    "p99_us": 56838.0,
+    "cpu_ms_per_frame": 20.579,
+    "cores": 0.617
+   },
+   "clean": true
+  },
+  {
+   "path": "ring",
+   "fps_target": "max",
+   "median": {
+    "fps": 65.03,
+    "p50_us": 232823.0,
+    "p99_us": 263965.0,
+    "cpu_ms_per_frame": 17.381,
+    "cores": 1.13
+   },
+   "clean": true
+  },
+  {
+   "path": "ring",
+   "fps_target": "30",
+   "median": {
+    "fps": 29.92,
+    "p50_us": 32152.0,
+    "p99_us": 76432.0,
+    "cpu_ms_per_frame": 16.385,
+    "cores": 0.491
+   },
+   "clean": true
+  },
+  {
+   "path": "ring-lossless",
+   "fps_target": "max",
+   "median": {
+    "fps": 68.26,
+    "p50_us": 227650.0,
+    "p99_us": 256876.0,
+    "cpu_ms_per_frame": 16.017,
+    "cores": 1.083
+   },
+   "clean": true
+  },
+  {
+   "path": "ring-lossless",
+   "fps_target": "30",
+   "median": {
+    "fps": 29.72,
+    "p50_us": 30302.0,
+    "p99_us": 79821.0,
+    "cpu_ms_per_frame": 15.79,
+    "cores": 0.468
+   },
+   "clean": true
+  }
+ ],
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47605597641",
+ "runner": "GitHub Actions macos-15 (arm64)"
+}

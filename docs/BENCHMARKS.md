@@ -223,10 +223,60 @@ With several consumers the record is written once into the ring, so it is
 2.9× (K = 2) and 5.9× (K = 4) faster than enlarged-buffer sockets, at a
 quarter of the CPU.
 
+### Media pipeline on macOS
+
+Run [47605597641](https://github.com/muskec06/serveslot/actions/runs/47605597641),
+same runner type (Apple M1 (Virtual), 3 vCPU, macOS 15.8.2); one job, so
+the rows can be compared. Same 1080p pipeline as on Linux, median of 3.
+Sockets and gRPC with 4 MiB buffers (D-031); with default buffers a Unix
+socket reaches only 33 fps at 43.9 ms CPU per frame.
+
+| per link | max fps | CPU ms/frame | p50 latency at 30 fps |
+| --- | --- | --- | --- |
+| Unix stream, 4 MiB buf | 59.9 | 21.5 | 34.6 ms |
+| gRPC stream, 4 MiB buf | 52.3 | 38.6 | 60.4 ms |
+| gRPC unary, 4 MiB buf | 56.6 | 35.3 | 45.3 ms |
+| Core ring, SDK today (1 copy) | 65.0 | 17.4 | 32.2 ms |
+| SDK lossless topic, in place | 68.3 | 16.0 | 30.3 ms |
+| **plugins under serveslotd, lossless manifest topics** | **65.8** | **16.6** | **32.1 ms** |
+
+Files: `results/2026-12-06-arm64-medya-serveslotd.json` (serveslotd rows
+and the Unix stream and ring rows, all one back-to-back run),
+`results/2026-12-06-arm64-medya-hatti-sockbuf.json` (gRPC rows),
+`results/2026-12-06-arm64-medya-hatti.json` (every path, default buffers).
+Plugins under serveslotd, sandboxed by Seatbelt, use 23 % less CPU per
+frame than Unix sockets, run 10 % more frames per second and have 7 %
+lower latency; no frame lost or corrupted. CPU of the serveslotd rows is
+read with `ps` (10 ms resolution) over 3 s.
+
+### Native code vs WebAssembly on macOS
+
+Same run; `scripts/bench_wasm.sh --reps 1` five times in turn, median per
+size (D-027); `results/2026-12-06-arm64-wasm-kiyas.json`. ns per record:
+
+| record | wasmtime 49 | native (aarch64-apple-darwin default, M1 level) | native, `target-cpu=native` |
+| --- | --- | --- | --- |
+| 4 KiB | 238 | 159 | 157 |
+| 64 KiB | 3662 | 2471 | 2460 |
+| 1 MiB | 61121 | 50900 | 39467 |
+| 4 MiB | 288654 | 161782 | 175352 |
+
+On Apple Silicon native code is 1.2–1.8× faster than wasmtime even in the
+default build, because the target's default CPU already has NEON and the
+M1 extensions. Extism tops out near 760 MB/s, as on Linux.
+
+### Docker on macOS: not measured
+
+`results/2026-12-06-arm64-docker-kiyas.json`. The GitHub macOS runner is
+itself a VM (`hw.model` VirtualMac2,1) and exposes no hypervisor to its
+guest (`kern.hv_support` is absent). Docker Desktop, colima, Podman and
+lima all need to start a Linux VM, and none is installed.
+
 ## Not measured
 
 - Bare metal (all numbers are from one VM).
 - ARM64 Linux servers, Windows; macOS outside CI VMs.
+- Docker/Podman on macOS (no nested virtualization on the CI runner).
 - cgroup v2 timings (the v2 run is emulated).
 - Fan-out (K consumers) through the SDK's lossless topic.
 - Extism and wasmtime in the media pipeline.

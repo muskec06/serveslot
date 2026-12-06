@@ -1,0 +1,13 @@
+{
+ "bench": "docker-probe",
+ "kern.hv_support": "sysctl: unknown oid 'kern.hv_support'",
+ "hw.model": "VirtualMac2,1",
+ "docker": null,
+ "colima": null,
+ "podman": null,
+ "lima": null,
+ "status": "not measured",
+ "reason": "The macos-15 arm64 runner is itself a virtual machine (hw.model VirtualMac2,1 on an M1 host) and exposes no hypervisor to its guest (kern.hv_support does not exist); Docker Desktop, colima, Podman and lima all need to start a Linux VM through Hypervisor.framework, and none is installed. Docker on macOS cannot be measured here.",
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47605597641",
+ "runner": "GitHub Actions macos-15 (arm64)"
+}
