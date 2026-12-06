@@ -51,7 +51,10 @@ enum In {
 /// `SERVESLOT_BENCH_SOCKBUF=<bytes>`: send/receive buffer size of the
 /// socket mode (comparisons on macOS, whose default is 8 KiB; D-031).
 fn sockbuf(s: UnixStream) -> io::Result<UnixStream> {
-    if let Some(n) = std::env::var("SERVESLOT_BENCH_SOCKBUF").ok().and_then(|v| v.parse().ok()) {
+    if let Some(n) = std::env::var("SERVESLOT_BENCH_SOCKBUF")
+        .ok()
+        .and_then(|v| v.parse().ok())
+    {
         rustix::net::sockopt::set_socket_send_buffer_size(&s, n)?;
         rustix::net::sockopt::set_socket_recv_buffer_size(&s, n)?;
     }
