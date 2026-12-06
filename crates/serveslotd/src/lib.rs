@@ -12,6 +12,8 @@ pub mod systemd;
 #[path = "service_none.rs"]
 pub mod systemd;
 #[cfg(windows)]
+pub mod winservice;
+#[cfg(windows)]
 pub use systemd as launchd;
 
 use std::path::{Path, PathBuf};

@@ -1,7 +1,6 @@
 //! Windows stand-in for the systemd and launchd integrations: no readiness
-//! protocol, watchdog or system log hook. Plugin output still goes to each
-//! plugin's `plugin.log`. The Windows service (and the event log) comes
-//! with faz-3/06.
+//! protocol or watchdog (the service is in [`crate::winservice`]). The
+//! system log hook is the event log, with `SERVESLOT_EVENTLOG=1`.
 
 use std::io;
 use std::time::Duration;
@@ -22,5 +21,5 @@ pub fn journal_sink() -> Option<LineSink> {
 }
 
 pub fn syslog_sink() -> Option<LineSink> {
-    None
+    crate::winservice::env_sink()
 }

@@ -1736,6 +1736,7 @@ dependencies = [
  "serveslot-core",
  "serveslot-sdk",
  "signal-hook",
+ "windows-sys",
 ]
 
 [[package]]

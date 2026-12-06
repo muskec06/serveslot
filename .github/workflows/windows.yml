@@ -26,6 +26,13 @@ jobs:
       - name: Test runtime (core, serveslotd, embedded, large records)
         shell: bash
         run: cargo test --no-fail-fast -p serveslot-core -p serveslotd -p serveslot -p serveslot-stage -- --nocapture
+      - name: Windows service (SCM, event log, restarts)
+        if: always()
+        shell: bash
+        run: |
+          cargo build -p serveslotd -p serveslot-stage
+          python scripts/windows_service_check.py --bin target/debug/serveslotd.exe \
+            --stage target/debug/serveslot-stage.exe --out windows-service.json
       - name: Build probe (each crate, errors as annotations)
         if: always()
         continue-on-error: true
@@ -49,4 +56,6 @@ jobs:
         if: always()
         with:
           name: windows-build
-          path: windows-build.json
+          path: |
+            windows-build.json
+            windows-service.json
