@@ -21,8 +21,21 @@ fn all_paths_deliver_small_records() {
     let _ = std::fs::remove_file(&out_file);
     // macOS has no SOCK_SEQPACKET for Unix sockets: that path is skipped.
     let seqpacket = cfg!(target_os = "linux");
-    for p in ["unix-stream", "pipe", "ring-copy", "ring", "shm-inplace"]
-        .into_iter()
+    let paths: &[&str] = if cfg!(windows) {
+        &[
+            "afunix-stream",
+            "tcp-loopback",
+            "named-pipe",
+            "ring-copy",
+            "ring",
+            "ring-lossless",
+        ]
+    } else {
+        &["unix-stream", "pipe", "ring-copy", "ring", "shm-inplace"]
+    };
+    for p in paths
+        .iter()
+        .copied()
         .chain(seqpacket.then_some("unix-seqpacket"))
     {
         assert!(json.contains(&format!("\"path\": \"{p}\"")), "{p} missing");
@@ -63,6 +76,7 @@ fn grpc_paths_deliver_records() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn wasm_plumbing_runs() {
     // Without --guests: hand-written WAT module, Extism skipped.
@@ -86,6 +100,7 @@ fn wasm_plumbing_runs() {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn media_pipeline_runs_on_every_path() {
     let out_file = std::env::temp_dir().join(format!("serveslot-pipe-{}.json", std::process::id()));
@@ -109,6 +124,7 @@ fn media_pipeline_runs_on_every_path() {
     assert_eq!(json.matches("\"status\": \"ok\"").count(), 14, "{text}");
 }
 
+#[cfg(unix)]
 #[test]
 fn fan_out_delivers_to_every_consumer() {
     let out = Command::new(env!("CARGO_BIN_EXE_serveslot-bench"))

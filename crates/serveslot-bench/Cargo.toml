@@ -13,9 +13,6 @@ workspace = true
 [dependencies]
 serveslot-proto.workspace = true
 serveslot-sdk.workspace = true
-# Already in the tree via serveslot-core: memfd, socketpair, futex (rustix); getrusage (libc).
-libc = "0.2"
-rustix = { version = "1.1.6", features = ["fs", "net", "pipe", "thread", "time"] }
 # gRPC competitor (faz-0/03a, D-008): tonic + prost, codegen without protoc.
 bytes = "1"
 hyper-util = { version = "0.1", features = ["tokio"] }
@@ -25,9 +22,19 @@ tonic = { version = "0.14", default-features = false, features = ["transport", "
 tonic-prost = "0.14"
 tokio-stream = { version = "0.1", default-features = false }
 tower = { version = "0.5", features = ["util"] }
+
+[target.'cfg(unix)'.dependencies]
+# Already in the tree via serveslot-core: memfd, socketpair, futex (rustix); getrusage (libc).
+libc = "0.2"
+rustix = { version = "1.1.6", features = ["fs", "net", "pipe", "thread", "time"] }
 # WASM competitor (faz-0/03b, D-010): wasmtime directly and Extism (same wasmtime major).
+# Unix only until the Windows Wasm comparison (faz-3/07b).
 extism = { version = "1.41", default-features = false }
 wasmtime = { version = "49", default-features = false, features = ["cranelift", "runtime", "wat", "std"] }
+
+[target.'cfg(windows)'.dependencies]
+# Already in the tree via serveslot-core / -proto.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_Performance", "Win32_System_Pipes", "Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_Networking_WinSock"] }
 
 [build-dependencies]
 tonic-build = "0.14"

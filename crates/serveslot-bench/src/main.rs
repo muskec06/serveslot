@@ -6,13 +6,19 @@
 //! Each measurement runs in a fresh consumer process that spawns its own
 //! producer, so CPU time and peak RSS belong to that run alone.
 
+#[cfg(windows)]
+mod afunix;
+#[cfg(unix)]
 mod fanout;
 mod filter_fn;
 mod grpc;
 mod paths;
+#[cfg(unix)]
 mod pipeline;
+#[cfg(unix)]
 mod plugin;
 mod sys;
+#[cfg(unix)]
 mod wasm;
 
 use std::fmt::Write as _;
@@ -164,12 +170,18 @@ fn produce(args: &[String]) -> Result<(), String> {
     let size: usize = size.parse().map_err(|_| "bad size")?;
     let n: u64 = n.parse().map_err(|_| "bad n")?;
     let interval: u64 = interval.parse().map_err(|_| "bad interval")?;
-    let fds = fds
-        .iter()
-        .map(|f| sys::take(f))
-        .collect::<std::io::Result<Vec<_>>>()
-        .map_err(|e| e.to_string())?;
-    let mut p = Producer::open(path, size, fds).map_err(|e| e.to_string())?;
+    let mut p = if path.addressed() {
+        let addr = fds.first().ok_or("no address")?;
+        open_addressed(path, size, addr)
+    } else {
+        let fds = fds
+            .iter()
+            .map(|f| sys::take(f))
+            .collect::<std::io::Result<Vec<_>>>()
+            .map_err(|e| e.to_string())?;
+        Producer::open(path, size, fds)
+    }
+    .map_err(|e| e.to_string())?;
     let u0 = sys::usage();
     let start = sys::now_ns();
     for seq in 0..n {
@@ -194,6 +206,16 @@ fn produce(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(windows)]
+fn open_addressed(path: Path, size: usize, addr: &str) -> std::io::Result<Producer> {
+    Producer::connect(path, size, addr)
+}
+
+#[cfg(unix)]
+fn open_addressed(_path: Path, _size: usize, _addr: &str) -> std::io::Result<Producer> {
+    Err(std::io::Error::other("no addressed paths on Unix"))
+}
+
 /// `consume <path> <size> <n> <interval_ns>`: spawns the producer, receives
 /// everything, prints `sample ...` or `unsupported <why>`.
 fn consume(args: &[String]) -> Result<(), String> {
@@ -204,14 +226,22 @@ fn consume(args: &[String]) -> Result<(), String> {
     let size: usize = size_s.parse().map_err(|_| "bad size")?;
     let n: u64 = n_s.parse().map_err(|_| "bad n")?;
     let setup = paths::setup(path, size).map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    let mut c = match setup.listener {
+        Some(l) => Consumer::listening(path, size, l),
+        None => Consumer::open(path, size, setup.mine).map_err(|e| e.to_string())?,
+    };
+    #[cfg(unix)]
     let mut c = Consumer::open(path, size, setup.mine).map_err(|e| e.to_string())?;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let child = Command::new(exe)
         .args(["produce", path_s, size_s, n_s, interval_s])
+        .args(setup.addr.iter().cloned())
         .args(setup.child_fds.iter().map(sys::raw))
         .stdout(Stdio::piped())
         .spawn()
         .map_err(|e| e.to_string())?;
+    sys::bind_child(&child);
     drop(setup.child_fds);
 
     // SERVESLOT_BENCH_WORK=filter: the consumer also runs the WASM comparison's
@@ -347,7 +377,7 @@ fn median(mut v: Vec<f64>) -> f64 {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(unix, not(target_os = "macos")))]
 fn read(path: &str) -> String {
     std::fs::read_to_string(path)
         .unwrap_or_default()
@@ -387,7 +417,45 @@ fn machine_json() -> String {
     )
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+fn machine_json() -> String {
+    let run = |cmd: &str, args: &[&str]| {
+        Command::new(cmd)
+            .args(args)
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default()
+    };
+    let cpu = run(
+        "reg",
+        &[
+            "query",
+            r"HKLM\HARDWARE\DESCRIPTION\System\CentralProcessor\0",
+            "/v",
+            "ProcessorNameString",
+        ],
+    );
+    let cpu = cpu
+        .lines()
+        .find_map(|l| l.split("REG_SZ").nth(1))
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let env = |k: &str| std::env::var(k).unwrap_or_default();
+    format!(
+        "{{\"arch\": \"{}\", \"cpu\": \"{}\", \"cpus\": {}, \"os\": \"{}\", \"image\": \"{} {}\", \
+         \"virtualized\": true, \"rustc\": \"{}\"}}",
+        std::env::consts::ARCH,
+        esc(&cpu),
+        std::thread::available_parallelism().map_or(0, |n| n.get()),
+        esc(&run("cmd", &["/c", "ver"])),
+        esc(&env("ImageOS")),
+        esc(&env("ImageVersion")),
+        esc(&run("rustc", &["-V"])),
+    )
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
 fn machine_json() -> String {
     let cpuinfo = read("/proc/cpuinfo");
     let field = |k: &str| {
@@ -429,6 +497,7 @@ fn machine_json() -> String {
     )
 }
 
+#[cfg(unix)]
 /// `wasm [--guests DIR] [--native-only] [--quick] [--reps N] [--sizes ..] [--out f.json]`.
 fn wasm_cmd(args: &[String]) -> Result<(), String> {
     let mut guests = None;
@@ -549,17 +618,8 @@ fn main() -> ExitCode {
     let internal = match args.first().map(String::as_str) {
         Some("produce") => Some(produce(&args[1..])),
         Some("consume") => Some(consume(&args[1..])),
-        Some("wasm") => Some(wasm_cmd(&args[1..])),
-        Some("pipeline") => Some(pipeline::run(&args[1..])),
-        Some("fanout") => Some(fanout::run(&args[1..])),
-        Some("fanout-run") => Some(fanout::run_one(&args[1..])),
-        Some("fanout-cons") => Some(fanout::cons(&args[1..])),
-        Some("pipe-sink") => Some(pipeline::sink(&args[1..])),
-        Some("pipe-filter") => Some(pipeline::filter(&args[1..])),
-        Some("pipe-src") => Some(pipeline::src(&args[1..])),
-        Some("plugin-src") => Some(plugin::src(&args[1..])),
-        Some("plugin-filter") => Some(plugin::filter(&args[1..])),
-        Some("plugin-sink") => Some(plugin::sink(&args[1..])),
+        #[cfg(unix)]
+        Some(cmd) => unix_cmd(cmd, &args[1..]),
         _ => None,
     };
     if let Some(r) = internal {
@@ -716,11 +776,11 @@ fn main() -> ExitCode {
         let json = format!(
             "{{\n\"bench\": \"ipc\",\n\"version\": \"{}\",\n\"quick\": {quick},\n\"reps\": {reps},\n\"warmup_reps\": 1,\n\
              \"fixed_rate\": \"min(200 MB/s, 10000 rec/s)\",\n\
-             \"settings\": \"{} socket buffers and 64 KiB pipe; rings sized as the runtime does (layout::default_capacity); \
+             \"settings\": \"{}; rings sized as the runtime does (layout::default_capacity); \
              ring paths use credit flow control (lossless), the lossy ring itself has none\",\n\
              \"machine\": {},\n\"points\": [\n{}\n]\n}}\n",
             env!("CARGO_PKG_VERSION"),
-            sys::sockbuf().map_or("default".to_string(), |n| format!("{n}-byte")),
+            transport_settings(),
             machine_json(),
             points.join(",\n")
         );
@@ -737,8 +797,52 @@ fn main() -> ExitCode {
     }
 }
 
+/// The commands of the other benchmarks (faz-0..2; Unix for now).
+#[cfg(unix)]
+fn unix_cmd(cmd: &str, args: &[String]) -> Option<Result<(), String>> {
+    Some(match cmd {
+        "wasm" => wasm_cmd(args),
+        "pipeline" => pipeline::run(args),
+        "fanout" => fanout::run(args),
+        "fanout-run" => fanout::run_one(args),
+        "fanout-cons" => fanout::cons(args),
+        "pipe-sink" => pipeline::sink(args),
+        "pipe-filter" => pipeline::filter(args),
+        "pipe-src" => pipeline::src(args),
+        "plugin-src" => plugin::src(args),
+        "plugin-filter" => plugin::filter(args),
+        "plugin-sink" => plugin::sink(args),
+        _ => return None,
+    })
+}
+
+/// Buffer settings of the standard transports, for the result file.
+#[cfg(unix)]
+fn transport_settings() -> String {
+    format!(
+        "{} socket buffers and 64 KiB pipe",
+        sys::sockbuf().map_or("default".to_string(), |n| format!("{n}-byte"))
+    )
+}
+
+#[cfg(windows)]
+fn transport_settings() -> String {
+    match sys::sockbuf() {
+        None => format!(
+            "default socket buffers (AF_UNIX; TCP loopback with TCP_NODELAY, gRPC over it), \
+             {} KiB named pipe buffers; rings wake through events (D-036)",
+            sys::PIPE_DEFAULT_BUF >> 10
+        ),
+        Some(n) => format!(
+            "{n}-byte socket buffers (AF_UNIX, TCP loopback with TCP_NODELAY; gRPC keeps its own) \
+             and {n}-byte named pipe buffers; rings wake through events (D-036)"
+        ),
+    }
+}
+
 /// The instruction set the native rows were compiled for (from the build's
 /// target features), for the result file.
+#[cfg(unix)]
 fn native_build() -> &'static str {
     if cfg!(target_arch = "x86_64") {
         if cfg!(target_feature = "avx2") {

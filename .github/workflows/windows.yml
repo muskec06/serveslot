@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-2025
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain
@@ -33,6 +33,15 @@ jobs:
           cargo build -p serveslotd -p serveslot-stage
           python scripts/windows_service_check.py --bin target/debug/serveslotd.exe \
             --stage target/debug/serveslot-stage.exe --out windows-service.json
+      - name: IPC comparison (faz-3/07a; default and 4 MiB buffers, D-031)
+        if: always()
+        shell: bash
+        run: |
+          cargo test --release -p serveslot-bench -- --nocapture
+          B=target/release/serveslot-bench.exe
+          P=afunix-stream,tcp-loopback,named-pipe,ring-copy,ring,ring-lossless,grpc-unary,grpc-stream
+          $B --paths $P --out win-ipc.json
+          SERVESLOT_BENCH_SOCKBUF=4194304 $B --max-only --paths afunix-stream,tcp-loopback,named-pipe,grpc-stream --out win-ipc-buf.json
       - name: Build probe (each crate, errors as annotations)
         if: always()
         continue-on-error: true
@@ -59,3 +68,5 @@ jobs:
           path: |
             windows-build.json
             windows-service.json
+            win-ipc.json
+            win-ipc-buf.json

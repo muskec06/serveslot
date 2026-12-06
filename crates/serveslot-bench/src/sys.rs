@@ -1,11 +1,20 @@
 //! Small OS helpers: clock, CPU usage, futex/ulock waits, inherited fds,
-//! socket pairs and pipes (Linux and macOS).
+//! socket pairs and pipes (Linux and macOS; Windows in `sys/win.rs`).
 
 use std::io;
-use std::os::fd::{AsRawFd, OwnedFd};
+#[cfg(unix)]
+use std::os::fd::AsRawFd;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
+use serveslot_proto::os::OwnedFd;
+
+#[cfg(windows)]
+mod win;
+#[cfg(windows)]
+pub use win::*;
+
+#[cfg(unix)]
 /// CLOCK_MONOTONIC in ns (system-wide: comparable across processes).
 pub fn now_ns() -> u64 {
     let t = rustix::time::clock_gettime(rustix::time::ClockId::Monotonic);
@@ -34,6 +43,7 @@ impl Usage {
     }
 }
 
+#[cfg(unix)]
 #[allow(unsafe_code)]
 pub fn usage() -> Usage {
     let mut ru = std::mem::MaybeUninit::<libc::rusage>::zeroed();
@@ -65,6 +75,7 @@ pub fn wake(word: &AtomicU32) {
     serveslot_proto::platform::wake_all(word);
 }
 
+#[cfg(unix)]
 fn cloexec(fd: &OwnedFd) -> io::Result<()> {
     let flags = rustix::io::fcntl_getfd(fd)?;
     rustix::io::fcntl_setfd(fd, flags | rustix::io::FdFlags::CLOEXEC)?;
@@ -80,6 +91,7 @@ pub fn sockbuf() -> Option<usize> {
     std::env::var(SOCKBUF_ENV).ok()?.parse().ok()
 }
 
+#[cfg(unix)]
 /// A close-on-exec Unix socket pair of type `ty` (buffers from
 /// [`SOCKBUF_ENV`] when set).
 pub fn socket_pair(ty: rustix::net::SocketType) -> io::Result<(OwnedFd, OwnedFd)> {
@@ -96,6 +108,7 @@ pub fn socket_pair(ty: rustix::net::SocketType) -> io::Result<(OwnedFd, OwnedFd)
     Ok((a, b))
 }
 
+#[cfg(unix)]
 /// A close-on-exec pipe (read end, write end).
 pub fn pipe() -> io::Result<(OwnedFd, OwnedFd)> {
     let (r, w) = rustix::pipe::pipe()?;
@@ -125,16 +138,19 @@ pub fn publish(word: &AtomicU32, flag: &AtomicU32, val: u32) {
     }
 }
 
+#[cfg(unix)]
 /// An fd created without CLOEXEC so the child process inherits it.
 pub fn inheritable(fd: OwnedFd) -> io::Result<OwnedFd> {
     rustix::io::fcntl_setfd(&fd, rustix::io::FdFlags::empty())?;
     Ok(fd)
 }
 
+#[cfg(unix)]
 pub fn raw(fd: &OwnedFd) -> String {
     fd.as_raw_fd().to_string()
 }
 
+#[cfg(unix)]
 /// A child process of the benchmark: die with the parent, so a failed
 /// consumer never leaves its producer blocked on credit forever.
 pub fn die_with_parent() {
@@ -150,3 +166,9 @@ pub fn take(arg: &str) -> io::Result<OwnedFd> {
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "bad fd number"))?;
     serveslot_sdk::map::inherited_fd(n)
 }
+
+/// A producer process the consumer started: ends with the consumer
+/// (Windows: a kill-on-close job; on Unix the child arranges it itself,
+/// `die_with_parent`).
+#[cfg(unix)]
+pub fn bind_child(_child: &std::process::Child) {}

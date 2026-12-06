@@ -1684,6 +1684,7 @@ dependencies = [
  "tonic-prost",
  "tower",
  "wasmtime",
+ "windows-sys",
 ]
 
 [[package]]

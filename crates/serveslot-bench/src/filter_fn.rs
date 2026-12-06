@@ -1,3 +1,4 @@
+#![cfg_attr(windows, allow(dead_code))]
 // The compute work of the WASM comparison (faz-0/03b), shared verbatim by the
 // native benchmark and both WASM guests: brightness gain 1.5x, saturating.
 

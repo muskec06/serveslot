@@ -1,20 +1,23 @@
 //! gRPC transport, the way hashicorp/go-plugin talks to plugins: the plugin
-//! process is a gRPC server on a Unix socket, the host is the client.
+//! process is a gRPC server on a Unix socket, the host is the client. On
+//! Windows (go-plugin's choice there too) it is TCP loopback, TCP_NODELAY.
 //!
 //! Settings (documented in the result file): max message size raised to
 //! 64 MiB (default 4 MiB cannot carry a 4 MiB record plus framing); HTTP/2
 //! adaptive flow-control window on both sides (as grpc-go's BDP estimation).
 
 use std::io;
+#[cfg(unix)]
 use std::os::fd::OwnedFd;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bytes::Bytes;
 use hyper_util::rt::TokioIo;
-use tokio::net::UnixStream;
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::runtime::Runtime;
 use tokio::sync::mpsc;
+use tonic::transport::server::Connected;
 use tonic::transport::{Endpoint, Server, Uri};
 use tonic::{Request, Response, Status, Streaming};
 
@@ -42,10 +45,17 @@ fn rt(threads: usize) -> io::Result<Runtime> {
         .build()
 }
 
-fn tokio_stream(fd: OwnedFd) -> io::Result<UnixStream> {
+#[cfg(unix)]
+fn tokio_stream(fd: OwnedFd) -> io::Result<tokio::net::UnixStream> {
     let s = std::os::unix::net::UnixStream::from(fd);
     s.set_nonblocking(true)?;
-    UnixStream::from_std(s)
+    tokio::net::UnixStream::from_std(s)
+}
+
+fn tokio_tcp(s: std::net::TcpStream) -> io::Result<tokio::net::TcpStream> {
+    s.set_nodelay(true)?;
+    s.set_nonblocking(true)?;
+    tokio::net::TcpStream::from_std(s)
 }
 
 struct Svc(mpsc::Sender<Bytes>);
@@ -76,10 +86,26 @@ pub struct GrpcServer {
 }
 
 impl GrpcServer {
+    #[cfg(unix)]
     pub fn start(fd: OwnedFd) -> io::Result<Self> {
         let rt = rt(1)?;
-        let (tx, rx) = mpsc::channel(4);
         let stream = rt.block_on(async { tokio_stream(fd) })?;
+        Ok(Self::serve(rt, stream))
+    }
+
+    /// Over an accepted TCP connection.
+    #[cfg_attr(unix, allow(dead_code))]
+    pub fn start_tcp(s: std::net::TcpStream) -> io::Result<Self> {
+        let rt = rt(1)?;
+        let stream = rt.block_on(async { tokio_tcp(s) })?;
+        Ok(Self::serve(rt, stream))
+    }
+
+    fn serve<S>(rt: Runtime, stream: S) -> Self
+    where
+        S: AsyncRead + AsyncWrite + Connected + Send + Unpin + 'static,
+    {
+        let (tx, rx) = mpsc::channel(4);
         let svc = SinkServer::new(Svc(tx)).max_decoding_message_size(MAX_MSG);
         rt.spawn(async move {
             let incoming = tokio_stream::once(Ok::<_, io::Error>(stream));
@@ -89,7 +115,7 @@ impl GrpcServer {
                 .serve_with_incoming(incoming)
                 .await;
         });
-        Ok(Self { rt, rx })
+        Self { rt, rx }
     }
 
     /// Next record; `None` after 5 s of silence (producer gone).
@@ -116,9 +142,25 @@ pub struct GrpcClient {
 }
 
 impl GrpcClient {
+    #[cfg(unix)]
     pub fn connect(fd: OwnedFd, streaming: bool) -> io::Result<Self> {
         let rt = rt(1)?;
         let stream = rt.block_on(async { tokio_stream(fd) })?;
+        Self::over(rt, stream, streaming)
+    }
+
+    /// Over a connected TCP stream.
+    #[cfg_attr(unix, allow(dead_code))]
+    pub fn connect_tcp(s: std::net::TcpStream, streaming: bool) -> io::Result<Self> {
+        let rt = rt(1)?;
+        let stream = rt.block_on(async { tokio_tcp(s) })?;
+        Self::over(rt, stream, streaming)
+    }
+
+    fn over<S>(rt: Runtime, stream: S, streaming: bool) -> io::Result<Self>
+    where
+        S: AsyncRead + AsyncWrite + Send + Unpin + 'static,
+    {
         let slot = Arc::new(Mutex::new(Some(stream)));
         let connector = tower::service_fn(move |_: Uri| {
             let s = slot.lock().unwrap().take();
