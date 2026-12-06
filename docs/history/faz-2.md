@@ -23,3 +23,44 @@
 - Ölçüm: macOS 15.8.2 arm64: launchd 9/9 (results/2026-12-05-arm64-macos-launchd.json)
 - Karar: 06 → 06a/06b; günlük kancası syslog(3) (os_log C makrosu, FFI'den kullanışsız)
 - Açık: serveslot-bench macOS'ta derlenmiyor (memfd, futex, pipe_with, PDEATHSIG) → 07'de
+
+### faz-2/07b-macos-hat-wasm-kiyas — tamam (2d9faad)
+- Ne var: scripts/media_serveslotd.py macOS'ta (`cpu_secs` ps ile, `machine`, dinamik derleme); bench pipeline/fanout JSON'unda `socket_buffers`; wasm `native_build()`; CI bench işine medya hattı, 5 turlu Wasm ve Docker yoklaması; BENCHMARKS macOS alt bölümleri
+- Sonraki adımın kullanacağı: results/2026-12-05-arm64-* ve 2026-12-06-arm64-* (kapı bunları ya da CI bench işini kullanır)
+- Çalıştır: macos.yml `bench` işi (workflow_dispatch)
+- Ölçüm: Apple M1 (Virtual), run 47605597641: serveslotd altında medya hattı 65.8 fps / 16.6 ms CPU / p50 32.1 ms vs Unix soket (4 MiB) 59.9 / 21.5 / 34.6; native wasmtime'dan 1.2–1.8× hızlı (5 tur ortanca); Docker ölçülemedi (VM içinde hipervizör yok)
+- Karar: —
+- Açık: macOS koşucusu VM, çıplak donanım ölçülmedi
+
+### faz-2/07a-macos-ipc-kiyas — tamam (add2e42)
+- Ne var: serveslot-bench macOS'ta (sys.rs `socket_pair`/`pipe`/`sockbuf`, POSIX shm, ulock, seqpacket atlanır); CI `bench` işi (elle tetiklenir); docs/BENCHMARKS.md "macOS (Apple Silicon)"
+- Sonraki adımın kullanacağı: macos.yml `bench` işi (07b medya hattı/Wasm adımlarını buna ekler); `SERVESLOT_BENCH_SOCKBUF`
+- Çalıştır: `gh api -X POST repos/muskec06/serveslot/actions/workflows/macos.yml/dispatches -f ref=<dal>`
+- Ölçüm: Apple M1 (Virtual) 3 vCPU, run 47574471358: halka 64 KiB 25.6 GB/s vs Unix soket 4 MiB tampon 16.6 (varsayılan 0.7), 4 MiB'da eşit, 4 KiB'da soket önde; gRPC'den 4.1–9×; dağıtım K=4 halka 50.1 vs soket 8.5 GB/s (5.9×) (results/2026-12-05-arm64-*kiyas*.json, *dagitim*.json)
+- Karar: D-031 (macOS'ta soketler büyütülmüş tamponla da ölçülür; kıyas yalnız aynı iş içinde)
+- Açık: macOS tek alıcıda halkanın soket üstünlüğü küçük → konum dağıtım + CPU'ya dayanmalı (kapıda değerlendir); launchd "leftover" denetimi yarışa dayanıklı yapıldı (EOF ile kendiliğinden çıkış da kabul, info'ya yazılır)
+
+### faz-2/06b-macos-paket-guncelleme — tamam (5574adc)
+- Ne var: scripts/launchd_check.py (`packages`, `runtime_packages`, `exe_path` lsof, `daemon_runs`, `gap_ms` unified log JSON); packaging/com.serveslot.serveslotd-runtime.plist (`--runtime-root`); docs/SERVER.md macOS paket/güncelleme
+- Sonraki adımın kullanacağı: CI "launchd check" adımı (`--stage` ister); 07 serveslot-bench'i macOS'ta derleyecek
+- Çalıştır: macOS'ta `sudo python3 scripts/launchd_check.py --bin target/debug/serveslotd --stage target/debug/serveslot-stage --out x.json`
+- Ölçüm: macOS 15.8.2 arm64: launchd 16/16; runtime güncellemesinde eklenti boşluğu 178.8 / 64.3 ms (iki koşu, debug, CI VM) (results/2026-12-05-arm64-macos-launchd-paket.json)
+- Karar: —
+- Açık: imzasız ret denetimi başka anahtara güvenerek yapılır (systemd_check `--trust /tmp` ile anahtarsız dizini sınıyor; aynı düzeltme oraya da uygulanabilir)
+
+## Faz 2 tablosu (kapandı 2026-12-06)
+
+| Adım | Durum | Commit |
+| --- | --- | --- |
+| [01-macos-ortam](../steps/faz-2/01-macos-ortam.md) | tamam | e2ef2f0 |
+| [02a-platform-arayuzu-proto-sdk](../steps/faz-2/02a-platform-arayuzu-proto-sdk.md) | tamam | 5db3ad6 |
+| [02b-platform-arayuzu-cekirdek](../steps/faz-2/02b-platform-arayuzu-cekirdek.md) | tamam | 07481fe |
+| [03a-macos-bellek-ve-sinyal](../steps/faz-2/03a-macos-bellek-ve-sinyal.md) | tamam | 40e6802 |
+| [04-macos-sandbox](../steps/faz-2/04-macos-sandbox.md) | tamam | 3b2b1a8 |
+| [05-macos-sinirlar](../steps/faz-2/05-macos-sinirlar.md) | tamam | 20a8f73 |
+| [05b-macos-c-python-sdk](../steps/faz-2/05b-macos-c-python-sdk.md) | tamam | 97b958a |
+| [06a-macos-servis](../steps/faz-2/06a-macos-servis.md) | tamam | a82a6bf |
+| [06b-macos-paket-guncelleme](../steps/faz-2/06b-macos-paket-guncelleme.md) | tamam | 5574adc |
+| [07a-macos-ipc-kiyas](../steps/faz-2/07a-macos-ipc-kiyas.md) | tamam | add2e42 |
+| [07b-macos-hat-wasm-kiyas](../steps/faz-2/07b-macos-hat-wasm-kiyas.md) | tamam | 2d9faad |
+| [08-faz2-kapisi](../steps/faz-2/08-faz2-kapisi.md) | tamam | HASH |

@@ -4,10 +4,10 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-2/08 Faz 2 kapısı.
-**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
-**Son rapor:** [2026-12-05 faz-2 ara (2)](reports/2026-12-05-faz-2-ara-2.md)
-**Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028)
+**Sıradaki adım:** faz-3/01 Windows deneme ortamı (kullanıcı "devam" derse).
+**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Son rapor:** [2026-12-06 faz-2 faz sonu](reports/2026-12-06-faz-2-faz-sonu.md)
+**Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032)
 
 ## Fazlar
 
@@ -15,29 +15,28 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | --- | --- | --- | --- |
 | 0 | Kanıt (Linux x86_64) | 9 | tamam |
 | 1 | Linux sunucu ve masaüstü ürünü | 14 | tamam |
-| 2 | macOS | 8 | aktif |
-| 3 | Windows | — | bekliyor |
+| 2 | macOS | 12 | tamam |
+| 3 | Windows | 10 | bekliyor (kullanıcı kararı) |
 
-## Faz 2
+## Faz 3
 
 | Adım | Durum | Commit |
 | --- | --- | --- |
-| [01-macos-ortam](steps/faz-2/01-macos-ortam.md) | tamam | e2ef2f0 |
-| [02a-platform-arayuzu-proto-sdk](steps/faz-2/02a-platform-arayuzu-proto-sdk.md) | tamam | 5db3ad6 |
-| [02b-platform-arayuzu-cekirdek](steps/faz-2/02b-platform-arayuzu-cekirdek.md) | tamam | 07481fe |
-| [03a-macos-bellek-ve-sinyal](steps/faz-2/03a-macos-bellek-ve-sinyal.md) | tamam | 40e6802 |
-| [04-macos-sandbox](steps/faz-2/04-macos-sandbox.md) | tamam | 3b2b1a8 |
-| [05-macos-sinirlar](steps/faz-2/05-macos-sinirlar.md) | tamam | 20a8f73 |
-| [05b-macos-c-python-sdk](steps/faz-2/05b-macos-c-python-sdk.md) | tamam | 97b958a |
-| [06a-macos-servis](steps/faz-2/06a-macos-servis.md) | tamam | a82a6bf |
-| [06b-macos-paket-guncelleme](steps/faz-2/06b-macos-paket-guncelleme.md) | tamam | 5574adc |
-| [07a-macos-ipc-kiyas](steps/faz-2/07a-macos-ipc-kiyas.md) | tamam | add2e42 |
-| [07b-macos-hat-wasm-kiyas](steps/faz-2/07b-macos-hat-wasm-kiyas.md) | tamam | 2d9faad |
-| [08-faz2-kapisi](steps/faz-2/08-faz2-kapisi.md) | bekliyor | |
+| [01-windows-ortam](steps/faz-3/01-windows-ortam.md) | bekliyor | |
+| [02a-windows-kontrol-kanali-handle](steps/faz-3/02a-windows-kontrol-kanali-handle.md) | bekliyor | |
+| [02b-windows-cekirdek-surec](steps/faz-3/02b-windows-cekirdek-surec.md) | bekliyor | |
+| [03-windows-uyandirma](steps/faz-3/03-windows-uyandirma.md) | bekliyor | |
+| [04-windows-sandbox](steps/faz-3/04-windows-sandbox.md) | bekliyor | |
+| [05-windows-sinirlar](steps/faz-3/05-windows-sinirlar.md) | bekliyor | |
+| [05b-windows-c-python-sdk](steps/faz-3/05b-windows-c-python-sdk.md) | bekliyor | |
+| [06-windows-servis-paket](steps/faz-3/06-windows-servis-paket.md) | bekliyor | |
+| [07-windows-kiyas](steps/faz-3/07-windows-kiyas.md) | bekliyor | |
+| [08-faz3-kapisi](steps/faz-3/08-faz3-kapisi.md) | bekliyor | |
 
 Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Kullanıcıdan beklenen
+- Faz 2 kapı kararı: devam (Faz 3 Windows) / yön değiştir / dur.
 - Kararlar devredildi (2026-12-04). Repo public, lisans AGPL-3.0-only (D-026); marka tescili araştırması kullanıcıda.
 
 ## Denenip alınmayanlar (en fazla 5 satır; eskiler history'ye)
@@ -45,26 +44,10 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Devir notları (son 3)
 
-### faz-2/07b-macos-hat-wasm-kiyas — tamam (2d9faad)
-- Ne var: scripts/media_serveslotd.py macOS'ta (`cpu_secs` ps ile, `machine`, dinamik derleme); bench pipeline/fanout JSON'unda `socket_buffers`; wasm `native_build()`; CI bench işine medya hattı, 5 turlu Wasm ve Docker yoklaması; BENCHMARKS macOS alt bölümleri
-- Sonraki adımın kullanacağı: results/2026-12-05-arm64-* ve 2026-12-06-arm64-* (kapı bunları ya da CI bench işini kullanır)
-- Çalıştır: macos.yml `bench` işi (workflow_dispatch)
-- Ölçüm: Apple M1 (Virtual), run 47605597641: serveslotd altında medya hattı 65.8 fps / 16.6 ms CPU / p50 32.1 ms vs Unix soket (4 MiB) 59.9 / 21.5 / 34.6; native wasmtime'dan 1.2–1.8× hızlı (5 tur ortanca); Docker ölçülemedi (VM içinde hipervizör yok)
-- Karar: —
-- Açık: macOS koşucusu VM, çıplak donanım ölçülmedi
-
-### faz-2/07a-macos-ipc-kiyas — tamam (add2e42)
-- Ne var: serveslot-bench macOS'ta (sys.rs `socket_pair`/`pipe`/`sockbuf`, POSIX shm, ulock, seqpacket atlanır); CI `bench` işi (elle tetiklenir); docs/BENCHMARKS.md "macOS (Apple Silicon)"
-- Sonraki adımın kullanacağı: macos.yml `bench` işi (07b medya hattı/Wasm adımlarını buna ekler); `SERVESLOT_BENCH_SOCKBUF`
-- Çalıştır: `gh api -X POST repos/muskec06/serveslot/actions/workflows/macos.yml/dispatches -f ref=<dal>`
-- Ölçüm: Apple M1 (Virtual) 3 vCPU, run 47574471358: halka 64 KiB 25.6 GB/s vs Unix soket 4 MiB tampon 16.6 (varsayılan 0.7), 4 MiB'da eşit, 4 KiB'da soket önde; gRPC'den 4.1–9×; dağıtım K=4 halka 50.1 vs soket 8.5 GB/s (5.9×) (results/2026-12-05-arm64-*kiyas*.json, *dagitim*.json)
-- Karar: D-031 (macOS'ta soketler büyütülmüş tamponla da ölçülür; kıyas yalnız aynı iş içinde)
-- Açık: macOS tek alıcıda halkanın soket üstünlüğü küçük → konum dağıtım + CPU'ya dayanmalı (kapıda değerlendir); launchd "leftover" denetimi yarışa dayanıklı yapıldı (EOF ile kendiliğinden çıkış da kabul, info'ya yazılır)
-
-### faz-2/06b-macos-paket-guncelleme — tamam (5574adc)
-- Ne var: scripts/launchd_check.py (`packages`, `runtime_packages`, `exe_path` lsof, `daemon_runs`, `gap_ms` unified log JSON); packaging/com.serveslot.serveslotd-runtime.plist (`--runtime-root`); docs/SERVER.md macOS paket/güncelleme
-- Sonraki adımın kullanacağı: CI "launchd check" adımı (`--stage` ister); 07 serveslot-bench'i macOS'ta derleyecek
-- Çalıştır: macOS'ta `sudo python3 scripts/launchd_check.py --bin target/debug/serveslotd --stage target/debug/serveslot-stage --out x.json`
-- Ölçüm: macOS 15.8.2 arm64: launchd 16/16; runtime güncellemesinde eklenti boşluğu 178.8 / 64.3 ms (iki koşu, debug, CI VM) (results/2026-12-05-arm64-macos-launchd-paket.json)
-- Karar: —
-- Açık: imzasız ret denetimi başka anahtara güvenerek yapılır (systemd_check `--trust /tmp` ile anahtarsız dizini sınıyor; aynı düzeltme oraya da uygulanabilir)
+### faz-2/08-faz2-kapisi — tamam (HASH)
+- Ne var: scripts/gate_faz2.py (9 ölçüt, macOS; launchd_check sudo ile); macos.yml `gate` işi (`inputs.job`: bench|gate|both); large_records.py ve media_serveslotd.py macOS'ta; serveslot-stage `SERVESLOT_BENCH_SOCKBUF`; docs/steps/faz-3/01–08; rapor docs/reports/2026-12-06-faz-2-faz-sonu.md
+- Sonraki adımın kullanacağı: macos.yml (windows.yml şablonu), scripts/ci_build.py, gate_faz2.py (gate_faz3 şablonu)
+- Çalıştır: `gh api -X POST repos/muskec06/serveslot/actions/workflows/macos.yml/dispatches -f ref=<dal> -f 'inputs[job]=gate'`; Linux: `sudo python3 scripts/gate_faz1.py`
+- Ölçüm: macOS (Apple M1 Virtual) gate_faz2 9/9: kayıpsız konu vs soket (4 MiB) 1.9–3.6×, medya CPU 15.7 vs 19.2 ms; Linux (Xeon VM) gate_faz1 9/9 (results/2026-12-06-*-gate-*.json)
+- Karar: D-032 (kapı geçti; Faz 3 başlangıcı kullanıcı kararına bağlı)
+- Açık: Linux sdks testi bir kez yük altında 60 s zaman aşımı (tekrarda 6/6 geçti)
