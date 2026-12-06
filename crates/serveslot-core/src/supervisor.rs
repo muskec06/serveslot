@@ -893,7 +893,6 @@ fn launch_plugin(env: &SpawnEnv<'_>, slot: &Slot, l: Launch<'_>) -> io::Result<G
 #[cfg(windows)]
 fn launch_plugin(_env: &SpawnEnv<'_>, _slot: &Slot, l: Launch<'_>) -> io::Result<Group> {
     use crate::platform::child::{spawn, Spawn};
-    let _ = &l.sandbox; // AppContainer: faz-3/04
     spawn(Spawn {
         exec: l.exec,
         args: l.args,
@@ -901,6 +900,7 @@ fn launch_plugin(_env: &SpawnEnv<'_>, _slot: &Slot, l: Launch<'_>) -> io::Result
         work: l.work,
         stdout: l.stdout,
         control: l.control,
+        container: l.sandbox.container.as_ref(),
     })
 }
 
@@ -951,6 +951,8 @@ fn sandbox_for(
     write.push(work.to_path_buf());
     write.extend(m.needs.write.iter().map(PathBuf::from));
     let rules = Rules {
+        // Name and work folder: two runtimes' plugins of one name differ.
+        name: format!("{}:{}", m.name, work.display()),
         list: vec!["/dev".into()],
         read,
         write,

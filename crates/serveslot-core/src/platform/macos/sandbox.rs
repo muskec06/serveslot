@@ -57,6 +57,9 @@ impl Support {
 /// One plugin's file and network allowances.
 #[derive(Debug, Clone, Default)]
 pub struct Rules {
+    /// `<plugin>:<work folder>`: names the plugin's sandbox profile where
+    /// the system has one (Windows AppContainer); unused here.
+    pub name: String,
     /// Directories that may only be listed (no file in them opened).
     pub list: Vec<PathBuf>,
     pub read: Vec<PathBuf>,
@@ -144,6 +147,7 @@ pub fn try_seatbelt() -> Result<(), String> {
         read: SYSTEM_READ.iter().map(PathBuf::from).collect(),
         write: vec![],
         net: false,
+        ..Rules::default()
     };
     let p = Prepared::build(Support { seatbelt: true }, &rules).map_err(|e| e.to_string())?;
     let out = p

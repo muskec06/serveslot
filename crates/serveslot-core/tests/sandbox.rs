@@ -1,8 +1,7 @@
 //! The sandbox (Linux: Landlock, seccomp, network namespace; macOS:
-//! Seatbelt): what a plugin did not declare is refused, what it declared
+//! Seatbelt; Windows: AppContainer): what a plugin did not declare is refused, what it declared
 //! works. Assertions that need a system feature are skipped (with a note)
 //! where it is missing, e.g. under qemu-user.
-#![cfg(unix)] // Windows sandbox (AppContainer): faz-3/04
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -12,12 +11,19 @@ use serveslot_core::manifest::{self, Loaded};
 use serveslot_core::supervisor::{Config, RunAs, Supervisor};
 
 const TESTEE: &str = env!("CARGO_BIN_EXE_serveslot-testee");
+/// A refused network operation: EPERM; Windows: WSAEACCES.
+#[cfg(unix)]
 const EPERM: &str = "err1";
-/// Landlock refuses files with EACCES, Seatbelt with EPERM.
+#[cfg(windows)]
+const EPERM: &str = "err10013";
+/// Landlock refuses files with EACCES, Seatbelt with EPERM, an
+/// AppContainer with ERROR_ACCESS_DENIED.
 #[cfg(target_os = "linux")]
 const FILE_DENIED: &str = "err13";
 #[cfg(target_os = "macos")]
 const FILE_DENIED: &str = EPERM;
+#[cfg(windows)]
+const FILE_DENIED: &str = "err5";
 
 fn tmp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("serveslot-sbx-{}-{name}", std::process::id()));
@@ -42,9 +48,10 @@ fn plugin(dir: &Path, name: &str, args: &[&str], extra: &str) -> Loaded {
     }
 }
 
-/// macOS 15 always has Seatbelt: there the refusal checks must run.
+/// macOS 15 always has Seatbelt and Windows Server 2025 AppContainer:
+/// there the refusal checks must run.
 fn must_enforce() -> bool {
-    cfg!(target_os = "macos")
+    cfg!(any(target_os = "macos", windows))
 }
 
 /// Runs the plugins and returns each one's `probe ...` line.
@@ -129,7 +136,9 @@ fn network_needs_to_be_declared() {
     let (off, on) = (&lines[0], &lines[1]);
     assert_eq!(field(on, "tcp"), "ok", "{on}");
     assert_eq!(field(on, "udp"), "ok", "{on}");
-    // Local IPC stays available either way.
+    // Local IPC stays available either way (Unix sockets; Windows
+    // plugins talk through the handles the runtime gives them).
+    #[cfg(unix)]
     assert_eq!(field(off, "unix"), "ok", "{off}");
     assert!(sup.isolation().sandbox.net() || !must_enforce());
     if !sup.isolation().sandbox.net() {

@@ -79,6 +79,9 @@ impl Support {
 /// One plugin's file and network allowances.
 #[derive(Debug, Clone, Default)]
 pub struct Rules {
+    /// `<plugin>:<work folder>`: names the plugin's sandbox profile where
+    /// the system has one (Windows AppContainer); unused here.
+    pub name: String,
     /// Directories that may only be listed (no file in them opened).
     pub list: Vec<PathBuf>,
     pub read: Vec<PathBuf>,
@@ -497,6 +500,7 @@ pub fn probe() -> Support {
             read: vec!["/".into()],
             write: vec![],
             net: true,
+            ..Rules::default()
         };
         let works = landlock_ruleset(abi, &rules).is_ok_and(|rs| {
             try_it(Prepared {

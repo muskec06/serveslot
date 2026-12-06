@@ -204,7 +204,23 @@ fn main() {
                 Ok(()) => "ok".to_string(),
                 Err(e) => format!("err{}", e.raw_os_error().unwrap_or(0)),
             };
+            // Windows: an AppContainer may bind sockets either way, and
+            // loopback is closed to it even with network access; what the
+            // `internetClient` capability opens is outgoing traffic to the
+            // internet (a public resolver here).
+            #[cfg(windows)]
+            let tcp = std::net::TcpStream::connect_timeout(
+                &"1.1.1.1:443".parse().unwrap(),
+                Duration::from_secs(5),
+            )
+            .map(|_| ());
+            #[cfg(windows)]
+            let udp = std::net::UdpSocket::bind("0.0.0.0:0")
+                .and_then(|u| u.send_to(&[0], "1.1.1.1:53"))
+                .map(|_| ());
+            #[cfg(unix)]
             let tcp = std::net::TcpListener::bind("127.0.0.1:0").map(|_| ());
+            #[cfg(unix)]
             let udp = std::net::UdpSocket::bind("127.0.0.1:0").map(|_| ());
             #[cfg(unix)]
             let unix = std::os::unix::net::UnixDatagram::unbound().map(|_| ());
@@ -232,7 +248,16 @@ fn main() {
                 .join()
                 .map(|_| ())
                 .map_err(|_| std::io::Error::other("thread failed"));
+            #[cfg(unix)]
             let child = std::process::Command::new("true").status().map(|_| ());
+            #[cfg(windows)]
+            let child = std::process::Command::new(
+                std::path::Path::new(&std::env::var_os("SystemRoot").unwrap_or_default())
+                    .join(r"System32\cmd.exe"),
+            )
+            .args(["/c", "exit 0"])
+            .status()
+            .map(|_| ());
             println!(
                 "probe chroot={} thread={} spawn={}",
                 show(chroot),

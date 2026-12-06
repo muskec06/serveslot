@@ -33,9 +33,13 @@ use windows_sys::Win32::System::Threading::{
     InitializeProcThreadAttributeList, ResumeThread, TerminateProcess, UpdateProcThreadAttribute,
     WaitForSingleObject, CREATE_NO_WINDOW, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT,
     EXTENDED_STARTUPINFO_PRESENT, LPPROC_THREAD_ATTRIBUTE_LIST, PROCESS_INFORMATION,
-    PROC_THREAD_ATTRIBUTE_HANDLE_LIST, STARTF_USESTDHANDLES, STARTUPINFOEXW,
+    PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,
+    STARTF_USESTDHANDLES, STARTUPINFOEXW,
 };
 
+use windows_sys::Win32::Security::{SECURITY_CAPABILITIES, SID_AND_ATTRIBUTES};
+
+use super::sandbox::Container;
 use crate::supervisor::Exit;
 
 /// Exit code of processes the runtime ends (there is no signal number).
@@ -178,6 +182,8 @@ pub struct Spawn<'a> {
     pub stdout: OwnedFd,
     /// The plugin's control channel end (its value is in `vars`).
     pub control: OwnedFd,
+    /// The AppContainer to start in (`None`: the runtime user's rights).
+    pub container: Option<&'a Container>,
 }
 
 /// Starts a plugin in a new Job object.
@@ -202,7 +208,7 @@ pub fn spawn(s: Spawn<'_>) -> io::Result<Group> {
     }
 
     let job = new_job()?;
-    let attrs = AttributeList::new(&inherit)?;
+    let attrs = AttributeList::new(&inherit, s.container)?;
     let mut si: STARTUPINFOEXW = unsafe { std::mem::zeroed() };
     si.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;
     si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
@@ -299,45 +305,87 @@ fn new_job() -> io::Result<OwnedHandle> {
     Ok(job)
 }
 
-/// A `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` attribute list. The handle array
-/// must stay valid until `CreateProcessW` returns, so it is kept here.
+/// The spawn's attribute list: `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` and,
+/// for a sandboxed plugin, `PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES`
+/// (its AppContainer). Everything the attributes point to must stay valid
+/// until `CreateProcessW` returns, so it is kept here.
 struct AttributeList {
     buf: Vec<usize>,
     _handles: Box<[HANDLE]>,
+    _caps: Option<(
+        Box<SECURITY_CAPABILITIES>,
+        Vec<SID_AND_ATTRIBUTES>,
+        Container,
+    )>,
 }
 
 impl AttributeList {
-    fn new(handles: &[HANDLE]) -> io::Result<Self> {
+    fn new(handles: &[HANDLE], container: Option<&Container>) -> io::Result<Self> {
+        let count = 1 + u32::from(container.is_some());
         let mut size = 0usize;
         // SAFETY: FFI boundary; the size query with a null list is documented
         // to fail with ERROR_INSUFFICIENT_BUFFER and set `size`.
-        unsafe { InitializeProcThreadAttributeList(std::ptr::null_mut(), 1, 0, &mut size) };
+        unsafe { InitializeProcThreadAttributeList(std::ptr::null_mut(), count, 0, &mut size) };
         // usize-aligned storage, as the opaque list holds pointers.
         let mut buf = vec![0usize; size.div_ceil(std::mem::size_of::<usize>())];
         let list: LPPROC_THREAD_ATTRIBUTE_LIST = buf.as_mut_ptr().cast();
         // SAFETY: `buf` holds at least `size` bytes.
-        if unsafe { InitializeProcThreadAttributeList(list, 1, 0, &mut size) } == 0 {
+        if unsafe { InitializeProcThreadAttributeList(list, count, 0, &mut size) } == 0 {
             return Err(io::Error::last_os_error());
         }
         let handles: Box<[HANDLE]> = handles.into();
-        // SAFETY: `list` is initialized; `handles` lives as long as `self`.
+        let caps = container.map(|c| {
+            let c = c.clone();
+            let mut list = c.capability_list();
+            let sc = Box::new(SECURITY_CAPABILITIES {
+                AppContainerSid: c.sid.as_psid(),
+                Capabilities: if list.is_empty() {
+                    std::ptr::null_mut()
+                } else {
+                    list.as_mut_ptr()
+                },
+                CapabilityCount: list.len() as u32,
+                Reserved: 0,
+            });
+            (sc, list, c)
+        });
+        // Deleted on drop from here on, whatever fails below.
+        let me = Self {
+            buf,
+            _handles: handles,
+            _caps: caps,
+        };
+        // SAFETY: `list` is initialized; the handle array lives in `me`.
         let ok = unsafe {
             UpdateProcThreadAttribute(
-                list,
+                me.ptr(),
                 0,
                 PROC_THREAD_ATTRIBUTE_HANDLE_LIST as usize,
-                handles.as_ptr().cast(),
-                std::mem::size_of_val(&*handles),
+                me._handles.as_ptr().cast(),
+                std::mem::size_of_val(&*me._handles),
                 std::ptr::null_mut(),
                 std::ptr::null(),
             )
         };
-        let me = Self {
-            buf,
-            _handles: handles,
-        };
         if ok == 0 {
             return Err(io::Error::last_os_error());
+        }
+        if let Some((sc, _, _)) = &me._caps {
+            // SAFETY: as above; `sc` and what it points to live in `me`.
+            let ok = unsafe {
+                UpdateProcThreadAttribute(
+                    me.ptr(),
+                    0,
+                    PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES as usize,
+                    (&**sc as *const SECURITY_CAPABILITIES).cast(),
+                    std::mem::size_of::<SECURITY_CAPABILITIES>(),
+                    std::ptr::null_mut(),
+                    std::ptr::null(),
+                )
+            };
+            if ok == 0 {
+                return Err(io::Error::last_os_error());
+            }
         }
         Ok(me)
     }
