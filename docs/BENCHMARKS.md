@@ -310,12 +310,54 @@ socket. At a fixed 200 MB/s the lossless topic delivers a 4 MiB record in
 1 MiB record in 19 µs (AF_UNIX 135 µs). One VM, one run: the lossless row
 varied 25.6–42.7 GB/s at 1 MiB between repetitions.
 
+### Fan-out on Windows
+
+Run [47698831699](https://github.com/muskec06/serveslot/actions/runs/47698831699),
+windows-2025 runner on another VM (AMD EPYC 9V74, 4 vCPU, Server 2025
+10.0.26100), one job. 1 MB records, 2000 per run, median of 3 after a
+warm-up; K consumer processes each read every byte. `ring-lossless` is the
+SDK's lossless topic with K cursors: every subscriber reads the slot in
+place and the publisher waits for the slowest (new in 07b, measured on
+Windows only so far).
+
+| path | K = 1 MB/s | K = 2 | K = 4 | CPU s/GB, K = 4 |
+| --- | --- | --- | --- | --- |
+| AF_UNIX, default / 4 MiB buf | 8490 / 9116 | 9610 / 9323 | 9900 / 9798 | 0.143 / 0.153 |
+| gRPC stream (TCP), default / 4 MiB buf | 1240 / 1246 | 1806 / 1846 | 2256 / 2209 | 1.615 / 1.606 |
+| Core ring, subscribers copy out | 24029 | 18808 | 24542 | 0.093 |
+| **SDK lossless topic, in place** | **44137** | **20456** | **34214** | **0.039** |
+
+Files: `results/2026-12-06-x86-win-dagitim.json`,
+`results/2026-12-06-x86-win-dagitim-buf.json`. At K = 4 the lossless
+topic delivers 3.5× the AF_UNIX rate at 27 % of its CPU per GB, and 15×
+gRPC. K = 4 runs five processes on four vCPUs; the K = 2 dip of both
+rings is not explained (one run).
+
+### Native code vs WebAssembly on Windows
+
+Run [47702022004](https://github.com/muskec06/serveslot/actions/runs/47702022004),
+windows-2025 runner (AMD EPYC 9V45, 4 vCPU, Server 2025); `bash
+scripts/bench_wasm.sh --reps 1` five times in turn, median per size
+(D-027); `results/2026-12-06-x86-win-wasm.json`. ns per record, same
+filter in process:
+
+| record | wasmtime 49 | native, x86-64 baseline | native, `target-cpu=native` | Extism |
+| --- | --- | --- | --- | --- |
+| 4 KiB | 188 | 179 | 43 | 8009 |
+| 64 KiB | 2671 | 2789 | 701 | 80151 |
+| 1 MiB | 42577 | 45707 | 20279 | 1122206 |
+| 4 MiB | 168934 | 179255 | 93852 | 4703612 |
+
+As on Linux: native code built for the CPU is 1.8–4.4× faster than
+wasmtime; the portable baseline build is level with it (0.93–1.05×).
+Extism stays near 900 MB/s.
+
 ## Not measured
 
 - Bare metal (all numbers are from one VM).
 - ARM64 Linux servers; macOS outside CI VMs.
-- Windows: fan-out, media pipeline, Wasm (faz-3/07b); Docker.
+- Windows: media pipeline (faz-3/07c); Docker.
+- Fan-out through the lossless topic on Linux and macOS.
 - Docker/Podman on macOS (no nested virtualization on the CI runner).
 - cgroup v2 timings (the v2 run is emulated).
-- Fan-out (K consumers) through the SDK's lossless topic.
 - Extism and wasmtime in the media pipeline.

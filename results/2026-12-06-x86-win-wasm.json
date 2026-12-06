@@ -1,0 +1,2286 @@
+{
+ "bench": "wasm",
+ "method": "D-027: scripts/bench_wasm.sh --reps 1, five alternating turns, median per size",
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47702022004",
+ "machine": {
+  "arch": "x86_64",
+  "cpu": "AMD EPYC 9V45 96-Core Processor",
+  "cpus": 4,
+  "os": "Microsoft Windows [Version 10.0.26100.33828]",
+  "image": "win25-vs2026 20261129.326.1",
+  "virtualized": true,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "runner": "GitHub Actions windows-2025"
+ },
+ "settings": "wasmtime 49 default config (Cranelift); Extism 1.41 (wasmtime 49) without WASI; native built for x86_64 baseline (SSE2), wasm with simd128",
+ "guest": "rust guests (wasm32, simd128)",
+ "note": "serveslot-process-lossless replaces shm-inplace on Windows (SDK lossless topic, reads in place)",
+ "medians": [
+  {
+   "variant": "extism-call",
+   "size": 4096,
+   "median_ns_per_record": 8009,
+   "turns": [
+    8206,
+    8009,
+    7168,
+    7176,
+    8226
+   ]
+  },
+  {
+   "variant": "native-inproc",
+   "size": 4096,
+   "median_ns_per_record": 179,
+   "turns": [
+    181,
+    176,
+    179,
+    179,
+    181
+   ]
+  },
+  {
+   "variant": "native-inproc-cpu-native (target-cpu=native)",
+   "size": 4096,
+   "median_ns_per_record": 43,
+   "turns": [
+    42,
+    42,
+    43,
+    46,
+    43
+   ]
+  },
+  {
+   "variant": "native-inproc-inplace",
+   "size": 4096,
+   "median_ns_per_record": 180,
+   "turns": [
+    176,
+    180,
+    180,
+    177,
+    180
+   ]
+  },
+  {
+   "variant": "native-inproc-inplace-cpu-native (target-cpu=native)",
+   "size": 4096,
+   "median_ns_per_record": 42,
+   "turns": [
+    41,
+    42,
+    42,
+    43,
+    44
+   ]
+  },
+  {
+   "variant": "serveslot-process-lossless",
+   "size": 4096,
+   "median_ns_per_record": 875,
+   "turns": [
+    867,
+    875,
+    808,
+    887,
+    945
+   ]
+  },
+  {
+   "variant": "serveslot-process-ring",
+   "size": 4096,
+   "median_ns_per_record": 826,
+   "turns": [
+    826,
+    929,
+    981,
+    805,
+    724
+   ]
+  },
+  {
+   "variant": "wasmtime-compute",
+   "size": 4096,
+   "median_ns_per_record": 188,
+   "turns": [
+    188,
+    187,
+    192,
+    188,
+    191
+   ]
+  },
+  {
+   "variant": "wasmtime-full",
+   "size": 4096,
+   "median_ns_per_record": 250,
+   "turns": [
+    250,
+    238,
+    244,
+    274,
+    252
+   ]
+  },
+  {
+   "variant": "extism-call",
+   "size": 65536,
+   "median_ns_per_record": 80151,
+   "turns": [
+    79970,
+    79774,
+    83506,
+    80151,
+    84850
+   ]
+  },
+  {
+   "variant": "native-inproc",
+   "size": 65536,
+   "median_ns_per_record": 2789,
+   "turns": [
+    2759,
+    2723,
+    2816,
+    2789,
+    2837
+   ]
+  },
+  {
+   "variant": "native-inproc-cpu-native (target-cpu=native)",
+   "size": 65536,
+   "median_ns_per_record": 701,
+   "turns": [
+    681,
+    697,
+    701,
+    708,
+    813
+   ]
+  },
+  {
+   "variant": "native-inproc-inplace",
+   "size": 65536,
+   "median_ns_per_record": 2822,
+   "turns": [
+    2834,
+    2737,
+    2828,
+    2777,
+    2822
+   ]
+  },
+  {
+   "variant": "native-inproc-inplace-cpu-native (target-cpu=native)",
+   "size": 65536,
+   "median_ns_per_record": 693,
+   "turns": [
+    669,
+    681,
+    695,
+    700,
+    693
+   ]
+  },
+  {
+   "variant": "serveslot-process-lossless",
+   "size": 65536,
+   "median_ns_per_record": 6404,
+   "turns": [
+    6356,
+    6193,
+    6404,
+    6760,
+    8392
+   ]
+  },
+  {
+   "variant": "serveslot-process-ring",
+   "size": 65536,
+   "median_ns_per_record": 8866,
+   "turns": [
+    8046,
+    9162,
+    8866,
+    9038,
+    8582
+   ]
+  },
+  {
+   "variant": "wasmtime-compute",
+   "size": 65536,
+   "median_ns_per_record": 2671,
+   "turns": [
+    2649,
+    2635,
+    2756,
+    2671,
+    2760
+   ]
+  },
+  {
+   "variant": "wasmtime-full",
+   "size": 65536,
+   "median_ns_per_record": 3939,
+   "turns": [
+    3812,
+    4010,
+    3939,
+    3878,
+    4064
+   ]
+  },
+  {
+   "variant": "extism-call",
+   "size": 1048576,
+   "median_ns_per_record": 1122206,
+   "turns": [
+    1122206,
+    1101451,
+    1148149,
+    1099428,
+    1177854
+   ]
+  },
+  {
+   "variant": "native-inproc",
+   "size": 1048576,
+   "median_ns_per_record": 45707,
+   "turns": [
+    43761,
+    45707,
+    47015,
+    45039,
+    46837
+   ]
+  },
+  {
+   "variant": "native-inproc-cpu-native (target-cpu=native)",
+   "size": 1048576,
+   "median_ns_per_record": 20279,
+   "turns": [
+    19932,
+    20265,
+    20279,
+    21202,
+    20787
+   ]
+  },
+  {
+   "variant": "native-inproc-inplace",
+   "size": 1048576,
+   "median_ns_per_record": 45520,
+   "turns": [
+    45751,
+    44598,
+    45520,
+    44679,
+    46081
+   ]
+  },
+  {
+   "variant": "native-inproc-inplace-cpu-native (target-cpu=native)",
+   "size": 1048576,
+   "median_ns_per_record": 11179,
+   "turns": [
+    10968,
+    10794,
+    11179,
+    11198,
+    11460
+   ]
+  },
+  {
+   "variant": "serveslot-process-lossless",
+   "size": 1048576,
+   "median_ns_per_record": 87963,
+   "turns": [
+    75128,
+    76703,
+    87963,
+    90912,
+    91294
+   ]
+  },
+  {
+   "variant": "serveslot-process-ring",
+   "size": 1048576,
+   "median_ns_per_record": 100834,
+   "turns": [
+    105745,
+    94024,
+    97219,
+    100834,
+    114547
+   ]
+  },
+  {
+   "variant": "wasmtime-compute",
+   "size": 1048576,
+   "median_ns_per_record": 42577,
+   "turns": [
+    42427,
+    41924,
+    43267,
+    42577,
+    43867
+   ]
+  },
+  {
+   "variant": "wasmtime-full",
+   "size": 1048576,
+   "median_ns_per_record": 79242,
+   "turns": [
+    79242,
+    78629,
+    81957,
+    79179,
+    83551
+   ]
+  },
+  {
+   "variant": "extism-call",
+   "size": 4194304,
+   "median_ns_per_record": 4703612,
+   "turns": [
+    4905711,
+    4570367,
+    4703612,
+    4688884,
+    4833152
+   ]
+  },
+  {
+   "variant": "native-inproc",
+   "size": 4194304,
+   "median_ns_per_record": 179255,
+   "turns": [
+    177306,
+    179255,
+    179200,
+    182286,
+    185286
+   ]
+  },
+  {
+   "variant": "native-inproc-cpu-native (target-cpu=native)",
+   "size": 4194304,
+   "median_ns_per_record": 93852,
+   "turns": [
+    90139,
+    90394,
+    97255,
+    93852,
+    95559
+   ]
+  },
+  {
+   "variant": "native-inproc-inplace",
+   "size": 4194304,
+   "median_ns_per_record": 177167,
+   "turns": [
+    174852,
+    177167,
+    177009,
+    181627,
+    325095
+   ]
+  },
+  {
+   "variant": "native-inproc-inplace-cpu-native (target-cpu=native)",
+   "size": 4194304,
+   "median_ns_per_record": 46127,
+   "turns": [
+    45959,
+    45638,
+    46127,
+    46725,
+    47577
+   ]
+  },
+  {
+   "variant": "serveslot-process-lossless",
+   "size": 4194304,
+   "median_ns_per_record": 407733,
+   "turns": [
+    407733,
+    399026,
+    418242,
+    408652,
+    393284
+   ]
+  },
+  {
+   "variant": "serveslot-process-ring",
+   "size": 4194304,
+   "median_ns_per_record": 588672,
+   "turns": [
+    603246,
+    602130,
+    572478,
+    570936,
+    588672
+   ]
+  },
+  {
+   "variant": "wasmtime-compute",
+   "size": 4194304,
+   "median_ns_per_record": 168934,
+   "turns": [
+    164895,
+    168934,
+    167769,
+    172052,
+    173147
+   ]
+  },
+  {
+   "variant": "wasmtime-full",
+   "size": 4194304,
+   "median_ns_per_record": 415350,
+   "turns": [
+    415350,
+    423148,
+    413419,
+    528680,
+    397822
+   ]
+  }
+ ],
+ "turns": [
+  {
+   "bench": "wasm",
+   "version": "0.0.1",
+   "quick": false,
+   "reps": 1,
+   "warmup_reps": 1,
+   "guest": "rust guests (wasm32, simd128)",
+   "work": "out[i] = min(255, in[i]*3/2) over the record (src/filter_fn.rs, same source native and wasm)",
+   "settings": "wasmtime 49 default config (Cranelift); Extism 1.41 (wasmtime 49) without WASI; native built for x86_64 baseline (SSE2), wasm with simd128",
+   "machine": {
+    "arch": "x86_64",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "cpus": 4,
+    "os": "Microsoft Windows [Version 10.0.26100.33828]",
+    "image": "win25-vs2026 20261129.326.1",
+    "virtualized": true,
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+   },
+   "rows": [
+    {
+     "variant": "native-inproc",
+     "size": 4096,
+     "ns_per_record": 181,
+     "ns_min": 181,
+     "ns_max": 181,
+     "mb_s": 22691.3,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 4096,
+     "ns_per_record": 176,
+     "ns_min": 176,
+     "ns_max": 176,
+     "mb_s": 23268.1,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 4096,
+     "ns_per_record": 250,
+     "ns_min": 250,
+     "ns_max": 250,
+     "mb_s": 16372.5,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 4096,
+     "ns_per_record": 188,
+     "ns_min": 188,
+     "ns_max": 188,
+     "mb_s": 21757.7,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 4096,
+     "ns_per_record": 8206,
+     "ns_min": 8206,
+     "ns_max": 8206,
+     "mb_s": 499.2,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 4096,
+     "ns_per_record": 867,
+     "ns_min": 867,
+     "ns_max": 867,
+     "mb_s": 4725.5,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 4096,
+     "ns_per_record": 826,
+     "ns_min": 826,
+     "ns_max": 826,
+     "mb_s": 4959.8,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "native-inproc",
+     "size": 65536,
+     "ns_per_record": 2759,
+     "ns_min": 2759,
+     "ns_max": 2759,
+     "mb_s": 23755.8,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 65536,
+     "ns_per_record": 2834,
+     "ns_min": 2834,
+     "ns_max": 2834,
+     "mb_s": 23120.9,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 65536,
+     "ns_per_record": 3812,
+     "ns_min": 3812,
+     "ns_max": 3812,
+     "mb_s": 17189.8,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 65536,
+     "ns_per_record": 2649,
+     "ns_min": 2649,
+     "ns_max": 2649,
+     "mb_s": 24743.8,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 65536,
+     "ns_per_record": 79970,
+     "ns_min": 79970,
+     "ns_max": 79970,
+     "mb_s": 819.5,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 65536,
+     "ns_per_record": 6356,
+     "ns_min": 6356,
+     "ns_max": 6356,
+     "mb_s": 10310.7,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 65536,
+     "ns_per_record": 8046,
+     "ns_min": 8046,
+     "ns_max": 8046,
+     "mb_s": 8144.9,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "native-inproc",
+     "size": 1048576,
+     "ns_per_record": 43761,
+     "ns_min": 43761,
+     "ns_max": 43761,
+     "mb_s": 23961.5,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 1048576,
+     "ns_per_record": 45751,
+     "ns_min": 45751,
+     "ns_max": 45751,
+     "mb_s": 22919.3,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 1048576,
+     "ns_per_record": 79242,
+     "ns_min": 79242,
+     "ns_max": 79242,
+     "mb_s": 13232.6,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 1048576,
+     "ns_per_record": 42427,
+     "ns_min": 42427,
+     "ns_max": 42427,
+     "mb_s": 24715.1,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 1048576,
+     "ns_per_record": 1122206,
+     "ns_min": 1122206,
+     "ns_max": 1122206,
+     "mb_s": 934.4,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 1048576,
+     "ns_per_record": 75128,
+     "ns_min": 75128,
+     "ns_max": 75128,
+     "mb_s": 13957.1,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 1048576,
+     "ns_per_record": 105745,
+     "ns_min": 105745,
+     "ns_max": 105745,
+     "mb_s": 9916.1,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "native-inproc",
+     "size": 4194304,
+     "ns_per_record": 177306,
+     "ns_min": 177306,
+     "ns_max": 177306,
+     "mb_s": 23655.7,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 4194304,
+     "ns_per_record": 174852,
+     "ns_min": 174852,
+     "ns_max": 174852,
+     "mb_s": 23987.8,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 4194304,
+     "ns_per_record": 415350,
+     "ns_min": 415350,
+     "ns_max": 415350,
+     "mb_s": 10098.2,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 4194304,
+     "ns_per_record": 164895,
+     "ns_min": 164895,
+     "ns_max": 164895,
+     "mb_s": 25436.2,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 4194304,
+     "ns_per_record": 4905711,
+     "ns_min": 4905711,
+     "ns_max": 4905711,
+     "mb_s": 855.0,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 4194304,
+     "ns_per_record": 407733,
+     "ns_min": 407733,
+     "ns_max": 407733,
+     "mb_s": 10286.9,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 4194304,
+     "ns_per_record": 603246,
+     "ns_min": 603246,
+     "ns_max": 603246,
+     "mb_s": 6952.9,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    }
+   ]
+  },
+  {
+   "bench": "wasm",
+   "version": "0.0.1",
+   "quick": false,
+   "reps": 1,
+   "warmup_reps": 1,
+   "guest": "rust guests (wasm32, simd128)",
+   "work": "out[i] = min(255, in[i]*3/2) over the record (src/filter_fn.rs, same source native and wasm)",
+   "settings": "wasmtime 49 default config (Cranelift); Extism 1.41 (wasmtime 49) without WASI; native built for x86_64 baseline (SSE2), wasm with simd128",
+   "machine": {
+    "arch": "x86_64",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "cpus": 4,
+    "os": "Microsoft Windows [Version 10.0.26100.33828]",
+    "image": "win25-vs2026 20261129.326.1",
+    "virtualized": true,
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+   },
+   "rows": [
+    {
+     "variant": "native-inproc",
+     "size": 4096,
+     "ns_per_record": 176,
+     "ns_min": 176,
+     "ns_max": 176,
+     "mb_s": 23334.4,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 4096,
+     "ns_per_record": 180,
+     "ns_min": 180,
+     "ns_max": 180,
+     "mb_s": 22813.2,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 4096,
+     "ns_per_record": 238,
+     "ns_min": 238,
+     "ns_max": 238,
+     "mb_s": 17199.2,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 4096,
+     "ns_per_record": 187,
+     "ns_min": 187,
+     "ns_max": 187,
+     "mb_s": 21872.2,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 4096,
+     "ns_per_record": 8009,
+     "ns_min": 8009,
+     "ns_max": 8009,
+     "mb_s": 511.4,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 4096,
+     "ns_per_record": 875,
+     "ns_min": 875,
+     "ns_max": 875,
+     "mb_s": 4679.6,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 4096,
+     "ns_per_record": 929,
+     "ns_min": 929,
+     "ns_max": 929,
+     "mb_s": 4409.0,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "native-inproc",
+     "size": 65536,
+     "ns_per_record": 2723,
+     "ns_min": 2723,
+     "ns_max": 2723,
+     "mb_s": 24071.0,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 65536,
+     "ns_per_record": 2737,
+     "ns_min": 2737,
+     "ns_max": 2737,
+     "mb_s": 23940.5,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 65536,
+     "ns_per_record": 4010,
+     "ns_min": 4010,
+     "ns_max": 4010,
+     "mb_s": 16342.4,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 65536,
+     "ns_per_record": 2635,
+     "ns_min": 2635,
+     "ns_max": 2635,
+     "mb_s": 24873.8,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 65536,
+     "ns_per_record": 79774,
+     "ns_min": 79774,
+     "ns_max": 79774,
+     "mb_s": 821.5,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 65536,
+     "ns_per_record": 6193,
+     "ns_min": 6193,
+     "ns_max": 6193,
+     "mb_s": 10582.3,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 65536,
+     "ns_per_record": 9162,
+     "ns_min": 9162,
+     "ns_max": 9162,
+     "mb_s": 7153.1,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "native-inproc",
+     "size": 1048576,
+     "ns_per_record": 45707,
+     "ns_min": 45707,
+     "ns_max": 45707,
+     "mb_s": 22941.0,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 1048576,
+     "ns_per_record": 44598,
+     "ns_min": 44598,
+     "ns_max": 44598,
+     "mb_s": 23511.7,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 1048576,
+     "ns_per_record": 78629,
+     "ns_min": 78629,
+     "ns_max": 78629,
+     "mb_s": 13335.7,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 1048576,
+     "ns_per_record": 41924,
+     "ns_min": 41924,
+     "ns_max": 41924,
+     "mb_s": 25011.2,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 1048576,
+     "ns_per_record": 1101451,
+     "ns_min": 1101451,
+     "ns_max": 1101451,
+     "mb_s": 952.0,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 1048576,
+     "ns_per_record": 76703,
+     "ns_min": 76703,
+     "ns_max": 76703,
+     "mb_s": 13670.6,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 1048576,
+     "ns_per_record": 94024,
+     "ns_min": 94024,
+     "ns_max": 94024,
+     "mb_s": 11152.2,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "native-inproc",
+     "size": 4194304,
+     "ns_per_record": 179255,
+     "ns_min": 179255,
+     "ns_max": 179255,
+     "mb_s": 23398.6,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 4194304,
+     "ns_per_record": 177167,
+     "ns_min": 177167,
+     "ns_max": 177167,
+     "mb_s": 23674.3,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 4194304,
+     "ns_per_record": 423148,
+     "ns_min": 423148,
+     "ns_max": 423148,
+     "mb_s": 9912.1,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 4194304,
+     "ns_per_record": 168934,
+     "ns_min": 168934,
+     "ns_max": 168934,
+     "mb_s": 24828.0,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 4194304,
+     "ns_per_record": 4570367,
+     "ns_min": 4570367,
+     "ns_max": 4570367,
+     "mb_s": 917.7,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 4194304,
+     "ns_per_record": 399026,
+     "ns_min": 399026,
+     "ns_max": 399026,
+     "mb_s": 10511.3,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 4194304,
+     "ns_per_record": 602130,
+     "ns_min": 602130,
+     "ns_max": 602130,
+     "mb_s": 6965.8,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    }
+   ]
+  },
+  {
+   "bench": "wasm",
+   "version": "0.0.1",
+   "quick": false,
+   "reps": 1,
+   "warmup_reps": 1,
+   "guest": "rust guests (wasm32, simd128)",
+   "work": "out[i] = min(255, in[i]*3/2) over the record (src/filter_fn.rs, same source native and wasm)",
+   "settings": "wasmtime 49 default config (Cranelift); Extism 1.41 (wasmtime 49) without WASI; native built for x86_64 baseline (SSE2), wasm with simd128",
+   "machine": {
+    "arch": "x86_64",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "cpus": 4,
+    "os": "Microsoft Windows [Version 10.0.26100.33828]",
+    "image": "win25-vs2026 20261129.326.1",
+    "virtualized": true,
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+   },
+   "rows": [
+    {
+     "variant": "native-inproc",
+     "size": 4096,
+     "ns_per_record": 179,
+     "ns_min": 179,
+     "ns_max": 179,
+     "mb_s": 22831.7,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 4096,
+     "ns_per_record": 180,
+     "ns_min": 180,
+     "ns_max": 180,
+     "mb_s": 22813.2,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 4096,
+     "ns_per_record": 244,
+     "ns_min": 244,
+     "ns_max": 244,
+     "mb_s": 16817.6,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 4096,
+     "ns_per_record": 192,
+     "ns_min": 192,
+     "ns_max": 192,
+     "mb_s": 21367.3,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 4096,
+     "ns_per_record": 7168,
+     "ns_min": 7168,
+     "ns_max": 7168,
+     "mb_s": 571.4,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 4096,
+     "ns_per_record": 808,
+     "ns_min": 808,
+     "ns_max": 808,
+     "mb_s": 5069.6,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 4096,
+     "ns_per_record": 981,
+     "ns_min": 981,
+     "ns_max": 981,
+     "mb_s": 4175.8,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "native-inproc",
+     "size": 65536,
+     "ns_per_record": 2816,
+     "ns_min": 2816,
+     "ns_max": 2816,
+     "mb_s": 23274.8,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 65536,
+     "ns_per_record": 2828,
+     "ns_min": 2828,
+     "ns_max": 2828,
+     "mb_s": 23173.0,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 65536,
+     "ns_per_record": 3939,
+     "ns_min": 3939,
+     "ns_max": 3939,
+     "mb_s": 16635.9,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 65536,
+     "ns_per_record": 2756,
+     "ns_min": 2756,
+     "ns_max": 2756,
+     "mb_s": 23783.3,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 65536,
+     "ns_per_record": 83506,
+     "ns_min": 83506,
+     "ns_max": 83506,
+     "mb_s": 784.8,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 65536,
+     "ns_per_record": 6404,
+     "ns_min": 6404,
+     "ns_max": 6404,
+     "mb_s": 10232.9,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 65536,
+     "ns_per_record": 8866,
+     "ns_min": 8866,
+     "ns_max": 8866,
+     "mb_s": 7391.6,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "native-inproc",
+     "size": 1048576,
+     "ns_per_record": 47015,
+     "ns_min": 47015,
+     "ns_max": 47015,
+     "mb_s": 22303.1,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 1048576,
+     "ns_per_record": 45520,
+     "ns_min": 45520,
+     "ns_max": 45520,
+     "mb_s": 23035.5,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 1048576,
+     "ns_per_record": 81957,
+     "ns_min": 81957,
+     "ns_max": 81957,
+     "mb_s": 12794.2,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 1048576,
+     "ns_per_record": 43267,
+     "ns_min": 43267,
+     "ns_max": 43267,
+     "mb_s": 24234.9,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 1048576,
+     "ns_per_record": 1148149,
+     "ns_min": 1148149,
+     "ns_max": 1148149,
+     "mb_s": 913.3,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 1048576,
+     "ns_per_record": 87963,
+     "ns_min": 87963,
+     "ns_max": 87963,
+     "mb_s": 11920.6,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 1048576,
+     "ns_per_record": 97219,
+     "ns_min": 97219,
+     "ns_max": 97219,
+     "mb_s": 10785.8,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "native-inproc",
+     "size": 4194304,
+     "ns_per_record": 179200,
+     "ns_min": 179200,
+     "ns_max": 179200,
+     "mb_s": 23405.7,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 4194304,
+     "ns_per_record": 177009,
+     "ns_min": 177009,
+     "ns_max": 177009,
+     "mb_s": 23695.4,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 4194304,
+     "ns_per_record": 413419,
+     "ns_min": 413419,
+     "ns_max": 413419,
+     "mb_s": 10145.4,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 4194304,
+     "ns_per_record": 167769,
+     "ns_min": 167769,
+     "ns_max": 167769,
+     "mb_s": 25000.5,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 4194304,
+     "ns_per_record": 4703612,
+     "ns_min": 4703612,
+     "ns_max": 4703612,
+     "mb_s": 891.7,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 4194304,
+     "ns_per_record": 418242,
+     "ns_min": 418242,
+     "ns_max": 418242,
+     "mb_s": 10028.4,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 4194304,
+     "ns_per_record": 572478,
+     "ns_min": 572478,
+     "ns_max": 572478,
+     "mb_s": 7326.6,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    }
+   ]
+  },
+  {
+   "bench": "wasm",
+   "version": "0.0.1",
+   "quick": false,
+   "reps": 1,
+   "warmup_reps": 1,
+   "guest": "rust guests (wasm32, simd128)",
+   "work": "out[i] = min(255, in[i]*3/2) over the record (src/filter_fn.rs, same source native and wasm)",
+   "settings": "wasmtime 49 default config (Cranelift); Extism 1.41 (wasmtime 49) without WASI; native built for x86_64 baseline (SSE2), wasm with simd128",
+   "machine": {
+    "arch": "x86_64",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "cpus": 4,
+    "os": "Microsoft Windows [Version 10.0.26100.33828]",
+    "image": "win25-vs2026 20261129.326.1",
+    "virtualized": true,
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+   },
+   "rows": [
+    {
+     "variant": "native-inproc",
+     "size": 4096,
+     "ns_per_record": 179,
+     "ns_min": 179,
+     "ns_max": 179,
+     "mb_s": 22846.3,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 4096,
+     "ns_per_record": 177,
+     "ns_min": 177,
+     "ns_max": 177,
+     "mb_s": 23084.5,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 4096,
+     "ns_per_record": 274,
+     "ns_min": 274,
+     "ns_max": 274,
+     "mb_s": 14953.0,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 4096,
+     "ns_per_record": 188,
+     "ns_min": 188,
+     "ns_max": 188,
+     "mb_s": 21739.2,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 4096,
+     "ns_per_record": 7176,
+     "ns_min": 7176,
+     "ns_max": 7176,
+     "mb_s": 570.8,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 4096,
+     "ns_per_record": 887,
+     "ns_min": 887,
+     "ns_max": 887,
+     "mb_s": 4618.7,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 4096,
+     "ns_per_record": 805,
+     "ns_min": 805,
+     "ns_max": 805,
+     "mb_s": 5088.0,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "native-inproc",
+     "size": 65536,
+     "ns_per_record": 2789,
+     "ns_min": 2789,
+     "ns_max": 2789,
+     "mb_s": 23495.0,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 65536,
+     "ns_per_record": 2777,
+     "ns_min": 2777,
+     "ns_max": 2777,
+     "mb_s": 23596.9,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 65536,
+     "ns_per_record": 3878,
+     "ns_min": 3878,
+     "ns_max": 3878,
+     "mb_s": 16898.7,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 65536,
+     "ns_per_record": 2671,
+     "ns_min": 2671,
+     "ns_max": 2671,
+     "mb_s": 24539.1,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 65536,
+     "ns_per_record": 80151,
+     "ns_min": 80151,
+     "ns_max": 80151,
+     "mb_s": 817.7,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 65536,
+     "ns_per_record": 6760,
+     "ns_min": 6760,
+     "ns_max": 6760,
+     "mb_s": 9694.9,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 65536,
+     "ns_per_record": 9038,
+     "ns_min": 9038,
+     "ns_max": 9038,
+     "mb_s": 7251.4,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "native-inproc",
+     "size": 1048576,
+     "ns_per_record": 45039,
+     "ns_min": 45039,
+     "ns_max": 45039,
+     "mb_s": 23281.3,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 1048576,
+     "ns_per_record": 44679,
+     "ns_min": 44679,
+     "ns_max": 44679,
+     "mb_s": 23468.9,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 1048576,
+     "ns_per_record": 79179,
+     "ns_min": 79179,
+     "ns_max": 79179,
+     "mb_s": 13243.1,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 1048576,
+     "ns_per_record": 42577,
+     "ns_min": 42577,
+     "ns_max": 42577,
+     "mb_s": 24627.6,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 1048576,
+     "ns_per_record": 1099428,
+     "ns_min": 1099428,
+     "ns_max": 1099428,
+     "mb_s": 953.7,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 1048576,
+     "ns_per_record": 90912,
+     "ns_min": 90912,
+     "ns_max": 90912,
+     "mb_s": 11534.0,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 1048576,
+     "ns_per_record": 100834,
+     "ns_min": 100834,
+     "ns_max": 100834,
+     "mb_s": 10399.1,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "native-inproc",
+     "size": 4194304,
+     "ns_per_record": 182286,
+     "ns_min": 182286,
+     "ns_max": 182286,
+     "mb_s": 23009.5,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 4194304,
+     "ns_per_record": 181627,
+     "ns_min": 181627,
+     "ns_max": 181627,
+     "mb_s": 23093.0,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 4194304,
+     "ns_per_record": 528680,
+     "ns_min": 528680,
+     "ns_max": 528680,
+     "mb_s": 7933.5,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 4194304,
+     "ns_per_record": 172052,
+     "ns_min": 172052,
+     "ns_max": 172052,
+     "mb_s": 24378.2,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 4194304,
+     "ns_per_record": 4688884,
+     "ns_min": 4688884,
+     "ns_max": 4688884,
+     "mb_s": 894.5,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 4194304,
+     "ns_per_record": 408652,
+     "ns_min": 408652,
+     "ns_max": 408652,
+     "mb_s": 10263.8,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 4194304,
+     "ns_per_record": 570936,
+     "ns_min": 570936,
+     "ns_max": 570936,
+     "mb_s": 7346.4,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    }
+   ]
+  },
+  {
+   "bench": "wasm",
+   "version": "0.0.1",
+   "quick": false,
+   "reps": 1,
+   "warmup_reps": 1,
+   "guest": "rust guests (wasm32, simd128)",
+   "work": "out[i] = min(255, in[i]*3/2) over the record (src/filter_fn.rs, same source native and wasm)",
+   "settings": "wasmtime 49 default config (Cranelift); Extism 1.41 (wasmtime 49) without WASI; native built for x86_64 baseline (SSE2), wasm with simd128",
+   "machine": {
+    "arch": "x86_64",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "cpus": 4,
+    "os": "Microsoft Windows [Version 10.0.26100.33828]",
+    "image": "win25-vs2026 20261129.326.1",
+    "virtualized": true,
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+   },
+   "rows": [
+    {
+     "variant": "native-inproc",
+     "size": 4096,
+     "ns_per_record": 181,
+     "ns_min": 181,
+     "ns_max": 181,
+     "mb_s": 22673.1,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 4096,
+     "ns_per_record": 180,
+     "ns_min": 180,
+     "ns_max": 180,
+     "mb_s": 22809.4,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 4096,
+     "ns_per_record": 252,
+     "ns_min": 252,
+     "ns_max": 252,
+     "mb_s": 16266.6,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 4096,
+     "ns_per_record": 191,
+     "ns_min": 191,
+     "ns_max": 191,
+     "mb_s": 21460.8,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 4096,
+     "ns_per_record": 8226,
+     "ns_min": 8226,
+     "ns_max": 8226,
+     "mb_s": 497.9,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 4096,
+     "ns_per_record": 945,
+     "ns_min": 945,
+     "ns_max": 945,
+     "mb_s": 4333.1,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 4096,
+     "ns_per_record": 724,
+     "ns_min": 724,
+     "ns_max": 724,
+     "mb_s": 5657.7,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "native-inproc",
+     "size": 65536,
+     "ns_per_record": 2837,
+     "ns_min": 2837,
+     "ns_max": 2837,
+     "mb_s": 23097.4,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 65536,
+     "ns_per_record": 2822,
+     "ns_min": 2822,
+     "ns_max": 2822,
+     "mb_s": 23219.7,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 65536,
+     "ns_per_record": 4064,
+     "ns_min": 4064,
+     "ns_max": 4064,
+     "mb_s": 16126.0,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 65536,
+     "ns_per_record": 2760,
+     "ns_min": 2760,
+     "ns_max": 2760,
+     "mb_s": 23747.4,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 65536,
+     "ns_per_record": 84850,
+     "ns_min": 84850,
+     "ns_max": 84850,
+     "mb_s": 772.4,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 65536,
+     "ns_per_record": 8392,
+     "ns_min": 8392,
+     "ns_max": 8392,
+     "mb_s": 7809.5,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 65536,
+     "ns_per_record": 8582,
+     "ns_min": 8582,
+     "ns_max": 8582,
+     "mb_s": 7636.1,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "native-inproc",
+     "size": 1048576,
+     "ns_per_record": 46837,
+     "ns_min": 46837,
+     "ns_max": 46837,
+     "mb_s": 22387.7,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 1048576,
+     "ns_per_record": 46081,
+     "ns_min": 46081,
+     "ns_max": 46081,
+     "mb_s": 22754.9,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 1048576,
+     "ns_per_record": 83551,
+     "ns_min": 83551,
+     "ns_max": 83551,
+     "mb_s": 12550.2,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 1048576,
+     "ns_per_record": 43867,
+     "ns_min": 43867,
+     "ns_max": 43867,
+     "mb_s": 23903.4,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 1048576,
+     "ns_per_record": 1177854,
+     "ns_min": 1177854,
+     "ns_max": 1177854,
+     "mb_s": 890.2,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 1048576,
+     "ns_per_record": 91294,
+     "ns_min": 91294,
+     "ns_max": 91294,
+     "mb_s": 11485.7,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 1048576,
+     "ns_per_record": 114547,
+     "ns_min": 114547,
+     "ns_max": 114547,
+     "mb_s": 9154.1,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "native-inproc",
+     "size": 4194304,
+     "ns_per_record": 185286,
+     "ns_min": 185286,
+     "ns_max": 185286,
+     "mb_s": 22636.9,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace",
+     "size": 4194304,
+     "ns_per_record": 325095,
+     "ns_min": 325095,
+     "ns_max": 325095,
+     "mb_s": 12901.8,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-full",
+     "size": 4194304,
+     "ns_per_record": 397822,
+     "ns_min": 397822,
+     "ns_max": 397822,
+     "mb_s": 10543.2,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "wasmtime-compute",
+     "size": 4194304,
+     "ns_per_record": 173147,
+     "ns_min": 173147,
+     "ns_max": 173147,
+     "mb_s": 24224.0,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "extism-call",
+     "size": 4194304,
+     "ns_per_record": 4833152,
+     "ns_min": 4833152,
+     "ns_max": 4833152,
+     "mb_s": 867.8,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "serveslot-process-lossless",
+     "size": 4194304,
+     "ns_per_record": 393284,
+     "ns_min": 393284,
+     "ns_max": 393284,
+     "mb_s": 10664.8,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    },
+    {
+     "variant": "serveslot-process-ring",
+     "size": 4194304,
+     "ns_per_record": 588672,
+     "ns_min": 588672,
+     "ns_max": 588672,
+     "mb_s": 7125.0,
+     "note": "separate process, producer fills + consumer checksum + filter; pipelined (2 cores), 1/throughput"
+    }
+   ]
+  }
+ ],
+ "turns_cpu_native": [
+  {
+   "bench": "wasm",
+   "version": "0.0.1",
+   "quick": false,
+   "reps": 1,
+   "warmup_reps": 1,
+   "guest": "hand-written WAT (test only)",
+   "work": "out[i] = min(255, in[i]*3/2) over the record (src/filter_fn.rs, same source native and wasm)",
+   "settings": "wasmtime 49 default config (Cranelift); Extism 1.41 (wasmtime 49) without WASI; native built for x86_64 with AVX2 (target-cpu=native), wasm with simd128",
+   "machine": {
+    "arch": "x86_64",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "cpus": 4,
+    "os": "Microsoft Windows [Version 10.0.26100.33828]",
+    "image": "win25-vs2026 20261129.326.1",
+    "virtualized": true,
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+   },
+   "rows": [
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 4096,
+     "ns_per_record": 42,
+     "ns_min": 42,
+     "ns_max": 42,
+     "mb_s": 97967.0,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 4096,
+     "ns_per_record": 41,
+     "ns_min": 41,
+     "ns_max": 41,
+     "mb_s": 99284.9,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 65536,
+     "ns_per_record": 681,
+     "ns_min": 681,
+     "ns_max": 681,
+     "mb_s": 96275.5,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 65536,
+     "ns_per_record": 669,
+     "ns_min": 669,
+     "ns_max": 669,
+     "mb_s": 97908.4,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 1048576,
+     "ns_per_record": 19932,
+     "ns_min": 19932,
+     "ns_max": 19932,
+     "mb_s": 52606.6,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 1048576,
+     "ns_per_record": 10968,
+     "ns_min": 10968,
+     "ns_max": 10968,
+     "mb_s": 95603.5,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 4194304,
+     "ns_per_record": 90139,
+     "ns_min": 90139,
+     "ns_max": 90139,
+     "mb_s": 46531.5,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 4194304,
+     "ns_per_record": 45959,
+     "ns_min": 45959,
+     "ns_max": 45959,
+     "mb_s": 91261.1,
+     "note": "in-process, one thread, wall time per call"
+    }
+   ]
+  },
+  {
+   "bench": "wasm",
+   "version": "0.0.1",
+   "quick": false,
+   "reps": 1,
+   "warmup_reps": 1,
+   "guest": "hand-written WAT (test only)",
+   "work": "out[i] = min(255, in[i]*3/2) over the record (src/filter_fn.rs, same source native and wasm)",
+   "settings": "wasmtime 49 default config (Cranelift); Extism 1.41 (wasmtime 49) without WASI; native built for x86_64 with AVX2 (target-cpu=native), wasm with simd128",
+   "machine": {
+    "arch": "x86_64",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "cpus": 4,
+    "os": "Microsoft Windows [Version 10.0.26100.33828]",
+    "image": "win25-vs2026 20261129.326.1",
+    "virtualized": true,
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+   },
+   "rows": [
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 4096,
+     "ns_per_record": 42,
+     "ns_min": 42,
+     "ns_max": 42,
+     "mb_s": 97709.9,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 4096,
+     "ns_per_record": 42,
+     "ns_min": 42,
+     "ns_max": 42,
+     "mb_s": 97721.6,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 65536,
+     "ns_per_record": 697,
+     "ns_min": 697,
+     "ns_max": 697,
+     "mb_s": 94026.2,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 65536,
+     "ns_per_record": 681,
+     "ns_min": 681,
+     "ns_max": 681,
+     "mb_s": 96210.0,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 1048576,
+     "ns_per_record": 20265,
+     "ns_min": 20265,
+     "ns_max": 20265,
+     "mb_s": 51742.6,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 1048576,
+     "ns_per_record": 10794,
+     "ns_min": 10794,
+     "ns_max": 10794,
+     "mb_s": 97143.1,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 4194304,
+     "ns_per_record": 90394,
+     "ns_min": 90394,
+     "ns_max": 90394,
+     "mb_s": 46400.4,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 4194304,
+     "ns_per_record": 45638,
+     "ns_min": 45638,
+     "ns_max": 45638,
+     "mb_s": 91904.8,
+     "note": "in-process, one thread, wall time per call"
+    }
+   ]
+  },
+  {
+   "bench": "wasm",
+   "version": "0.0.1",
+   "quick": false,
+   "reps": 1,
+   "warmup_reps": 1,
+   "guest": "hand-written WAT (test only)",
+   "work": "out[i] = min(255, in[i]*3/2) over the record (src/filter_fn.rs, same source native and wasm)",
+   "settings": "wasmtime 49 default config (Cranelift); Extism 1.41 (wasmtime 49) without WASI; native built for x86_64 with AVX2 (target-cpu=native), wasm with simd128",
+   "machine": {
+    "arch": "x86_64",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "cpus": 4,
+    "os": "Microsoft Windows [Version 10.0.26100.33828]",
+    "image": "win25-vs2026 20261129.326.1",
+    "virtualized": true,
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+   },
+   "rows": [
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 4096,
+     "ns_per_record": 43,
+     "ns_min": 43,
+     "ns_max": 43,
+     "mb_s": 94760.0,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 4096,
+     "ns_per_record": 42,
+     "ns_min": 42,
+     "ns_max": 42,
+     "mb_s": 97050.1,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 65536,
+     "ns_per_record": 701,
+     "ns_min": 701,
+     "ns_max": 701,
+     "mb_s": 93551.1,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 65536,
+     "ns_per_record": 695,
+     "ns_min": 695,
+     "ns_max": 695,
+     "mb_s": 94283.8,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 1048576,
+     "ns_per_record": 20279,
+     "ns_min": 20279,
+     "ns_max": 20279,
+     "mb_s": 51708.7,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 1048576,
+     "ns_per_record": 11179,
+     "ns_min": 11179,
+     "ns_max": 11179,
+     "mb_s": 93802.8,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 4194304,
+     "ns_per_record": 97255,
+     "ns_min": 97255,
+     "ns_max": 97255,
+     "mb_s": 43127.0,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 4194304,
+     "ns_per_record": 46127,
+     "ns_min": 46127,
+     "ns_max": 46127,
+     "mb_s": 90930.3,
+     "note": "in-process, one thread, wall time per call"
+    }
+   ]
+  },
+  {
+   "bench": "wasm",
+   "version": "0.0.1",
+   "quick": false,
+   "reps": 1,
+   "warmup_reps": 1,
+   "guest": "hand-written WAT (test only)",
+   "work": "out[i] = min(255, in[i]*3/2) over the record (src/filter_fn.rs, same source native and wasm)",
+   "settings": "wasmtime 49 default config (Cranelift); Extism 1.41 (wasmtime 49) without WASI; native built for x86_64 with AVX2 (target-cpu=native), wasm with simd128",
+   "machine": {
+    "arch": "x86_64",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "cpus": 4,
+    "os": "Microsoft Windows [Version 10.0.26100.33828]",
+    "image": "win25-vs2026 20261129.326.1",
+    "virtualized": true,
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+   },
+   "rows": [
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 4096,
+     "ns_per_record": 46,
+     "ns_min": 46,
+     "ns_max": 46,
+     "mb_s": 89140.4,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 4096,
+     "ns_per_record": 43,
+     "ns_min": 43,
+     "ns_max": 43,
+     "mb_s": 95868.9,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 65536,
+     "ns_per_record": 708,
+     "ns_min": 708,
+     "ns_max": 708,
+     "mb_s": 92564.0,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 65536,
+     "ns_per_record": 700,
+     "ns_min": 700,
+     "ns_max": 700,
+     "mb_s": 93688.2,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 1048576,
+     "ns_per_record": 21202,
+     "ns_min": 21202,
+     "ns_max": 21202,
+     "mb_s": 49457.5,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 1048576,
+     "ns_per_record": 11198,
+     "ns_min": 11198,
+     "ns_max": 11198,
+     "mb_s": 93639.2,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 4194304,
+     "ns_per_record": 93852,
+     "ns_min": 93852,
+     "ns_max": 93852,
+     "mb_s": 44690.8,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 4194304,
+     "ns_per_record": 46725,
+     "ns_min": 46725,
+     "ns_max": 46725,
+     "mb_s": 89765.7,
+     "note": "in-process, one thread, wall time per call"
+    }
+   ]
+  },
+  {
+   "bench": "wasm",
+   "version": "0.0.1",
+   "quick": false,
+   "reps": 1,
+   "warmup_reps": 1,
+   "guest": "hand-written WAT (test only)",
+   "work": "out[i] = min(255, in[i]*3/2) over the record (src/filter_fn.rs, same source native and wasm)",
+   "settings": "wasmtime 49 default config (Cranelift); Extism 1.41 (wasmtime 49) without WASI; native built for x86_64 with AVX2 (target-cpu=native), wasm with simd128",
+   "machine": {
+    "arch": "x86_64",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "cpus": 4,
+    "os": "Microsoft Windows [Version 10.0.26100.33828]",
+    "image": "win25-vs2026 20261129.326.1",
+    "virtualized": true,
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+   },
+   "rows": [
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 4096,
+     "ns_per_record": 43,
+     "ns_min": 43,
+     "ns_max": 43,
+     "mb_s": 95600.4,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 4096,
+     "ns_per_record": 44,
+     "ns_min": 44,
+     "ns_max": 44,
+     "mb_s": 92148.5,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 65536,
+     "ns_per_record": 813,
+     "ns_min": 813,
+     "ns_max": 813,
+     "mb_s": 80628.2,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 65536,
+     "ns_per_record": 693,
+     "ns_min": 693,
+     "ns_max": 693,
+     "mb_s": 94552.8,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 1048576,
+     "ns_per_record": 20787,
+     "ns_min": 20787,
+     "ns_max": 20787,
+     "mb_s": 50444.5,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 1048576,
+     "ns_per_record": 11460,
+     "ns_min": 11460,
+     "ns_max": 11460,
+     "mb_s": 91500.6,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-cpu-native",
+     "size": 4194304,
+     "ns_per_record": 95559,
+     "ns_min": 95559,
+     "ns_max": 95559,
+     "mb_s": 43892.1,
+     "note": "in-process, one thread, wall time per call"
+    },
+    {
+     "variant": "native-inproc-inplace-cpu-native",
+     "size": 4194304,
+     "ns_per_record": 47577,
+     "ns_min": 47577,
+     "ns_max": 47577,
+     "mb_s": 88159.0,
+     "note": "in-process, one thread, wall time per call"
+    }
+   ]
+  }
+ ]
+}

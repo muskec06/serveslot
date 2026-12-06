@@ -1,0 +1,359 @@
+{
+ "bench": "fan-out",
+ "machine": {
+  "arch": "x86_64",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "cpus": 4,
+  "os": "Microsoft Windows [Version 10.0.26100.33828]",
+  "image": "win25-vs2026 20261129.326.1",
+  "virtualized": true,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "runner": "GitHub Actions windows-2025"
+ },
+ "record_bytes": 1048576,
+ "records": 2000,
+ "reps": 3,
+ "quick": false,
+ "workload": "one producer process fills every record once; K consumer processes each receive every record and read every byte; lossless (sockets/gRPC by backpressure, shared paths by credit from the slowest consumer); delivered = K x records x size; median of reps after 1 warm-up",
+ "note": "ring = core ring used directly, subscribers copy out (SDK today); shm-inplace = consumers read slots in place (needs E-2 in the SDK); ring-lossless = SDK lossless topic, K cursors, subscribers read in place",
+ "socket_buffers": "default",
+ "points": [
+  {
+   "path": "afunix-stream",
+   "consumers": 1,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 8490.0,
+    "records_s": 8096.7,
+    "cpu_s_per_gb_delivered": 0.2012,
+    "producer_cpu_percent": 75.9
+   },
+   "runs": [
+    {
+     "secs": 0.2475,
+     "producer_cpu_s": 0.1719,
+     "consumers_cpu_s": 0.2344
+    },
+    {
+     "secs": 0.247,
+     "producer_cpu_s": 0.1875,
+     "consumers_cpu_s": 0.2344
+    },
+    {
+     "secs": 0.2357,
+     "producer_cpu_s": 0.1875,
+     "consumers_cpu_s": 0.2344
+    }
+   ]
+  },
+  {
+   "path": "afunix-stream",
+   "consumers": 2,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 9610.5,
+    "records_s": 4582.7,
+    "cpu_s_per_gb_delivered": 0.1565,
+    "producer_cpu_percent": 100.3
+   },
+   "runs": [
+    {
+     "secs": 0.4431,
+     "producer_cpu_s": 0.4531,
+     "consumers_cpu_s": 0.2344
+    },
+    {
+     "secs": 0.4362,
+     "producer_cpu_s": 0.4375,
+     "consumers_cpu_s": 0.2188
+    },
+    {
+     "secs": 0.4364,
+     "producer_cpu_s": 0.4375,
+     "consumers_cpu_s": 0.1875
+    }
+   ]
+  },
+  {
+   "path": "afunix-stream",
+   "consumers": 4,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 9900.2,
+    "records_s": 2360.4,
+    "cpu_s_per_gb_delivered": 0.1434,
+    "producer_cpu_percent": 98.4
+   },
+   "runs": [
+    {
+     "secs": 0.8505,
+     "producer_cpu_s": 0.8438,
+     "consumers_cpu_s": 0.3594
+    },
+    {
+     "secs": 0.8417,
+     "producer_cpu_s": 0.8281,
+     "consumers_cpu_s": 0.4062
+    },
+    {
+     "secs": 0.8473,
+     "producer_cpu_s": 0.8281,
+     "consumers_cpu_s": 0.3438
+    }
+   ]
+  },
+  {
+   "path": "grpc-stream",
+   "consumers": 1,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 1239.8,
+    "records_s": 1182.3,
+    "cpu_s_per_gb_delivered": 1.6242,
+    "producer_cpu_percent": 127.0
+   },
+   "runs": [
+    {
+     "secs": 1.6851,
+     "producer_cpu_s": 2.1406,
+     "consumers_cpu_s": 1.2656
+    },
+    {
+     "secs": 1.7983,
+     "producer_cpu_s": 2.2344,
+     "consumers_cpu_s": 1.3594
+    },
+    {
+     "secs": 1.6916,
+     "producer_cpu_s": 2.1562,
+     "consumers_cpu_s": 1.1406
+    }
+   ]
+  },
+  {
+   "path": "grpc-stream",
+   "consumers": 2,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 1805.7,
+    "records_s": 861.0,
+    "cpu_s_per_gb_delivered": 1.7844,
+    "producer_cpu_percent": 201.8
+   },
+   "runs": [
+    {
+     "secs": 2.1892,
+     "producer_cpu_s": 4.4219,
+     "consumers_cpu_s": 2.8438
+    },
+    {
+     "secs": 2.3304,
+     "producer_cpu_s": 4.6719,
+     "consumers_cpu_s": 2.8125
+    },
+    {
+     "secs": 2.3228,
+     "producer_cpu_s": 4.6875,
+     "consumers_cpu_s": 2.9688
+    }
+   ]
+  },
+  {
+   "path": "grpc-stream",
+   "consumers": 4,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 2255.5,
+    "records_s": 537.7,
+    "cpu_s_per_gb_delivered": 1.6149,
+    "producer_cpu_percent": 218.9
+   },
+   "runs": [
+    {
+     "secs": 3.6469,
+     "producer_cpu_s": 7.9844,
+     "consumers_cpu_s": 5.2344
+    },
+    {
+     "secs": 3.8484,
+     "producer_cpu_s": 8.4219,
+     "consumers_cpu_s": 5.4844
+    },
+    {
+     "secs": 3.7192,
+     "producer_cpu_s": 8.3281,
+     "consumers_cpu_s": 5.2188
+    }
+   ]
+  },
+  {
+   "path": "ring",
+   "consumers": 1,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 24028.8,
+    "records_s": 22915.6,
+    "cpu_s_per_gb_delivered": 0.0596,
+    "producer_cpu_percent": 53.7
+   },
+   "runs": [
+    {
+     "secs": 0.0873,
+     "producer_cpu_s": 0.0781,
+     "consumers_cpu_s": 0.0781
+    },
+    {
+     "secs": 0.0873,
+     "producer_cpu_s": 0.0469,
+     "consumers_cpu_s": 0.0781
+    },
+    {
+     "secs": 0.0876,
+     "producer_cpu_s": 0.0,
+     "consumers_cpu_s": 0.0938
+    }
+   ]
+  },
+  {
+   "path": "ring",
+   "consumers": 2,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 18808.3,
+    "records_s": 8968.5,
+    "cpu_s_per_gb_delivered": 0.1155,
+    "producer_cpu_percent": 98.6
+   },
+   "runs": [
+    {
+     "secs": 0.2243,
+     "producer_cpu_s": 0.2344,
+     "consumers_cpu_s": 0.25
+    },
+    {
+     "secs": 0.223,
+     "producer_cpu_s": 0.2188,
+     "consumers_cpu_s": 0.2656
+    },
+    {
+     "secs": 0.2218,
+     "producer_cpu_s": 0.2188,
+     "consumers_cpu_s": 0.1875
+    }
+   ]
+  },
+  {
+   "path": "ring",
+   "consumers": 4,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 24542.1,
+    "records_s": 5851.3,
+    "cpu_s_per_gb_delivered": 0.0931,
+    "producer_cpu_percent": 59.4
+   },
+   "runs": [
+    {
+     "secs": 0.3418,
+     "producer_cpu_s": 0.2031,
+     "consumers_cpu_s": 0.5781
+    },
+    {
+     "secs": 0.3423,
+     "producer_cpu_s": 0.1406,
+     "consumers_cpu_s": 0.75
+    },
+    {
+     "secs": 0.3412,
+     "producer_cpu_s": 0.2031,
+     "consumers_cpu_s": 0.5156
+    }
+   ]
+  },
+  {
+   "path": "ring-lossless",
+   "consumers": 1,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 44137.2,
+    "records_s": 42092.5,
+    "cpu_s_per_gb_delivered": 0.0447,
+    "producer_cpu_percent": 98.7
+   },
+   "runs": [
+    {
+     "secs": 0.0475,
+     "producer_cpu_s": 0.0469,
+     "consumers_cpu_s": 0.0469
+    },
+    {
+     "secs": 0.047,
+     "producer_cpu_s": 0.0469,
+     "consumers_cpu_s": 0.0469
+    },
+    {
+     "secs": 0.0477,
+     "producer_cpu_s": 0.0469,
+     "consumers_cpu_s": 0.0312
+    }
+   ]
+  },
+  {
+   "path": "ring-lossless",
+   "consumers": 2,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 20455.6,
+    "records_s": 9754.0,
+    "cpu_s_per_gb_delivered": 0.082,
+    "producer_cpu_percent": 99.0
+   },
+   "runs": [
+    {
+     "secs": 0.205,
+     "producer_cpu_s": 0.2031,
+     "consumers_cpu_s": 0.1406
+    },
+    {
+     "secs": 0.2051,
+     "producer_cpu_s": 0.2031,
+     "consumers_cpu_s": 0.1562
+    },
+    {
+     "secs": 0.1558,
+     "producer_cpu_s": 0.1406,
+     "consumers_cpu_s": 0.1406
+    }
+   ]
+  },
+  {
+   "path": "ring-lossless",
+   "consumers": 4,
+   "status": "ok",
+   "median": {
+    "delivered_mb_s": 34213.9,
+    "records_s": 8157.2,
+    "cpu_s_per_gb_delivered": 0.0391,
+    "producer_cpu_percent": 77.4
+   },
+   "runs": [
+    {
+     "secs": 0.2455,
+     "producer_cpu_s": 0.1875,
+     "consumers_cpu_s": 0.2031
+    },
+    {
+     "secs": 0.2422,
+     "producer_cpu_s": 0.1875,
+     "consumers_cpu_s": 0.125
+    },
+    {
+     "secs": 0.2452,
+     "producer_cpu_s": 0.2031,
+     "consumers_cpu_s": 0.125
+    }
+   ]
+  }
+ ],
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47698831699"
+}
