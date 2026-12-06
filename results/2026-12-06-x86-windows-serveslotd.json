@@ -1,0 +1,27 @@
+{
+ "step": "faz-3/02d",
+ "machine": {
+  "system": "Windows Server 2025 (10.0.26100), GitHub Actions windows-2025",
+  "arch": "AMD64",
+  "cpus": 4,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+ },
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47651204307",
+ "commit": "46a0b88",
+ "tests": {
+  "serveslot-proto": {"passed": 10, "failed": 0},
+  "serveslot-sdk": {"passed": 12, "failed": 0},
+  "serveslot-core --lib": {"passed": 38, "failed": 0},
+  "serveslot-core tests/bus": {"passed": 2, "failed": 0},
+  "serveslot-core tests/devices": {"passed": 3, "failed": 0, "note": "fake I2C/GPIO and a missing device; pty serial and uid tests are Unix-only"},
+  "serveslot-core tests/fuzz": {"passed": 1, "failed": 0},
+  "serveslotd tests/smoke": {"passed": 3, "failed": 0, "cases": ["source -> sink chain; taskkill of the source restarts only it", "line hook gets lines of a restarted and an added plugin", "cli check and --version"]},
+  "serveslot tests/embedded": {"passed": 3, "failed": 0, "cases": ["demo app keeps running while its plugin crashes", "host reports crash and restart, stops plugins on drop", "C ABI round trip (in-process)"]}
+ },
+ "unix_only_until": {
+  "core tests/sandbox": "faz-3/04",
+  "core tests/limits": "faz-3/05",
+  "core tests/sdks, embedded c_program_uses_the_abi": "faz-3/05b",
+  "serveslotd tests/package, tests/runtime_update": "faz-3/06"
+ }
+}
