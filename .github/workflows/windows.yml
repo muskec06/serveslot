@@ -23,9 +23,9 @@ jobs:
       - name: Test (crates ported to Windows)
         shell: bash
         run: cargo test -p serveslot-proto -p serveslot-sdk -- --nocapture
-      - name: Test runtime (core, serveslotd, embedded)
+      - name: Test runtime (core, serveslotd, embedded, large records)
         shell: bash
-        run: cargo test --no-fail-fast -p serveslot-core -p serveslotd -p serveslot -- --nocapture
+        run: cargo test --no-fail-fast -p serveslot-core -p serveslotd -p serveslot -p serveslot-stage -- --nocapture
       - name: Build probe (each crate, errors as annotations)
         if: always()
         continue-on-error: true

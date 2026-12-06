@@ -3,6 +3,7 @@
 //! sink, all over the shared-memory bus. The C and Python plugins use the
 //! single-file SDKs in `sdk/`. The test is
 //! skipped (with a message) when `cc` or `python3` is missing.
+#![cfg(unix)] // C and Python SDKs on Windows: faz-3/05b
 
 use std::fs;
 use std::path::{Path, PathBuf};

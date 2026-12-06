@@ -16,6 +16,8 @@ mod sys;
 
 pub use client::Client;
 pub use devices::{DeviceInfo, Gpio, I2c, Serial};
+#[cfg(windows)]
+pub use ring::Events;
 pub use ring::{release_cursor, Publisher, Subscriber, TopicInfo};
 pub use serveslot_proto::msg::{Backend, DeviceKind};
 pub use serveslot_proto::PROTOCOL_VERSION;

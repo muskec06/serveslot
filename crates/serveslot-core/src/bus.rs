@@ -25,6 +25,10 @@ pub struct Topic {
     ring: OwnedFd,
     ring_ro: OwnedFd,
     signal: OwnedFd,
+    /// Windows: wake-up events of the notify and release words, granted
+    /// with the ring (faz-3/03).
+    #[cfg(windows)]
+    events: [OwnedFd; 2],
 }
 
 fn round_to_page(v: usize) -> u64 {
@@ -101,7 +105,18 @@ impl Topic {
             ring,
             ring_ro,
             signal,
+            #[cfg(windows)]
+            events: [
+                serveslot_proto::platform::event()?,
+                serveslot_proto::platform::event()?,
+            ],
         })
+    }
+
+    /// Windows: the notify and release events (sent after the signal page).
+    #[cfg(windows)]
+    pub fn event_fds(&self) -> [BorrowedFd<'_>; 2] {
+        [self.events[0].as_fd(), self.events[1].as_fd()]
     }
 
     /// Writable ring fd (publisher).
@@ -122,7 +137,13 @@ impl Topic {
     /// publisher does not wait for a subscriber that is gone.
     pub fn release_cursor(&self, plugin: &str) -> io::Result<()> {
         match self.cursors.get(plugin) {
-            Some(&i) => serveslot_sdk::release_cursor(&self.signal, self.signal_len, i),
+            Some(&i) => {
+                serveslot_sdk::release_cursor(&self.signal, self.signal_len, i)?;
+                // Our mapping of the release word has no event registered.
+                #[cfg(windows)]
+                serveslot_proto::platform::set_event(self.events[1].as_fd());
+                Ok(())
+            }
             None => Ok(()),
         }
     }

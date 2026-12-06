@@ -120,12 +120,18 @@ impl Client {
     }
 
     pub fn publisher(&self, topic: &str) -> io::Result<Publisher> {
-        let (ring, signal, info) = self.open(Kind::Publish, topic)?;
+        let (ring, signal, info, _events) = self.open(Kind::Publish, topic)?;
+        #[cfg(windows)]
+        return Publisher::from_handles(ring, signal, _events, info);
+        #[cfg(unix)]
         Publisher::from_fds(ring, signal, info)
     }
 
     pub fn subscriber(&self, topic: &str) -> io::Result<Subscriber> {
-        let (ring, signal, info) = self.open(Kind::Subscribe, topic)?;
+        let (ring, signal, info, _events) = self.open(Kind::Subscribe, topic)?;
+        #[cfg(windows)]
+        return Subscriber::from_handles(ring, signal, _events, info);
+        #[cfg(unix)]
         Subscriber::from_fds(ring, signal, info)
     }
 
@@ -150,7 +156,9 @@ impl Client {
         }
     }
 
-    fn open(&self, kind: Kind, topic: &str) -> io::Result<(OwnedFd, OwnedFd, TopicInfo)> {
+    /// The topic's ring, signal page and info; on Windows also its two
+    /// wake-up events (the runtime sends them after the signal page).
+    fn open(&self, kind: Kind, topic: &str) -> io::Result<(OwnedFd, OwnedFd, TopicInfo, Events)> {
         wire::send(
             &self.sock,
             &Msg::Open {
@@ -170,9 +178,13 @@ impl Client {
                     ..
                 },
                 fds,
-            ) if fds.len() == 2 => {
+            ) if fds.len() == GRANTED_HANDLES => {
                 let mut fds = fds.into_iter();
                 let (ring, signal) = (fds.next().unwrap(), fds.next().unwrap());
+                #[cfg(windows)]
+                let events = [fds.next().unwrap(), fds.next().unwrap()];
+                #[cfg(unix)]
+                let events = ();
                 let info = TopicInfo {
                     record_size,
                     capacity,
@@ -181,12 +193,24 @@ impl Client {
                     ..TopicInfo::default()
                 }
                 .with_flow(flow);
-                Ok((ring, signal, info))
+                Ok((ring, signal, info, events))
             }
             (other, _) => Err(unexpected(other)),
         }
     }
 }
+
+/// Handles in a `Granted` reply: ring and signal page, plus the notify and
+/// release events on Windows.
+#[cfg(unix)]
+const GRANTED_HANDLES: usize = 2;
+#[cfg(windows)]
+const GRANTED_HANDLES: usize = 4;
+
+#[cfg(unix)]
+type Events = ();
+#[cfg(windows)]
+type Events = crate::ring::Events;
 
 fn request_reply(sock: &OwnedFd) -> io::Result<(Msg, Vec<OwnedFd>)> {
     wire::recv(sock)?.ok_or_else(|| io::Error::new(io::ErrorKind::UnexpectedEof, "runtime closed"))

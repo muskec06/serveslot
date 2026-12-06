@@ -18,7 +18,6 @@
 //! (memory is measured while everything runs).
 
 use std::io::{self, Read, Write};
-use std::os::unix::net::{UnixListener, UnixStream};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Bus topic unless `--topic` names another.
@@ -38,27 +37,87 @@ fn now_ns() -> u64 {
         .as_nanos() as u64
 }
 
+use sock::Sock;
+
 enum Out {
     Bus(serveslot_sdk::Publisher),
-    Sock(UnixStream),
+    Sock(Sock),
 }
 
 enum In {
     Bus(serveslot_sdk::Subscriber),
-    Sock(UnixStream),
+    Sock(Sock),
 }
 
-/// `SERVESLOT_BENCH_SOCKBUF=<bytes>`: send/receive buffer size of the
-/// socket mode (comparisons on macOS, whose default is 8 KiB; D-031).
-fn sockbuf(s: UnixStream) -> io::Result<UnixStream> {
-    if let Some(n) = std::env::var("SERVESLOT_BENCH_SOCKBUF")
-        .ok()
-        .and_then(|v| v.parse().ok())
-    {
-        rustix::net::sockopt::set_socket_send_buffer_size(&s, n)?;
-        rustix::net::sockopt::set_socket_recv_buffer_size(&s, n)?;
+/// Socket mode (the container side of the Docker comparison): Unix stream
+/// sockets.
+#[cfg(unix)]
+mod sock {
+    use std::io;
+    use std::os::unix::net::{UnixListener, UnixStream};
+
+    pub type Sock = UnixStream;
+
+    /// `SERVESLOT_BENCH_SOCKBUF=<bytes>`: send/receive buffer size of the
+    /// socket mode (comparisons on macOS, whose default is 8 KiB; D-031).
+    fn sockbuf(s: UnixStream) -> io::Result<UnixStream> {
+        if let Some(n) = std::env::var("SERVESLOT_BENCH_SOCKBUF")
+            .ok()
+            .and_then(|v| v.parse().ok())
+        {
+            rustix::net::sockopt::set_socket_send_buffer_size(&s, n)?;
+            rustix::net::sockopt::set_socket_recv_buffer_size(&s, n)?;
+        }
+        Ok(s)
     }
-    Ok(s)
+
+    pub fn connect(path: &str) -> io::Result<Sock> {
+        sockbuf(UnixStream::connect(path)?)
+    }
+
+    pub fn accept(path: &str) -> io::Result<Sock> {
+        let _ = std::fs::remove_file(path);
+        let l = UnixListener::bind(path)?;
+        sockbuf(l.accept()?.0)
+    }
+}
+
+/// Windows: no socket mode yet (the Windows comparison is faz-3/07).
+#[cfg(windows)]
+mod sock {
+    use std::io;
+
+    pub enum Sock {}
+
+    impl io::Read for Sock {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            match *self {}
+        }
+    }
+
+    impl io::Write for Sock {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            match *self {}
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            match *self {}
+        }
+    }
+
+    fn unsupported() -> io::Error {
+        io::Error::new(
+            io::ErrorKind::Unsupported,
+            "socket mode is not available on Windows yet",
+        )
+    }
+
+    pub fn connect(_path: &str) -> io::Result<Sock> {
+        Err(unsupported())
+    }
+
+    pub fn accept(_path: &str) -> io::Result<Sock> {
+        Err(unsupported())
+    }
 }
 
 fn src(size: usize, interval: Duration, socket: Option<&str>, topic: &str) -> io::Result<()> {
@@ -67,8 +126,9 @@ fn src(size: usize, interval: Duration, socket: Option<&str>, topic: &str) -> io
             // The sink container may start later: retry for 60 s.
             let end = Instant::now() + Duration::from_secs(60);
             loop {
-                match UnixStream::connect(p) {
-                    Ok(s) => break Out::Sock(sockbuf(s)?),
+                match sock::connect(p) {
+                    Ok(s) => break Out::Sock(s),
+                    Err(e) if e.kind() == io::ErrorKind::Unsupported => return Err(e),
                     Err(e) if Instant::now() > end => return Err(e),
                     Err(_) => std::thread::sleep(Duration::from_millis(5)),
                 }
@@ -104,11 +164,7 @@ fn src(size: usize, interval: Duration, socket: Option<&str>, topic: &str) -> io
 
 fn sink(size: usize, n: usize, result: &str, socket: Option<&str>, topic: &str) -> io::Result<()> {
     let mut input = match socket {
-        Some(p) => {
-            let _ = std::fs::remove_file(p);
-            let l = UnixListener::bind(p)?;
-            In::Sock(sockbuf(l.accept()?.0)?)
-        }
+        Some(p) => In::Sock(sock::accept(p)?),
         None => In::Bus(serveslot_sdk::Client::from_env()?.subscriber(topic)?),
     };
     // --copy: copy each record out before reading it, even when it could

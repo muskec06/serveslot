@@ -3,15 +3,18 @@
 //! sections as shared memory, and handles duplicated into the receiving
 //! process instead of `SCM_RIGHTS`.
 //!
-//! [`wait`]/[`wake_all`] poll for now (faz-3/03 replaces them with event
-//! objects): `WaitOnAddress` only works between threads of one process.
+//! [`wait`]/[`wake_all`] use event objects (faz-3/03, D-036):
+//! `WaitOnAddress` only works between threads of one process. The runtime
+//! creates two manual-reset events per topic and grants them with the
+//! ring; each process registers its handles for the word they belong to
+//! ([`register_waker`]). A word without an event falls back to polling.
 
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::io;
 use std::os::windows::io::{AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle, RawHandle};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::{
@@ -29,7 +32,9 @@ use windows_sys::Win32::System::Pipes::{
     NAMED_PIPE_MODE, PIPE_READMODE_BYTE, PIPE_READMODE_MESSAGE, PIPE_REJECT_REMOTE_CLIENTS,
     PIPE_TYPE_BYTE, PIPE_TYPE_MESSAGE, PIPE_WAIT,
 };
-use windows_sys::Win32::System::Threading::GetCurrentProcess;
+use windows_sys::Win32::System::Threading::{
+    CreateEventW, GetCurrentProcess, ResetEvent, SetEvent, WaitForSingleObject,
+};
 
 use crate::os::{BorrowedFd, OwnedFd};
 
@@ -280,10 +285,93 @@ pub fn shared_memory_ro(name: &str, len: u64) -> io::Result<(OwnedFd, OwnedFd)> 
     Ok((rw, owned(ro, std::ptr::null_mut())?))
 }
 
+/// Longest single sleep on an event. A waiter resets the event before it
+/// re-checks its word, so another waiter on the same word can clear a wake
+/// meant for both in a window of a few instructions; the slice bounds the
+/// delay that race can cause (D-036). Callers re-check their state anyway.
+const WAIT_SLICE: Duration = Duration::from_millis(2);
+
+/// A manual-reset, unnamed, non-inheritable event: a wake-up for one word
+/// of a topic's signal page, granted to plugins like any other handle.
+#[allow(unsafe_code)]
+pub fn event() -> io::Result<OwnedFd> {
+    // SAFETY: FFI boundary; no attributes, manual reset, not signaled, no name.
+    let h = unsafe { CreateEventW(std::ptr::null(), 1, 0, std::ptr::null()) };
+    owned(h, std::ptr::null_mut())
+}
+
+/// Signals an event made by [`event`] directly (for a waker that has no
+/// mapping of the word, e.g. the runtime freeing a cursor).
+#[allow(unsafe_code)]
+pub fn set_event(e: BorrowedFd<'_>) {
+    // SAFETY: FFI boundary; `e` is a valid event handle.
+    unsafe { SetEvent(e.as_raw_handle() as HANDLE) };
+}
+
+type Wakers = RwLock<HashMap<usize, Arc<OwnedHandle>>>;
+
+fn wakers() -> &'static Wakers {
+    static W: std::sync::OnceLock<Wakers> = std::sync::OnceLock::new();
+    W.get_or_init(Default::default)
+}
+
+/// From now on [`wait`] and [`wake_all`] on `word` (an address in this
+/// process's mapping) use `event`. Call [`unregister_waker`] before the
+/// mapping goes away.
+pub fn register_waker(word: &AtomicU32, event: OwnedFd) {
+    wakers()
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(word as *const AtomicU32 as usize, Arc::new(event));
+}
+
+pub fn unregister_waker(word: &AtomicU32) {
+    wakers()
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&(word as *const AtomicU32 as usize));
+}
+
+fn waker(word: &AtomicU32) -> Option<Arc<OwnedHandle>> {
+    wakers()
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&(word as *const AtomicU32 as usize))
+        .cloned()
+}
+
 /// Blocks while `word` holds `expected`, at most `timeout` (no limit with
 /// `None`). Spurious wake-ups are possible: callers re-check their state.
-/// Polls with short sleeps until faz-3/03.
+#[allow(unsafe_code)]
 pub fn wait(word: &AtomicU32, expected: u32, timeout: Option<Duration>) {
+    let Some(ev) = waker(word) else {
+        return poll(word, expected, timeout);
+    };
+    let h = ev.as_raw_handle() as HANDLE;
+    // Clear an old wake first, then look: a wake after this point leaves
+    // the event set, a wake before it is visible in the word.
+    // SAFETY: FFI boundary; `h` stays valid while `ev` lives.
+    unsafe { ResetEvent(h) };
+    if word.load(Ordering::SeqCst) != expected {
+        return;
+    }
+    let slice = timeout.map_or(WAIT_SLICE, |t| t.min(WAIT_SLICE));
+    // SAFETY: as above.
+    unsafe { WaitForSingleObject(h, slice.as_millis().max(1) as u32) };
+}
+
+/// Wakes every process waiting on `word` (through its event).
+#[allow(unsafe_code)]
+pub fn wake_all(word: &AtomicU32) {
+    if let Some(ev) = waker(word) {
+        // SAFETY: FFI boundary; the handle stays valid while `ev` lives.
+        unsafe { SetEvent(ev.as_raw_handle() as HANDLE) };
+    }
+}
+
+/// Words without an event (e.g. memory a test or benchmark set up itself):
+/// spin briefly, then sleep in short steps.
+fn poll(word: &AtomicU32, expected: u32, timeout: Option<Duration>) {
     let end = timeout.map(|t| Instant::now() + t);
     let mut spins = 0u32;
     while word.load(Ordering::Acquire) == expected {
@@ -301,10 +389,6 @@ pub fn wait(word: &AtomicU32, expected: u32, timeout: Option<Duration>) {
         }
     }
 }
-
-/// Wakes every process waiting on `word`. Waiters poll until faz-3/03, so
-/// there is nothing to signal.
-pub fn wake_all(_word: &AtomicU32) {}
 
 #[cfg(test)]
 mod tests {
@@ -361,6 +445,35 @@ mod tests {
         wait(&w, 1, Some(Duration::from_millis(5)));
         assert!(t.elapsed() >= Duration::from_millis(5));
         wait(&w, 0, None);
+    }
+
+    /// A registered word: a waiter blocked on its event wakes on
+    /// `wake_all` from another thread (through a second handle of the
+    /// event, as a plugin holds its own duplicate).
+    #[test]
+    fn registered_word_wakes_through_its_event() {
+        let ev = event().unwrap();
+        let w: &'static AtomicU32 = Box::leak(Box::new(AtomicU32::new(0)));
+        register_waker(w, ev.try_clone().unwrap());
+        let waiter = std::thread::spawn(move || {
+            let t = Instant::now();
+            while w.load(Ordering::SeqCst) == 0 {
+                wait(w, 0, Some(Duration::from_secs(5)));
+            }
+            t.elapsed()
+        });
+        std::thread::sleep(Duration::from_millis(20));
+        w.store(1, Ordering::SeqCst);
+        wake_all(w);
+        let took = waiter.join().unwrap();
+        assert!(took < Duration::from_secs(1), "{took:?}");
+        // The event itself is set (another process would see it).
+        // SAFETY: FFI boundary; valid event handle.
+        #[allow(unsafe_code)]
+        let r = unsafe { WaitForSingleObject(ev.as_raw_handle() as HANDLE, 0) };
+        assert_eq!(r, windows_sys::Win32::Foundation::WAIT_OBJECT_0);
+        unregister_waker(w);
+        assert!(waker(w).is_none());
     }
 
     const CHILD_ENV: &str = "SERVESLOT_PROTO_TEST_CHILD";

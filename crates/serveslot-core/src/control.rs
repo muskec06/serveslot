@@ -195,7 +195,10 @@ fn serve_on(sock: &OwnedFd, grants: Grants, bus: Arc<Bus>, devices: Vec<Opened>)
                 signal_len: t.signal_len,
                 flow,
             },
+            #[cfg(unix)]
             &[ring, t.signal_fd()],
+            #[cfg(windows)]
+            &[ring, t.signal_fd(), t.event_fds()[0], t.event_fds()[1]],
         )?;
     }
     Ok(())
@@ -363,7 +366,7 @@ mod tests {
         let (m, fds) = wire::recv(&plugin).unwrap().unwrap();
         // No flow field: a protocol 3 decoder rejects trailing bytes.
         assert!(matches!(m, Msg::Granted { flow: None, .. }), "{m:?}");
-        assert_eq!(fds.len(), 2);
+        assert_eq!(fds.len(), if cfg!(windows) { 4 } else { 2 });
         drop(plugin);
         h.join().unwrap().unwrap();
     }

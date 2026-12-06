@@ -87,6 +87,16 @@ struct TopicFds {
     ring_ro: OwnedFd,
     signal: OwnedFd,
     info: TopicInfo,
+    /// Windows: the topic's wake-up events.
+    #[cfg(windows)]
+    events: [OwnedFd; 2],
+}
+
+impl TopicFds {
+    #[cfg(windows)]
+    fn events(&self) -> io::Result<serveslot_sdk::Events> {
+        Ok([self.events[0].try_clone()?, self.events[1].try_clone()?])
+    }
 }
 
 /// A running embedded plugin host. Dropping it stops every plugin.
@@ -141,6 +151,11 @@ impl Host {
                         ring: t.ring_fd().try_clone_to_owned()?,
                         ring_ro: t.ring_ro_fd().try_clone_to_owned()?,
                         signal: t.signal_fd().try_clone_to_owned()?,
+                        #[cfg(windows)]
+                        events: [
+                            t.event_fds()[0].try_clone_to_owned()?,
+                            t.event_fds()[1].try_clone_to_owned()?,
+                        ],
                         info: TopicInfo {
                             record_size: t.record_size,
                             capacity: t.capacity,
@@ -246,12 +261,28 @@ impl Host {
                 format!("{topic} already has a publisher"),
             ));
         }
+        #[cfg(windows)]
+        return Publisher::from_handles(
+            t.ring.try_clone()?,
+            t.signal.try_clone()?,
+            t.events()?,
+            t.info,
+        );
+        #[cfg(unix)]
         Publisher::from_fds(t.ring.try_clone()?, t.signal.try_clone()?, t.info)
     }
 
     /// Reads a topic (read-only mapping); starts at the newest record.
     pub fn subscriber(&self, topic: &str) -> io::Result<Subscriber> {
         let t = self.topic(topic)?;
+        #[cfg(windows)]
+        return Subscriber::from_handles(
+            t.ring_ro.try_clone()?,
+            t.signal.try_clone()?,
+            t.events()?,
+            t.info,
+        );
+        #[cfg(unix)]
         Subscriber::from_fds(t.ring_ro.try_clone()?, t.signal.try_clone()?, t.info)
     }
 

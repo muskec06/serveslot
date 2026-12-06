@@ -69,10 +69,29 @@ impl TopicInfo {
     }
 }
 
+/// Windows: the topic's wake-up events (for the notify and the release
+/// word), granted with the ring and signal page (faz-3/03, D-036).
+#[cfg(windows)]
+pub type Events = [OwnedFd; 2];
+
 struct Shared {
     info: TopicInfo,
     ring: Mapping,
     signal: Mapping,
+    /// Windows: events registered for this mapping's words.
+    #[cfg(windows)]
+    events: bool,
+}
+
+#[cfg(windows)]
+impl Drop for Shared {
+    /// Unregisters the words before the mapping (their address) goes away.
+    fn drop(&mut self) {
+        if self.events {
+            platform::unregister_waker(self.notify());
+            platform::unregister_waker(self.release());
+        }
+    }
 }
 
 impl Shared {
@@ -80,7 +99,22 @@ impl Shared {
         info.check()?;
         let ring = Mapping::new(&ring, info.ring_len as usize, writable)?;
         let signal = Mapping::new(&signal, info.signal_len as usize, true)?;
-        Ok(Self { info, ring, signal })
+        Ok(Self {
+            info,
+            ring,
+            signal,
+            #[cfg(windows)]
+            events: false,
+        })
+    }
+
+    #[cfg(windows)]
+    fn with_events(mut self, events: Events) -> Self {
+        let [notify, release] = events;
+        platform::register_waker(self.notify(), notify);
+        platform::register_waker(self.release(), release);
+        self.events = true;
+        self
     }
 
     fn write_seq(&self) -> &AtomicU64 {
@@ -152,12 +186,30 @@ pub struct Publisher {
 impl Publisher {
     /// Maps a topic from the fds the runtime granted.
     pub fn from_fds(ring: OwnedFd, signal: OwnedFd, info: TopicInfo) -> io::Result<Self> {
-        Ok(Self {
-            s: Shared::new(ring, signal, info, true)?,
+        Ok(Self::from_shared(Shared::new(ring, signal, info, true)?))
+    }
+
+    /// Windows: [`from_fds`](Self::from_fds) with the topic's wake-up
+    /// events; without them waits poll.
+    #[cfg(windows)]
+    pub fn from_handles(
+        ring: OwnedFd,
+        signal: OwnedFd,
+        events: Events,
+        info: TopicInfo,
+    ) -> io::Result<Self> {
+        Ok(Self::from_shared(
+            Shared::new(ring, signal, info, true)?.with_events(events),
+        ))
+    }
+
+    fn from_shared(s: Shared) -> Self {
+        Self {
+            s,
             limit: 0,
             joins_seen: 0,
             send_timeout: None,
-        })
+        }
     }
 
     pub fn record_size(&self) -> usize {
@@ -285,7 +337,25 @@ impl Subscriber {
     /// With a cursor on a lossless topic, the publisher waits for this
     /// subscriber from now on.
     pub fn from_fds(ring: OwnedFd, signal: OwnedFd, info: TopicInfo) -> io::Result<Self> {
-        let s = Shared::new(ring, signal, info, false)?;
+        Ok(Self::from_shared(Shared::new(ring, signal, info, false)?))
+    }
+
+    /// Windows: [`from_fds`](Self::from_fds) with the topic's wake-up
+    /// events; without them waits poll.
+    #[cfg(windows)]
+    pub fn from_handles(
+        ring: OwnedFd,
+        signal: OwnedFd,
+        events: Events,
+        info: TopicInfo,
+    ) -> io::Result<Self> {
+        Ok(Self::from_shared(
+            Shared::new(ring, signal, info, false)?.with_events(events),
+        ))
+    }
+
+    fn from_shared(s: Shared) -> Self {
+        let info = s.info;
         let cursor = info.cursor.filter(|_| info.lossless).map(|c| c as usize);
         let mut next = s.write_seq().load(Ordering::SeqCst);
         if let Some(c) = cursor {
@@ -298,13 +368,13 @@ impl Subscriber {
             s.cursor(c).store(next.wrapping_add(1), Ordering::SeqCst);
             wake_publisher(&s.signal);
         }
-        Ok(Self {
+        Self {
             s,
             next,
             lost: 0,
             cursor,
             scratch: Vec::new(),
-        })
+        }
     }
 
     pub fn record_size(&self) -> usize {
