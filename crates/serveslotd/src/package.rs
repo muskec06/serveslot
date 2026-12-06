@@ -10,9 +10,15 @@ use serveslot_core::sign::{self, Signer, Trust};
 
 /// Where `install` puts slots unless `--root` says otherwise; `serveslotd
 /// run` is pointed at the same folder by packaging/serveslotd.service.
+#[cfg(unix)]
 pub const DEFAULT_ROOT: &str = "/var/lib/serveslot/slots";
+#[cfg(windows)]
+pub const DEFAULT_ROOT: &str = r"C:\ProgramData\Serveslot\slots";
 /// Public keys trusted by `install` / `unpack` unless `--trust` says otherwise.
+#[cfg(unix)]
 pub const DEFAULT_TRUST_DIR: &str = "/etc/serveslot/trusted";
+#[cfg(windows)]
+pub const DEFAULT_TRUST_DIR: &str = r"C:\ProgramData\Serveslot\trusted";
 
 pub const USAGE: &str = "       serveslotd keygen <name> [--comment <text>]   (writes <name>.key and <name>.pub)\n       serveslotd pack <plugin-folder> -o <file.slot> [--bin <executable>]... [--sign <name.key>]\n       serveslotd inspect <file.slot>\n       serveslotd unpack <file.slot> <new-folder> [--arch <arch>] [--trust <dir> | --allow-unsigned]\n       serveslotd install <file.slot> [--root <slots-folder>] [--trust <dir> | --allow-unsigned]";
 

@@ -27,11 +27,7 @@ use crate::install::{self, CURRENT, PREVIOUS};
 pub const NAME: &str = "serveslotd";
 const TRIAL: &str = "trial";
 
-fn read_link(dir: &Path, name: &str) -> Option<String> {
-    fs::read_link(dir.join(name))
-        .ok()
-        .and_then(|t| t.to_str().map(str::to_string))
-}
+use install::read_link;
 
 /// What the caller must do after [`Runtime::start`] or [`Runtime::poll`].
 #[derive(Debug, PartialEq)]

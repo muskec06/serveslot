@@ -11,8 +11,10 @@ actions, then checks: the SCM runs it, plugins running, plugin lines in the
 Application event log under their name, a crashing plugin restarted,
 taskkill /F of one plugin restarts only it, taskkill /F of serveslotd is
 restarted by the SCM and leaves no plugin of the old process behind, a
-second start of the service binary outside the SCM is refused, sc stop
-stops everything. Packages and the runtime's own update: faz-3/06b.
+second start of the service binary outside the SCM is refused, signed
+packages installed under the running service and a crashing version rolled
+back, an untrusted signer refused (faz-3/06b), sc stop stops everything.
+The runtime's own update: faz-3/06c.
 """
 
 import argparse
@@ -85,6 +87,37 @@ def plugin_pid(log, name, after=0):
 def events(source):
     q = f"*[System[Provider[@Name='{source}']]]"
     return run("wevtutil", "qe", "Application", f"/q:{q}", "/c:2000", "/rd:true", "/f:xml", check=False)
+
+
+def wait_file(path, needle, secs):
+    end = time.time() + secs
+    text = ""
+    while time.time() < end:
+        text = read(path)
+        if needle(text):
+            break
+        time.sleep(0.2)
+    return text
+
+
+def pointer(slot_dir, name="current"):
+    """Version a slot pointer names (a file on Windows, D-041)."""
+    return read(os.path.join(slot_dir, name)).strip()
+
+
+def packages(sd, stage, tmp):
+    """Key pair and two signed versions of plugin "pkg" (2 crashes at start)."""
+    run(sd, "keygen", os.path.join(tmp, "release"))
+    out = []
+    for version, args in (("1", '["ticker", "300"]'), ("2", '["crash", "100"]')):
+        d = os.path.join(tmp, f"pkg-{version}")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "slot.toml"), "w") as f:
+            f.write(f'name = "pkg"\nversion = "{version}"\nexec = "serveslot-stage.exe"\nargs = {args}\n')
+        pkg = os.path.join(tmp, f"pkg-{version}.slot")
+        run(sd, "pack", d, "-o", pkg, "--bin", stage, "--sign", os.path.join(tmp, "release.key"))
+        out.append(pkg)
+    return out
 
 
 def slot(slots, name, exe, args):
@@ -162,6 +195,32 @@ def main():
         checks["no plugin of the killed runtime left running"] = (
             newt is not None and newt not in old and not info["old_plugins_alive"])
 
+        # Signed packages (06b): v1 runs, crashing v2 rolled back, untrusted refused.
+        trusted, pkgtmp = os.path.join(BASE, "trusted"), os.path.join(BASE, "pkg")
+        os.makedirs(trusted)
+        os.makedirs(pkgtmp)
+        pkgs = packages(exe, stage, pkgtmp)
+        shutil.copy(os.path.join(pkgtmp, "release.pub"), trusted)
+        info["install_1"] = run(exe, "install", pkgs[0], "--root", slots, "--trust", trusted, check=False)
+        pkglog = os.path.join(state, "pkg", "plugin.log")
+        checks["package: signed v1 installed and running"] = (
+            "installed" in info["install_1"] and "tick 1" in wait_file(pkglog, lambda t: "tick 1" in t, 20))
+        info["install_2"] = run(exe, "install", pkgs[1], "--root", slots, "--trust", trusted, check=False)
+        upd = wait_file(os.path.join(slots, "pkg", "update.json"), lambda t: "rolled_back" in t, 40)
+        info["update_json"] = upd
+        info["pkg_current"] = pointer(os.path.join(slots, "pkg"))
+        checks["package: crashing v2 rolled back to v1"] = (
+            "rolled_back" in upd and info["pkg_current"] == "1"
+            and not os.path.exists(os.path.join(slots, "pkg", "2")))
+        other = os.path.join(BASE, "other-keys")
+        os.makedirs(other)
+        run(exe, "keygen", os.path.join(other, "other"))
+        os.remove(os.path.join(other, "other.key"))
+        r = subprocess.run([exe, "install", pkgs[0], "--root", slots, "--trust", other],
+                           capture_output=True, text=True)
+        info["untrusted"] = (r.returncode, r.stderr.strip()[-200:])
+        checks["package: untrusted signer refused"] = r.returncode != 0
+
         # sc stop: plugins stopped, service STOPPED, no plugin process left.
         cur = [plugin_pid(log, "ticker"), plugin_pid(log, "beat")]
         run("sc.exe", "stop", NAME)
@@ -181,7 +240,7 @@ def main():
 
     passed = all(checks.values())
     result = {
-        "step": "faz-3/06a",
+        "step": "faz-3/06b",
         "date": time.strftime("%Y-%m-%d"),
         "machine": {"system": f"Windows {platform.version()}", "arch": platform.machine(),
                     "cpus": os.cpu_count(), "runner": os.environ.get("RUNNER_NAME", "local")},

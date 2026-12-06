@@ -78,18 +78,39 @@ pub fn sync_dir(dir: &Path) -> io::Result<()> {
     }
 }
 
-/// A symbolic link `link` -> `target` (a folder name next to it). On
-/// Windows this needs the symlink privilege (administrators, services, or
-/// developer mode); slots on Windows are revisited with the service step.
-pub fn symlink(target: &str, link: &Path) -> io::Result<()> {
+/// Writes a slot pointer (`current`, `previous`) at `link` naming `target`,
+/// a folder next to it. Unix: a symbolic link. Windows: a small file
+/// holding the name (symbolic links need a privilege there; D-041).
+/// Callers write it under a temporary name and rename it over the old one.
+pub fn write_pointer(target: &str, link: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
         std::os::unix::fs::symlink(target, link)
     }
     #[cfg(windows)]
     {
-        std::os::windows::fs::symlink_dir(target, link)
+        use std::io::Write;
+        let mut f = std::fs::File::create(link)?;
+        f.write_all(target.as_bytes())?;
+        f.sync_all()
     }
+}
+
+/// The folder name a slot pointer written by [`write_pointer`] names. On
+/// Windows a symbolic link (made by hand) is read as well.
+pub fn read_pointer(link: &Path) -> Option<String> {
+    #[cfg(windows)]
+    {
+        let meta = std::fs::symlink_metadata(link).ok()?;
+        if meta.is_file() {
+            let t = std::fs::read_to_string(link).ok()?;
+            let t = t.trim();
+            return (!t.is_empty()).then(|| t.to_string());
+        }
+    }
+    std::fs::read_link(link)
+        .ok()
+        .and_then(|t| t.to_str().map(str::to_string))
 }
 
 /// Test hook: ends this process at once, as a crash would (SIGKILL on

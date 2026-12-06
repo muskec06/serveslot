@@ -1,8 +1,8 @@
 //! Signed packages and automatic rollback through the `serveslotd` binary
 //! (faz-1/06a): keygen, pack (signed), inspect, install into a slots root
 //! watched by a running `serveslotd run`; a crashing version is rolled back
-//! to the previous one, a healthy one passes probation.
-#![cfg(unix)] // installed slots and the service on Windows: faz-3/06b
+//! to the previous one, a healthy one passes probation. On Windows the
+//! slot pointers are files (D-041).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -62,9 +62,13 @@ fn wait(what: &str, secs: u64, mut f: impl FnMut() -> bool) {
 struct Daemon(Child);
 impl Drop for Daemon {
     fn drop(&mut self) {
+        // Windows: no SIGTERM; the plugins end with serveslotd's job objects.
+        #[cfg(unix)]
         let _ = Command::new("kill")
             .args(["-TERM", &self.0.id().to_string()])
             .status();
+        #[cfg(windows)]
+        let _ = self.0.kill();
         let _ = self.0.wait();
     }
 }
@@ -79,7 +83,10 @@ fn signed_install_and_rollback() {
     fs::create_dir_all(&root).unwrap();
 
     let (ok, text) = cli(&["keygen", d.join("release").to_str().unwrap()]);
-    assert!(ok && text.contains("/etc/serveslot/trusted"), "{text}");
+    assert!(
+        ok && text.contains(serveslotd::package::DEFAULT_TRUST_DIR),
+        "{text}"
+    );
     fs::copy(d.join("release.pub"), d.join("trusted/release.pub")).unwrap();
     let key = d.join("release.key");
     let v1 = pack(&d, "1", SOURCE, &key, "");
@@ -115,11 +122,8 @@ fn signed_install_and_rollback() {
     wait("src running", 10, || logged("src Running"));
 
     let update = || fs::read_to_string(root.join("src/update.json")).unwrap_or_default();
-    let current = || {
-        fs::read_link(root.join("src/current"))
-            .map(|p| p.display().to_string())
-            .unwrap_or_default()
-    };
+    let current =
+        || serveslot_core::install::read_link(&root.join("src"), "current").unwrap_or_default();
     // Version 2 crashes at start (the sink binary without its argument).
     let v2 = pack(&d, "2", SINK, &key, "");
     let (ok, text) = install(&v2, "trusted");

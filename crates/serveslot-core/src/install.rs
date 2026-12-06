@@ -86,17 +86,16 @@ fn check_component(what: &str, s: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn read_link(dir: &Path, name: &str) -> Option<String> {
-    fs::read_link(dir.join(name))
-        .ok()
-        .and_then(|t| t.to_str().map(str::to_string))
+/// The version a slot pointer (`current`, `previous`) of `dir` names.
+pub fn read_link(dir: &Path, name: &str) -> Option<String> {
+    crate::osutil::read_pointer(&dir.join(name))
 }
 
 /// Points `dir/name` at `target` atomically: a new link, renamed over.
 fn swap_link(dir: &Path, name: &str, target: &str) -> Result<(), String> {
     let tmp = dir.join(format!("{name}{NEW_SUFFIX}"));
     let _ = fs::remove_file(&tmp);
-    crate::osutil::symlink(target, &tmp).map_err(|e| err(&tmp, e))?;
+    crate::osutil::write_pointer(target, &tmp).map_err(|e| err(&tmp, e))?;
     fs::rename(&tmp, dir.join(name)).map_err(|e| err(&tmp, e))?;
     sync_dir(dir)
 }

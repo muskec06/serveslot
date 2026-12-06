@@ -20,7 +20,10 @@ use std::path::{Path, PathBuf};
 use ed25519_compact::{KeyPair, PublicKey, Seed, Signature};
 
 pub const SIGNATURE: &str = "SIGNATURE";
+#[cfg(unix)]
 pub const DEFAULT_TRUST_DIR: &str = "/etc/serveslot/trusted";
+#[cfg(windows)]
+pub const DEFAULT_TRUST_DIR: &str = r"C:\ProgramData\Serveslot\trusted";
 const DOMAIN: &[u8] = b"serveslot .slot v1\n";
 const INDEX_DOMAIN: &[u8] = b"serveslot index v1\n";
 const SECRET_TAG: &str = "serveslot-secret-key-v1";
