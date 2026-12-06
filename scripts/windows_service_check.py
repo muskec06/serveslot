@@ -292,10 +292,17 @@ def main():
         mark = len(read(log))
         info["rt_install_3"] = run(exe, "install", rpk[2], "--root", rt, "--trust", trusted, check=False)
         upd = wait_file(os.path.join(rt, "serveslotd", "update.json"), lambda t: "rolled_back" in t, 60)
-        r2b = wait("runtime 2 again", 60, lambda: runtime_pid(log, "2", mark))
+        # A v2 that runs from its slot (an earlier pid may already be gone:
+        # every v2 start after the install is recorded for diagnosis).
+        def live_v2():
+            pid = runtime_pid(log, "2", mark)
+            path = exe_path(pid) if pid else ""
+            return (pid, path) if "\\runtime\\serveslotd\\2\\" in path else None
+        r2b = wait("runtime 2 again", 60, live_v2)
         info["rt_update_json_3"] = upd
         info["rt_current"] = pointer(os.path.join(rt, "serveslotd"))
-        info["rt_exe_3"] = exe_path(r2b) if r2b else ""
+        info["rt_exe_3"] = r2b[1] if r2b else ""
+        info["rt_v2_starts_after_v3"] = re.findall(r"runtime 2 running \(pid (\d+)\)", read(log)[mark:])
         checks["runtime: v3 failing its first start rolled back to v2"] = (
             "rolled_back" in upd and info["rt_current"] == "2"
             and "\\runtime\\serveslotd\\2\\" in info["rt_exe_3"])
