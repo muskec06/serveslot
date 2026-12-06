@@ -32,7 +32,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [06a-macos-servis](steps/faz-2/06a-macos-servis.md) | tamam | a82a6bf |
 | [06b-macos-paket-guncelleme](steps/faz-2/06b-macos-paket-guncelleme.md) | tamam | 5574adc |
 | [07a-macos-ipc-kiyas](steps/faz-2/07a-macos-ipc-kiyas.md) | tamam | add2e42 |
-| [07b-macos-hat-wasm-kiyas](steps/faz-2/07b-macos-hat-wasm-kiyas.md) | tamam | HASH |
+| [07b-macos-hat-wasm-kiyas](steps/faz-2/07b-macos-hat-wasm-kiyas.md) | tamam | 2d9faad |
 | [08-faz2-kapisi](steps/faz-2/08-faz2-kapisi.md) | bekliyor | |
 
 Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
@@ -45,7 +45,7 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Devir notları (son 3)
 
-### faz-2/07b-macos-hat-wasm-kiyas — tamam (HASH)
+### faz-2/07b-macos-hat-wasm-kiyas — tamam (2d9faad)
 - Ne var: scripts/media_serveslotd.py macOS'ta (`cpu_secs` ps ile, `machine`, dinamik derleme); bench pipeline/fanout JSON'unda `socket_buffers`; wasm `native_build()`; CI bench işine medya hattı, 5 turlu Wasm ve Docker yoklaması; BENCHMARKS macOS alt bölümleri
 - Sonraki adımın kullanacağı: results/2026-12-05-arm64-* ve 2026-12-06-arm64-* (kapı bunları ya da CI bench işini kullanır)
 - Çalıştır: macos.yml `bench` işi (workflow_dispatch)
