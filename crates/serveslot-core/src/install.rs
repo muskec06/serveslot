@@ -96,7 +96,7 @@ fn swap_link(dir: &Path, name: &str, target: &str) -> Result<(), String> {
     let tmp = dir.join(format!("{name}{NEW_SUFFIX}"));
     let _ = fs::remove_file(&tmp);
     crate::osutil::write_pointer(target, &tmp).map_err(|e| err(&tmp, e))?;
-    fs::rename(&tmp, dir.join(name)).map_err(|e| err(&tmp, e))?;
+    crate::osutil::rename(&tmp, &dir.join(name)).map_err(|e| err(&tmp, e))?;
     sync_dir(dir)
 }
 
@@ -164,10 +164,12 @@ pub fn install(pkg: &Path, root: &Path, trust: &Trust) -> Result<Installed, Stri
             f.write_all(p.sums.as_bytes())
                 .and_then(|()| f.sync_all())
                 .map_err(|e| err(&sums, e))?;
+            // Windows does not rename a folder with an open file inside.
+            drop(f);
             crash_point("extracted");
             sync_tree(&tmp)?;
             crash_point("synced");
-            fs::rename(&tmp, &vdir).map_err(|e| err(&vdir, e))?;
+            crate::osutil::rename(&tmp, &vdir).map_err(|e| err(&vdir, e))?;
             sync_dir(&dir)?;
             crash_point("renamed");
             Ok(a)

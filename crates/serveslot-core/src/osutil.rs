@@ -78,6 +78,29 @@ pub fn sync_dir(dir: &Path) -> io::Result<()> {
     }
 }
 
+/// `fs::rename`. On Windows a rename that is denied (a virus scanner or
+/// the indexer still has a freshly written file open) is retried for up
+/// to 5 s.
+pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    #[cfg(windows)]
+    {
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        loop {
+            match fs::rename(from, to) {
+                Err(e)
+                    if e.kind() == io::ErrorKind::PermissionDenied
+                        && std::time::Instant::now() < end =>
+                {
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+                r => return r,
+            }
+        }
+    }
+    #[cfg(unix)]
+    fs::rename(from, to)
+}
+
 /// Writes a slot pointer (`current`, `previous`) at `link` naming `target`,
 /// a folder next to it. Unix: a symbolic link. Windows: a small file
 /// holding the name (symbolic links need a privilege there; D-041).
