@@ -219,7 +219,20 @@ pub fn spawn(s: Spawn<'_>) -> io::Result<Group> {
 
     let app = wide(s.exec.as_os_str());
     let mut cmdline = command_line(s.exec.as_os_str(), s.args);
-    let env = environment(s.work, &s.vars);
+    let mut vars = s.vars;
+    // Starting a process in an AppContainer looks up the container's
+    // folder under %LOCALAPPDATA% of the new environment (CreateProcessW
+    // fails with ERROR_ENVVAR_NOT_FOUND without it; seen in CI).
+    if s.container.is_some()
+        && !vars
+            .iter()
+            .any(|(k, _)| k.eq_ignore_ascii_case("LOCALAPPDATA"))
+    {
+        if let Some(v) = std::env::var_os("LOCALAPPDATA") {
+            vars.push(("LOCALAPPDATA".into(), v));
+        }
+    }
+    let env = environment(s.work, &vars);
     let dir = wide(s.work.as_os_str());
     // SAFETY: all-zero is a valid PROCESS_INFORMATION out-value.
     let mut pi: PROCESS_INFORMATION = unsafe { std::mem::zeroed() };
