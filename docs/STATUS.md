@@ -23,7 +23,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | Adım | Durum | Commit |
 | --- | --- | --- |
 | [01-windows-ortam](steps/faz-3/01-windows-ortam.md) | tamam | 3d34fd9 |
-| [02a-windows-kontrol-kanali-handle](steps/faz-3/02a-windows-kontrol-kanali-handle.md) | tamam | HASH |
+| [02a-windows-kontrol-kanali-handle](steps/faz-3/02a-windows-kontrol-kanali-handle.md) | tamam | 9c7e66d |
 | [02b-windows-sdk](steps/faz-3/02b-windows-sdk.md) | bekliyor | |
 | [02c-windows-cekirdek-surec](steps/faz-3/02c-windows-cekirdek-surec.md) | bekliyor | |
 | [03-windows-uyandirma](steps/faz-3/03-windows-uyandirma.md) | bekliyor | |
@@ -44,7 +44,7 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Devir notları (son 3)
 
-### faz-3/02a-windows-kontrol-kanali-handle — tamam (HASH)
+### faz-3/02a-windows-kontrol-kanali-handle — tamam (9c7e66d)
 - Ne var: proto/src/os.rs (`OwnedFd`/`BorrowedFd`/`AsFd` Unix'te std, Windows'ta handle); proto/platform/windows.rs (`control_pair` adlandırılmış boru + istemci pid denetimi, `shared_memory(_ro)` bölüm + FILE_MAP_READ, `set_peer`/`forget_peer`/`duplicate_for`/`received_handle`, `wait` geçici yoklama); wire.rs Windows çerçevesi (mesaj + u8 sayı + u64 handle'lar)
 - Sonraki adımın kullanacağı: `serveslot_proto::os::*` (sdk/core `std::os::fd` yerine); 02c her eklenti kanalı için `platform::set_peer(sock, süreç)` ve kapanışta `forget_peer`
 - Çalıştır: Actions "windows" (`cargo test -p serveslot-proto`); yerelde `cargo clippy --target x86_64-pc-windows-msvc -p serveslot-proto --all-targets`
