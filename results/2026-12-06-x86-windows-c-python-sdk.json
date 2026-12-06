@@ -1,0 +1,25 @@
+{
+ "step": "faz-3/05b",
+ "machine": {
+  "system": "Windows Server 2025 (10.0.26100), GitHub Actions windows-2025",
+  "arch": "AMD64",
+  "cpus": 4,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "c_compiler": "clang from the runner image (MSVC target, -fms-runtime-lib=static)",
+  "python": "python from the runner image (tool cache)"
+ },
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47672892229",
+ "commit": "4017d1b",
+ "method": "C header: _WIN32 platform layer (ReadFile/WriteFile on the inherited pipe handle, handle trailer after each message, MapViewOfFile, notify event with ResetEvent/re-check/2 ms WaitForSingleObject, D-036). Python: ctypes kernel32, views as ctypes byte arrays. Both run in the plugin's AppContainer; the Python installation was made readable with icacls *S-1-15-2-1 (ALL APPLICATION PACKAGES) once per test binary.",
+ "tests": {
+  "core tests/sdks": {"passed": 2, "failed": 0, "checks": "Rust publisher -> C and Python subscribers; C -> Python and Python -> C; 1500 records each, gaps=0 lost=0"},
+  "stage tests/polyglot": {"passed": 1, "failed": 0, "checks": "Rust src -> C relay -> Python relay -> Rust sink, 300 records of 4096 bytes, bad 0, tags c1b2, 0 restarts"},
+  "other suites": "unchanged and green (proto, sdk, core lib 41, bus, devices, fuzz, limits 2, sandbox 4, large 2, smoke 3, embedded 3)"
+ },
+ "found_in_ci": [
+  "MSVC runtime: setvbuf(stdout, NULL, _IOLBF, 0) is an invalid parameter and ends the process with 0xC0000409; examples now use _IONBF",
+  "MSVC runtime marks getenv deprecated (-Werror); the header reads the variable with GetEnvironmentVariableA",
+  "granting the Python tree through needs.read rewrote its ACL at every plugin start and a parallel start then failed with 0xC0000022 / exit 1"
+ ],
+ "not_measured": "SDK throughput and latency on Windows (faz-3/07)"
+}
