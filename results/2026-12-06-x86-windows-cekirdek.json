@@ -1,0 +1,27 @@
+{
+ "step": "faz-3/02c",
+ "machine": {
+  "system": "Windows Server 2025 (10.0.26100), GitHub Actions windows-2025",
+  "arch": "AMD64",
+  "cpus": 4,
+  "cpu": "AMD64 Family 25 Model 17 Stepping 1, AuthenticAMD",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+ },
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47648581365",
+ "tests": {
+  "serveslot-proto": {"passed": 10, "failed": 0},
+  "serveslot-sdk": {"passed": 12, "failed": 0, "doctests": 1},
+  "serveslot-core --lib": {"passed": 38, "failed": 0, "note": "Unix-only tests (pty serial, seatbelt profile, brokered TCP) are cfg(unix)"},
+  "serveslot-core --test bus": {"passed": 2, "failed": 0, "cases": ["one publisher, three subscribers and a crashing one (only the crashing plugin restarts)", "undeclared topic is refused"]}
+ },
+ "build_probe": {
+  "serveslot-proto": "ok",
+  "serveslot-sdk": "ok",
+  "serveslot-core": "library and bins ok; tests/devices.rs and tests/sandbox.rs not yet (02d)",
+  "serveslotd": "not yet (02d)",
+  "serveslot": "not yet (02d)",
+  "serveslot-bench": "not yet (07)",
+  "serveslot-stage": "not yet (07)"
+ },
+ "linux": {"check": "scripts/check.sh OK (Xeon 4 vCPU VM)", "tests_passed": 105}
+}

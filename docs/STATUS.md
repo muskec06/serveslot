@@ -4,9 +4,9 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-3/02c Windows çekirdekte süreç başlatma.
-**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
-**Son rapor:** [2026-12-06 faz-2 faz sonu](reports/2026-12-06-faz-2-faz-sonu.md)
+**Sıradaki adım:** faz-3/02d Windows serveslotd ve gömülü kip.
+**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Son rapor:** [2026-12-06 faz-3 ara](reports/2026-12-06-faz-3-ara.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032)
 
 ## Fazlar
@@ -25,7 +25,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [01-windows-ortam](steps/faz-3/01-windows-ortam.md) | tamam | 3d34fd9 |
 | [02a-windows-kontrol-kanali-handle](steps/faz-3/02a-windows-kontrol-kanali-handle.md) | tamam | 9c7e66d |
 | [02b-windows-sdk](steps/faz-3/02b-windows-sdk.md) | tamam | 51623c0 |
-| [02c-windows-cekirdek-surec](steps/faz-3/02c-windows-cekirdek-surec.md) | bekliyor | |
+| [02c-windows-cekirdek-surec](steps/faz-3/02c-windows-cekirdek-surec.md) | tamam | 11e356c |
 | [02d-windows-serveslotd](steps/faz-3/02d-windows-serveslotd.md) | bekliyor | |
 | [03-windows-uyandirma](steps/faz-3/03-windows-uyandirma.md) | bekliyor | |
 | [04-windows-sandbox](steps/faz-3/04-windows-sandbox.md) | bekliyor | |
@@ -45,6 +45,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Devir notları (son 3)
 
+### faz-3/02c-windows-cekirdek-surec — tamam (11e356c)
+- Ne var: platform/unix_group.rs ve platform/windows/{child,limits,sandbox}.rs (`Group`: pid, `terminate`/`kill`/`reap`/`reap_blocking`; Windows `spawn(Spawn)` askıda CreateProcessW + handle listesi + Job); supervisor `Launch` + `launch_plugin` (Unix/Windows); osutil.rs; control `serve` kapanışta `forget_peer`; manifest yol denetimi `Path::is_absolute`
+- Sonraki adımın kullanacağı: `crate::platform::Group`, `platform::child::spawn`; Windows sanal alan/sınır yer tutucuları (`Support::missing` = "AppContainer (faz-3/04)")
+- Çalıştır: Actions "windows" (`cargo test -p serveslot-core --lib --test bus`)
+- Ölçüm: Windows Server 2025: core lib 38/38, bus 2/2 (çöken abone yalnız kendisi yeniden başladı) (run 47648581365, results/2026-12-06-x86-windows-cekirdek.json)
+- Karar: D-035 (Job nesnesi = eklenti grubu); 02c → 02c çekirdek / 02d serveslotd+gömülü
+- Açık: aracılı TCP Windows'ta yok (WSADuplicateSocketW); yumuşak durdurma yok; Windows'ta symlink yetki ister (06)
+
 ### faz-3/02b-windows-sdk — tamam (51623c0)
 - Ne var: sdk map.rs (`map`/`unmap` mmap|MapViewOfFile, `inherited_fd(i64)` fd|handle), sys.rs (`write`/`read`/`packet_call`), client/ring/devices `serveslot_proto::os`; proto `platform::packet_pair` (Windows mesaj kipli boru); Windows'ta `Client::connect` Unsupported
 - Sonraki adımın kullanacağı: 02c sahte cihaz kanalı için Windows'ta `platform::packet_pair`; eklentiye `SERVESLOT_CONTROL_FD`=handle değeri (onluk)
@@ -60,11 +68,3 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm: Windows Server 2025: proto 9/9 (çocuk süreç salt-okur bölümü alıp okudu, yazılabilir eşleyemedi) (run 47641467907)
 - Karar: 02a → 02a proto / 02b SDK / 02c çekirdek; çerçeve D-034'te
 - Açık: eşzamanlı okuma+yazma aynı boru ucunda Windows'ta sıralanır (eşzamanlı G/Ç yok); bugün kanal istek/yanıt, sorun değil
-
-### faz-3/01-windows-ortam — tamam (3d34fd9)
-- Ne var: .github/workflows/windows.yml (windows-2025, ci_build.py ile crate başına derleme, makine bilgisi); docs/plans/windows-kirilma.md (envanter + yetki=handle tasarımı)
-- Sonraki adımın kullanacağı: windows.yml (testler buraya eklenir); yerelde `cargo check --target x86_64-pc-windows-msvc -p <crate>`
-- Çalıştır: `gh api -X POST repos/muskec06/serveslot/actions/workflows/windows.yml/dispatches -f ref=<dal>`
-- Ölçüm: Windows Server 2025 (10.0.26100, 4 vCPU AMD): 7/7 crate proto'nun açık "desteklenmiyor" hatasında duruyor (results/2026-12-06-x86-windows-ortam.json)
-- Karar: D-034 (handle çoğaltma, adlandırılmış boru kontrol kanalı, windows-sys)
-- Açık: soket aracılığı (`Connect`) WSADuplicateSocketW ister; gpio Windows'ta yok
