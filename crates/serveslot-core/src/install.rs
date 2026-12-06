@@ -323,9 +323,7 @@ pub fn write_status(
         json_str(reason)
     );
     let tmp = slot.join(format!("{STATUS_FILE}{NEW_SUFFIX}"));
-    fs::write(&tmp, text)
-        .and_then(|()| File::open(&tmp)?.sync_all())
-        .map_err(|e| err(&tmp, e))?;
+    crate::osutil::write_synced(&tmp, text.as_bytes()).map_err(|e| err(&tmp, e))?;
     crate::osutil::rename(&tmp, &slot.join(STATUS_FILE)).map_err(|e| err(&tmp, e))?;
     sync_dir(slot)
 }

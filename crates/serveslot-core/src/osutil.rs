@@ -78,6 +78,15 @@ pub fn sync_dir(dir: &Path) -> io::Result<()> {
     }
 }
 
+/// Writes `bytes` to a new or truncated file at `path` and syncs it (on
+/// Windows a file must be open for writing to be flushed).
+pub fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    use std::io::Write;
+    let mut f = fs::File::create(path)?;
+    f.write_all(bytes)?;
+    f.sync_all()
+}
+
 /// `fs::rename`. On Windows a rename that is denied (the target is open in
 /// a reader that does not share deletion, or a virus scanner still has a
 /// freshly written file open) is retried for up to 5 s.

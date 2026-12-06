@@ -50,10 +50,9 @@ pub struct Runtime {
 
 fn write_trial(slot: &Path, version: &str, attempts: u32) -> Result<(), String> {
     let tmp = slot.join("trial.new");
-    fs::write(&tmp, format!("{version} {attempts}\n"))
-        .and_then(|()| fs::File::open(&tmp)?.sync_all())
+    crate::osutil::write_synced(&tmp, format!("{version} {attempts}\n").as_bytes())
         .and_then(|()| crate::osutil::rename(&tmp, &slot.join(TRIAL)))
-        .and_then(|()| fs::File::open(slot)?.sync_all())
+        .and_then(|()| crate::osutil::sync_dir(slot))
         .map_err(|e| format!("{}: {e}", tmp.display()))
 }
 
