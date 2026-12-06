@@ -13,8 +13,8 @@
 //!
 //! Data does not pass through the runtime or the kernel.
 
+use serveslot_proto::os::{AsFd, OwnedFd};
 use std::io;
-use std::os::fd::{AsFd, OwnedFd};
 use std::sync::atomic::{fence, AtomicU32, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 

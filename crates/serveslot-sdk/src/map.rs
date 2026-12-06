@@ -6,12 +6,12 @@
 #![allow(unsafe_code)]
 
 use std::io;
-use std::os::fd::{AsFd, BorrowedFd, FromRawFd, OwnedFd, RawFd};
 use std::sync::atomic::{AtomicU32, AtomicU64};
 
-use rustix::mm::{MapFlags, ProtFlags};
+use serveslot_proto::os::{AsFd, OwnedFd};
 
-/// A shared mapping of a memfd, unmapped on drop.
+/// A shared mapping of a shared memory object (memfd / POSIX shm on Unix,
+/// a section on Windows), unmapped on drop.
 pub struct Mapping {
     ptr: *mut u8,
     len: usize,
@@ -30,26 +30,8 @@ impl Mapping {
         if len == 0 {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "empty mapping"));
         }
-        let size = rustix::fs::fstat(&fd)?.st_size;
-        if (size as u64) < len as u64 {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "shared memory smaller than announced",
-            ));
-        }
-        let prot = if writable {
-            ProtFlags::READ | ProtFlags::WRITE
-        } else {
-            ProtFlags::READ
-        };
-        // SAFETY: we map a fresh region chosen by the kernel (no fixed
-        // address), so no existing Rust object is aliased. The fd's size was
-        // checked above and the memfds are sealed against shrinking, so every
-        // byte of the mapping stays backed (no SIGBUS).
-        let ptr =
-            unsafe { rustix::mm::mmap(std::ptr::null_mut(), len, prot, MapFlags::SHARED, fd, 0)? };
         Ok(Self {
-            ptr: ptr.cast(),
+            ptr: map(fd.as_fd(), len, writable)?,
             len,
             writable,
         })
@@ -146,24 +128,113 @@ impl Drop for Mapping {
     fn drop(&mut self) {
         // SAFETY: `ptr`/`len` come from a successful mmap and every reference
         // handed out borrows `self`, so none outlive the mapping.
-        let _ = unsafe { rustix::mm::munmap(self.ptr.cast(), self.len) };
+        unmap(self.ptr, self.len);
+    }
+}
+
+#[cfg(unix)]
+fn map(fd: std::os::fd::BorrowedFd<'_>, len: usize, writable: bool) -> io::Result<*mut u8> {
+    use rustix::mm::{MapFlags, ProtFlags};
+    let size = rustix::fs::fstat(fd)?.st_size;
+    if (size as u64) < len as u64 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "shared memory smaller than announced",
+        ));
+    }
+    let prot = if writable {
+        ProtFlags::READ | ProtFlags::WRITE
+    } else {
+        ProtFlags::READ
+    };
+    // SAFETY: we map a fresh region chosen by the kernel (no fixed
+    // address), so no existing Rust object is aliased. The fd's size was
+    // checked above and the memfds are sealed against shrinking, so every
+    // byte of the mapping stays backed (no SIGBUS).
+    let ptr =
+        unsafe { rustix::mm::mmap(std::ptr::null_mut(), len, prot, MapFlags::SHARED, fd, 0)? };
+    Ok(ptr.cast())
+}
+
+#[cfg(unix)]
+fn unmap(ptr: *mut u8, len: usize) {
+    // SAFETY: `ptr`/`len` come from a successful mmap and no reference into
+    // the mapping outlives it (see `Drop`).
+    let _ = unsafe { rustix::mm::munmap(ptr.cast(), len) };
+}
+
+#[cfg(windows)]
+fn map(
+    h: std::os::windows::io::BorrowedHandle<'_>,
+    len: usize,
+    writable: bool,
+) -> io::Result<*mut u8> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::System::Memory::{MapViewOfFile, FILE_MAP_READ, FILE_MAP_WRITE};
+    let access = if writable {
+        FILE_MAP_WRITE
+    } else {
+        FILE_MAP_READ
+    };
+    // SAFETY: FFI boundary; a fresh view chosen by the system, so nothing is
+    // aliased. A view larger than the section fails, so every byte is
+    // backed; a section never shrinks. A handle without write rights (a
+    // subscriber's) cannot get a writable view.
+    let v = unsafe { MapViewOfFile(h.as_raw_handle().cast(), access, 0, 0, len) };
+    if v.Value.is_null() {
+        let e = io::Error::last_os_error();
+        return Err(io::Error::new(
+            e.kind(),
+            format!("mapping {len} bytes: {e}"),
+        ));
+    }
+    Ok(v.Value.cast())
+}
+
+#[cfg(windows)]
+fn unmap(ptr: *mut u8, _len: usize) {
+    use windows_sys::Win32::System::Memory::{UnmapViewOfFile, MEMORY_MAPPED_VIEW_ADDRESS};
+    // SAFETY: `ptr` is the base of a view from MapViewOfFile and no reference
+    // into it outlives it (see `Drop`).
+    unsafe {
+        UnmapViewOfFile(MEMORY_MAPPED_VIEW_ADDRESS { Value: ptr.cast() });
     }
 }
 
 /// Takes ownership of an fd inherited from the parent process (e.g. the
 /// control socket named in `SERVESLOT_CONTROL_FD`).
-pub fn inherited_fd(raw: RawFd) -> io::Result<OwnedFd> {
-    if raw < 3 {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "not an inherited fd",
-        ));
-    }
+#[cfg(unix)]
+pub fn inherited_fd(raw: i64) -> io::Result<OwnedFd> {
+    use std::os::fd::{BorrowedFd, FromRawFd};
+    let raw = std::os::fd::RawFd::try_from(raw)
+        .ok()
+        .filter(|r| *r >= 3)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "not an inherited fd"))?;
     // SAFETY: a borrowed view only to ask the kernel whether the fd is open;
     // fcntl(F_GETFD) fails with EBADF otherwise.
-    let flags = rustix::io::fcntl_getfd(unsafe { BorrowedFd::borrow_raw(raw) });
-    flags?;
+    rustix::io::fcntl_getfd(unsafe { BorrowedFd::borrow_raw(raw) })?;
     // SAFETY: the fd is open and, by the inheritance contract, owned by
     // nobody else in this process. Callers must call this once per fd.
     Ok(unsafe { OwnedFd::from_raw_fd(raw) })
+}
+
+/// Takes ownership of a handle inherited from the parent process (e.g. the
+/// control pipe named in `SERVESLOT_CONTROL_FD`, as a decimal value).
+#[cfg(windows)]
+pub fn inherited_fd(raw: i64) -> io::Result<OwnedFd> {
+    use std::os::windows::io::FromRawHandle;
+    use windows_sys::Win32::Foundation::GetHandleInformation;
+    let h = usize::try_from(raw)
+        .ok()
+        .filter(|v| *v != 0)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "not an inherited handle"))?
+        as *mut std::ffi::c_void;
+    let mut flags = 0u32;
+    // SAFETY: FFI boundary; only asks whether `h` is an open handle.
+    if unsafe { GetHandleInformation(h, &mut flags) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: the handle is open and, by the inheritance contract, owned by
+    // nobody else in this process. Callers must call this once per handle.
+    Ok(unsafe { OwnedFd::from_raw_handle(h) })
 }

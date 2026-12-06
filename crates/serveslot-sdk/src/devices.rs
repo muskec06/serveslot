@@ -1,8 +1,8 @@
 //! Device handles built on the fds the runtime passes at handshake.
 
+use serveslot_proto::os::{AsFd, BorrowedFd, OwnedFd};
 use std::fs::File;
 use std::io::{self, Read, Write};
-use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 
 use serveslot_proto::fake::*;
 use serveslot_proto::msg::{Backend, DeviceKind};
@@ -51,8 +51,7 @@ impl AsFd for Serial {
 }
 
 fn fake_call(fd: &OwnedFd, req: &[u8], reply: &mut [u8]) -> io::Result<usize> {
-    rustix::net::send(fd, req, serveslot_proto::platform::SEND_FLAGS)?;
-    let (n, _) = rustix::net::recv(fd, &mut *reply, rustix::net::RecvFlags::empty())?;
+    let n = sys::packet_call(fd, req, reply)?;
     match reply.first() {
         _ if n == 0 => Err(io::Error::new(
             io::ErrorKind::UnexpectedEof,
@@ -114,7 +113,7 @@ impl I2c {
             Backend::Kernel => {
                 self.check(addr)?;
                 sys::i2c_set_address(&self.fd, addr)?;
-                rustix::io::write(&self.fd, data)?;
+                sys::write(&self.fd, data)?;
                 Ok(())
             }
         }
@@ -127,7 +126,7 @@ impl I2c {
             Backend::Kernel => {
                 self.check(addr)?;
                 sys::i2c_set_address(&self.fd, addr)?;
-                rustix::io::read(&self.fd, buf)?;
+                sys::read(&self.fd, buf)?;
                 Ok(())
             }
         }

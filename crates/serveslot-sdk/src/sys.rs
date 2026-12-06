@@ -5,6 +5,69 @@
 #[cfg(target_os = "linux")]
 pub use linux::*;
 
+#[cfg(unix)]
+pub use unix::*;
+
+/// Byte I/O on device fds and one request/reply exchange with the runtime's
+/// fake devices (one packet each way, `SOCK_SEQPACKET`).
+#[cfg(unix)]
+mod unix {
+    use std::io;
+    use std::os::fd::AsFd;
+
+    pub fn write(fd: impl AsFd, data: &[u8]) -> io::Result<usize> {
+        Ok(rustix::io::write(fd, data)?)
+    }
+
+    pub fn read(fd: impl AsFd, buf: &mut [u8]) -> io::Result<usize> {
+        Ok(rustix::io::read(fd, buf)?)
+    }
+
+    pub fn packet_call(fd: impl AsFd, req: &[u8], reply: &mut [u8]) -> io::Result<usize> {
+        rustix::net::send(&fd, req, serveslot_proto::platform::SEND_FLAGS)?;
+        let (n, _) = rustix::net::recv(&fd, reply, rustix::net::RecvFlags::empty())?;
+        Ok(n)
+    }
+}
+
+/// Windows: the fake devices' channel is a message-mode pipe
+/// (`platform::packet_pair`): one write is one request, one read one reply.
+#[cfg(windows)]
+pub use windows::*;
+
+#[cfg(windows)]
+mod windows {
+    use std::io::{self, Read, Write};
+
+    use serveslot_proto::os::AsFd;
+
+    #[allow(unsafe_code)]
+    fn file(fd: &impl AsFd) -> std::mem::ManuallyDrop<std::fs::File> {
+        use std::os::windows::io::{AsRawHandle, FromRawHandle};
+        // SAFETY: FFI boundary; the handle stays owned by the caller (the
+        // File is never dropped) and outlives this call.
+        std::mem::ManuallyDrop::new(unsafe {
+            std::fs::File::from_raw_handle(fd.as_fd().as_raw_handle())
+        })
+    }
+
+    pub fn write(fd: impl AsFd, data: &[u8]) -> io::Result<usize> {
+        file(&fd).write(data)
+    }
+
+    pub fn read(fd: impl AsFd, buf: &mut [u8]) -> io::Result<usize> {
+        file(&fd).read(buf)
+    }
+
+    pub fn packet_call(fd: impl AsFd, req: &[u8], reply: &mut [u8]) -> io::Result<usize> {
+        let mut f = file(&fd);
+        if f.write(req)? != req.len() {
+            return Err(io::Error::other("short packet write"));
+        }
+        f.read(reply)
+    }
+}
+
 #[cfg(target_os = "linux")]
 #[allow(unsafe_code)]
 mod linux {
@@ -65,7 +128,8 @@ mod linux {
 #[cfg(not(target_os = "linux"))]
 mod other {
     use std::io;
-    use std::os::fd::AsFd;
+
+    use serveslot_proto::os::AsFd;
 
     fn unsupported<T>() -> io::Result<T> {
         Err(io::Error::new(

@@ -12,4 +12,10 @@ workspace = true
 
 [dependencies]
 serveslot-proto = { path = "../serveslot-proto" }
+
+[target.'cfg(unix)'.dependencies]
 rustix = { version = "1.1.6", features = ["mm", "thread", "fs", "net", "time", "process"] }
+
+# Section views and handle checks on Windows (faz-3/02b, D-034).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Memory"] }

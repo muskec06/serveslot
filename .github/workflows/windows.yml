@@ -22,7 +22,7 @@ jobs:
           cmd //c ver
       - name: Test (crates ported to Windows)
         shell: bash
-        run: cargo test -p serveslot-proto -- --nocapture
+        run: cargo test -p serveslot-proto -p serveslot-sdk -- --nocapture
       - name: Build probe (each crate, errors as annotations)
         if: always()
         continue-on-error: true

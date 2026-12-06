@@ -1713,6 +1713,7 @@ version = "0.0.1"
 dependencies = [
  "rustix",
  "serveslot-proto",
+ "windows-sys",
 ]
 
 [[package]]

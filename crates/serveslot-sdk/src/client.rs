@@ -1,7 +1,7 @@
 //! Connection to the runtime over the inherited control socket.
 
+use serveslot_proto::os::OwnedFd;
 use std::io;
-use std::os::fd::OwnedFd;
 
 use serveslot_proto::msg::{DeviceKind, Kind, Msg};
 use serveslot_proto::{wire, CONTROL_FD_ENV, PROTOCOL_VERSION};
@@ -22,7 +22,7 @@ impl Client {
     pub fn from_env() -> io::Result<Self> {
         let raw = std::env::var(CONTROL_FD_ENV)
             .map_err(|_| io::Error::new(io::ErrorKind::NotFound, "not started by serveslotd"))?
-            .parse()
+            .parse::<i64>()
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "bad control fd"))?;
         Self::from_fd(inherited_fd(raw)?)
     }
@@ -135,9 +135,17 @@ impl Client {
     pub fn connect(&self, addr: &str) -> io::Result<std::net::TcpStream> {
         wire::send(&self.sock, &Msg::Connect { addr: addr.into() }, &[])?;
         match request_reply(&self.sock)? {
+            #[cfg(unix)]
             (Msg::Connected { .. }, fds) if fds.len() == 1 => {
                 Ok(std::net::TcpStream::from(fds.into_iter().next().unwrap()))
             }
+            // A socket cannot travel as a duplicated handle; Windows needs
+            // WSADuplicateSocketW (faz-3/02c, docs/plans/windows-kirilma.md).
+            #[cfg(windows)]
+            (Msg::Connected { .. }, _) => Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "brokered connections are not available on Windows yet",
+            )),
             (other, _) => Err(unexpected(other)),
         }
     }
