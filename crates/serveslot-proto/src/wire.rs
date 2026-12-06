@@ -1,19 +1,29 @@
-//! Messages over the plugin's Unix control socket, with optional fds
-//! (`SCM_RIGHTS`). Linux keeps message boundaries (`SOCK_SEQPACKET`); on a
-//! stream socket (macOS) a message is read by its 4-byte length prefix,
-//! and its fds arrive with its first bytes.
+//! Messages over the plugin's control channel, with optional fds.
+//!
+//! Unix: a Unix socket, fds as `SCM_RIGHTS`. Linux keeps message
+//! boundaries (`SOCK_SEQPACKET`); on a stream socket (macOS) a message is
+//! read by its 4-byte length prefix, and its fds arrive with its first
+//! bytes.
+//!
+//! Windows (D-034): a byte-mode named pipe. Each message is followed by
+//! one byte, the number of handles `n`, and `n` little-endian u64 handle
+//! values; the sender has already duplicated each handle into the
+//! receiving process (`platform::set_peer`).
 
 use std::io;
+#[cfg(unix)]
 use std::io::{IoSlice, IoSliceMut};
+#[cfg(unix)]
 use std::mem::MaybeUninit;
-use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 
+#[cfg(unix)]
 use rustix::net::{
     RecvAncillaryBuffer, RecvAncillaryMessage, ReturnFlags, SendAncillaryBuffer,
     SendAncillaryMessage,
 };
 
 use crate::msg::{Msg, MAX_FRAME};
+use crate::os::{AsFd, BorrowedFd, OwnedFd};
 
 /// Most fds carried by one message.
 pub const MAX_FDS: usize = 4;
@@ -24,6 +34,7 @@ pub fn pair() -> io::Result<(OwnedFd, OwnedFd)> {
 }
 
 /// Sends one message with `fds` attached.
+#[cfg(unix)]
 pub fn send(sock: impl AsFd, msg: &Msg, fds: &[BorrowedFd<'_>]) -> io::Result<()> {
     let bytes = msg.encode();
     let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(MAX_FDS))];
@@ -63,6 +74,7 @@ pub fn send(sock: impl AsFd, msg: &Msg, fds: &[BorrowedFd<'_>]) -> io::Result<()
 
 /// One `recvmsg` into `buf`; fds are appended to `fds`. Returns the byte
 /// count (0: peer closed) and whether anything was truncated.
+#[cfg(unix)]
 fn recv_part(
     sock: BorrowedFd<'_>,
     buf: &mut [u8],
@@ -95,6 +107,7 @@ fn recv_part(
 
 /// Fills `buf` from a stream; `Ok(false)` if the peer closed before the
 /// first byte.
+#[cfg(unix)]
 fn recv_exact(sock: BorrowedFd<'_>, buf: &mut [u8], fds: &mut Vec<OwnedFd>) -> io::Result<bool> {
     let mut got = 0;
     while got < buf.len() {
@@ -119,6 +132,7 @@ fn recv_exact(sock: BorrowedFd<'_>, buf: &mut [u8], fds: &mut Vec<OwnedFd>) -> i
     Ok(true)
 }
 
+#[cfg(unix)]
 fn recv_stream(sock: BorrowedFd<'_>) -> io::Result<Option<(Msg, Vec<OwnedFd>)>> {
     let mut buf = [0u8; MAX_FRAME];
     let mut fds = Vec::new();
@@ -144,6 +158,7 @@ fn recv_stream(sock: BorrowedFd<'_>) -> io::Result<Option<(Msg, Vec<OwnedFd>)>> 
 }
 
 /// Receives one message and its fds. `Ok(None)` when the peer closed.
+#[cfg(unix)]
 pub fn recv(sock: impl AsFd) -> io::Result<Option<(Msg, Vec<OwnedFd>)>> {
     if crate::platform::STREAM {
         return recv_stream(sock.as_fd());
@@ -161,6 +176,95 @@ pub fn recv(sock: impl AsFd) -> io::Result<Option<(Msg, Vec<OwnedFd>)>> {
         ));
     }
     let msg = Msg::decode(&buf[..n]).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    Ok(Some((msg, fds)))
+}
+
+/// The pipe end as a `File` that is never closed by us.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn pipe_file(sock: BorrowedFd<'_>) -> std::mem::ManuallyDrop<std::fs::File> {
+    use std::os::windows::io::{AsRawHandle, FromRawHandle};
+    // SAFETY: FFI boundary; the handle stays owned by the caller (the File
+    // is never dropped) and lives for this call.
+    std::mem::ManuallyDrop::new(unsafe { std::fs::File::from_raw_handle(sock.as_raw_handle()) })
+}
+
+/// Sends one message with `fds` attached (duplicated into the peer first).
+#[cfg(windows)]
+pub fn send(sock: impl AsFd, msg: &Msg, fds: &[BorrowedFd<'_>]) -> io::Result<()> {
+    use std::io::Write;
+    if fds.len() > MAX_FDS {
+        return Err(io::Error::other("too many fds"));
+    }
+    let sock = sock.as_fd();
+    let mut bytes = msg.encode();
+    bytes.push(fds.len() as u8);
+    for fd in fds {
+        let v = crate::platform::duplicate_for(sock, *fd)?;
+        bytes.extend_from_slice(&v.to_le_bytes());
+    }
+    let mut f = pipe_file(sock);
+    f.write_all(&bytes)
+}
+
+/// Fills `buf`; `Ok(false)` if the peer closed before the first byte.
+#[cfg(windows)]
+fn read_exact(f: &mut std::fs::File, buf: &mut [u8]) -> io::Result<bool> {
+    use std::io::Read;
+    let mut got = 0;
+    while got < buf.len() {
+        match f.read(&mut buf[got..]) {
+            Ok(0) if got == 0 => return Ok(false),
+            Ok(0) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    "message cut short",
+                ))
+            }
+            Ok(n) => got += n,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(true)
+}
+
+/// Receives one message and its handles. `Ok(None)` when the peer closed.
+#[cfg(windows)]
+pub fn recv(sock: impl AsFd) -> io::Result<Option<(Msg, Vec<OwnedFd>)>> {
+    let cut = || io::Error::new(io::ErrorKind::UnexpectedEof, "message cut short");
+    let mut f = pipe_file(sock.as_fd());
+    let mut buf = [0u8; MAX_FRAME];
+    if !read_exact(&mut f, &mut buf[..4])? {
+        return Ok(None);
+    }
+    let len = u32::from_le_bytes(buf[..4].try_into().unwrap()) as usize;
+    if len > MAX_FRAME - 4 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "message too long",
+        ));
+    }
+    let mut count = [0u8; 1];
+    if !read_exact(&mut f, &mut buf[4..4 + len])? && len > 0 || !read_exact(&mut f, &mut count)? {
+        return Err(cut());
+    }
+    if usize::from(count[0]) > MAX_FDS {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "too many handles",
+        ));
+    }
+    let mut fds = Vec::with_capacity(count[0].into());
+    for _ in 0..count[0] {
+        let mut v = [0u8; 8];
+        if !read_exact(&mut f, &mut v)? {
+            return Err(cut());
+        }
+        fds.push(crate::platform::received_handle(u64::from_le_bytes(v))?);
+    }
+    let msg =
+        Msg::decode(&buf[..4 + len]).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     Ok(Some((msg, fds)))
 }
 

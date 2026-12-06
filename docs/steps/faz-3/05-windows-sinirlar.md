@@ -2,7 +2,7 @@
 
 **Amaç:** `memory_mb` ve `cpu_percent` Job nesnesiyle; çalışma zamanı ölünce eklentiler de ölür (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`).
 
-**Önkoşul:** 02b.
+**Önkoşul:** 02c.
 
 **Oku:** crates/serveslot-core/src/platform/macos/limits.rs; tests/limits.rs.
 

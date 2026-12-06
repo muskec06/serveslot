@@ -2,7 +2,7 @@
 
 **Amaç:** Süreçler arası bekle/uyandır (Linux futex, macOS ulock karşılığı) ve kayıpsız konu Windows'ta.
 
-**Önkoşul:** 02a, 02b.
+**Önkoşul:** 02a, 02b, 02c.
 
 **Oku:** crates/serveslot-proto/src/platform/macos.rs (`wait`, `wake_all`); crates/serveslot-sdk/src/ring.rs.
 

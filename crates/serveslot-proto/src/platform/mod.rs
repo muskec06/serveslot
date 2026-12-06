@@ -10,8 +10,9 @@
 //! - [`wait`] and [`wake_all`]: block on a 32-bit word in shared memory
 //!   until it changes (futex-like), across processes.
 //!
-//! Linux and macOS (faz-2/03) are implemented; other systems fail to
-//! compile with a clear error.
+//! Linux, macOS (faz-2/03) and Windows (faz-3/02a: named pipe, sections,
+//! handle duplication; see `windows`) are implemented; other systems fail
+//! to compile with a clear error.
 
 #[cfg(target_os = "linux")]
 mod linux;
@@ -23,5 +24,12 @@ mod macos;
 #[cfg(target_os = "macos")]
 pub use macos::*;
 
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
-compile_error!("serveslot: this operating system is not supported yet (Linux and macOS only)");
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+pub use windows::*;
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+compile_error!(
+    "serveslot: this operating system is not supported yet (Linux, macOS and Windows only)"
+);

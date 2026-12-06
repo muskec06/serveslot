@@ -20,7 +20,11 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustc -Vv
           cmd //c ver
+      - name: Test (crates ported to Windows)
+        shell: bash
+        run: cargo test -p serveslot-proto -- --nocapture
       - name: Build probe (each crate, errors as annotations)
+        if: always()
         continue-on-error: true
         shell: bash
         run: python scripts/ci_build.py --out windows-build.json

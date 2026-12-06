@@ -4,11 +4,13 @@
 //! - [`wire`]: sending/receiving messages (and file descriptors) over the
 //!   plugin's control socket.
 //! - [`platform`]: OS primitives (control socket, shared memory, wait/wake).
+//! - [`os`]: the capability type (fd on Unix, handle on Windows) under one name.
 //! - [`layout`]: byte layout of the shared-memory topic rings.
 
 pub mod fake;
 pub mod layout;
 pub mod msg;
+pub mod os;
 pub mod platform;
 pub mod wire;
 
@@ -20,7 +22,8 @@ pub const PROTOCOL_VERSION: u32 = 4;
 /// Oldest protocol version the runtime still serves.
 pub const PROTOCOL_VERSION_MIN: u32 = 3;
 
-/// Environment variable holding the control socket's fd number.
+/// Environment variable holding the control socket's fd number (on
+/// Windows: the control pipe's handle value, in decimal).
 pub const CONTROL_FD_ENV: &str = "SERVESLOT_CONTROL_FD";
 
 /// Environment variable holding the plugin's name.

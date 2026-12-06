@@ -2,7 +2,7 @@
 
 **Amaç:** Manifestteki `[needs]` Windows'ta uygulanır: AppContainer (dosya erişimi yalnız verilen yollara ACL ile), ağ yetkisi `internetClient` yeteneğiyle; desteklenmezse `strict` eklenti başlamaz.
 
-**Önkoşul:** 02b.
+**Önkoşul:** 02c.
 
 **Oku:** crates/serveslot-core/src/platform/macos/sandbox.rs (`Support`, `Prepared`); tests/sandbox.rs.
 

@@ -1,8 +1,8 @@
-# 02b — Windows: çekirdekte süreç başlatma
+# 02c — Windows: çekirdekte süreç başlatma
 
 **Amaç:** `platform::{child, sandbox, limits}` için Windows modülü: eklenti `CreateProcessW` ile başlar, handle'lar yalnız ona miras verilir (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`), çıkış kodu ve yeniden başlatma çalışır.
 
-**Önkoşul:** 02a.
+**Önkoşul:** 02a, 02b.
 
 **Oku:** crates/serveslot-core/src/platform/macos/child.rs (karşılık); supervisor.rs (`spawn`, `on_exit`).
 
