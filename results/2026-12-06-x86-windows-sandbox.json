@@ -1,0 +1,34 @@
+{
+ "step": "faz-3/04",
+ "machine": {
+  "system": "Windows Server 2025 (10.0.26100), GitHub Actions windows-2025",
+  "arch": "AMD64",
+  "cpus": 4,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+ },
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47662467083",
+ "commit": "9367db6",
+ "method": "AppContainer per plugin (profile serveslot.<plugin>.<hash of name+work folder>); ACL allow entries for its SID: read+execute on package folder, executable, needs.read; full access on work folder, needs.write; internetClient capability only with needs.net (D-037)",
+ "tests": {
+  "core tests/sandbox": {"passed": 4, "failed": 0, "checks": {
+    "undeclared file read/write": "err5 (ERROR_ACCESS_DENIED)",
+    "declared read/write, work, temp": "ok",
+    "offline TCP connect to 1.1.1.1:443": "err10013 (WSAEACCES)",
+    "offline UDP DNS query": "no answer (Windows drops refused UDP silently; send_to succeeds)",
+    "online TCP and UDP": "ok",
+    "spawning cmd.exe from the container": "ok",
+    "system call filter": "none (syscalls=false, check skipped)"}},
+  "sandboxed by default in": ["core tests/bus 2/2", "core tests/devices 3/3", "serveslotd tests/smoke 3/3", "serveslot tests/embedded 3/3", "serveslot-stage tests/large 2/2"],
+  "probe_message_absent": true
+ },
+ "test_durations_s": {
+  "note": "cargo test wall time, same workflow, not a benchmark; plugin start cost includes ACL updates",
+  "large": {"before_run_47652713761": 2.63, "after": 4.40},
+  "smoke": {"before_run_47652713761": 0.35, "after": 1.22}
+ },
+ "found_in_ci": [
+  "CreateProcessW in an AppContainer fails with ERROR_ENVVAR_NOT_FOUND (203) when the environment block has no LOCALAPPDATA",
+  "the first CreateAppContainerProfile on a fresh account returned 0x80070003 until %LOCALAPPDATA%\\Packages existed",
+  "creating one profile from parallel test threads failed: profile operations are serialized and the probe cached"
+ ]
+}
