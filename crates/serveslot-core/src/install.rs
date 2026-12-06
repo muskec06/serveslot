@@ -240,8 +240,14 @@ fn prune(dir: &Path) -> Result<(), String> {
         let n = e.file_name().to_string_lossy().into_owned();
         let is_dir = e.file_type().map_err(|x| err(dir, x))?.is_dir();
         if is_dir && !n.starts_with('.') && !keep.iter().any(|k| k.as_deref() == Some(&n)) {
-            fs::remove_dir_all(e.path()).map_err(|x| err(&e.path(), x))?;
-            changed = true;
+            match fs::remove_dir_all(e.path()) {
+                Ok(()) => changed = true,
+                // Windows: a running executable cannot be deleted (the
+                // runtime rolling back from its own version); the folder
+                // goes at the next prune.
+                Err(x) if cfg!(windows) && x.kind() == std::io::ErrorKind::PermissionDenied => {}
+                Err(x) => return Err(err(&e.path(), x)),
+            }
         }
     }
     if changed {
