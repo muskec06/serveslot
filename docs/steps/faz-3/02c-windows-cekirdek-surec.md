@@ -7,10 +7,10 @@
 **Oku:** crates/serveslot-core/src/platform/macos/child.rs (karşılık); supervisor.rs (`spawn`, `on_exit`).
 
 **Yapılacaklar**
-- Süreç başlatma, ortam, çalışma dizini, günlük boruları; sinyal yerine `TerminateProcess`/job ile durdurma.
-- Supervisor'daki Unix varsayımları (pid grubu, waitpid) arayüz arkasına.
-- serveslotd ve gömülü kip Windows'ta derlenir; smoke ve embedded testleri.
+- Süreç başlatma, ortam, çalışma dizini, günlük boruları; sinyal yerine Job nesnesiyle durdurma.
+- Supervisor'daki Unix varsayımları (pid grubu, waitpid) `platform::Group` arayüzü arkasına.
+- serveslot-core kütüphanesi Windows'ta derlenir; çekirdek birim testleri ve bus testi (gerçek supervisor + testee) Windows CI'da.
 
-**Bitti sayılır:** Windows CI'da smoke (çökme izolasyonu) ve embedded yeşil.
+**Bitti sayılır:** Windows CI'da `cargo test -p serveslot-core --lib --test bus` yeşil (çöken abone yalnız kendisi yeniden başlar).
 
-**Kapsam dışı:** Sanal alan (04), sınırlar (05), servis (06).
+**Kapsam dışı:** serveslotd, gömülü kip, smoke/embedded testleri (02d); sanal alan (04), sınırlar (05), servis (06).

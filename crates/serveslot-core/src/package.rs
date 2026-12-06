@@ -377,7 +377,9 @@ pub fn pack(
     }
     for rel in data_files(dir, &exec)? {
         let data = fs::read(dir.join(&rel)).map_err(|e| e.to_string())?;
-        let name = format!("data/{}", rel.to_str().ok_or("non-UTF-8 file name")?);
+        // Member names always use '/', whatever this system's separator.
+        let parts: Option<Vec<&str>> = rel.components().map(|c| c.as_os_str().to_str()).collect();
+        let name = format!("data/{}", parts.ok_or("non-UTF-8 file name")?.join("/"));
         add(&mut w, name, &data, 0o644)?;
     }
     let sums_text: String = sums.iter().map(|(n, h)| format!("{h}  {n}\n")).collect();

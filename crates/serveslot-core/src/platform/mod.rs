@@ -37,8 +37,8 @@ mod unix_group;
 pub use unix_group::Group;
 
 /// The Seatbelt profile generator is plain string building, so it is also
-/// compiled (and unit-tested) on Linux.
-#[cfg(any(target_os = "macos", test))]
+/// compiled (and unit-tested) on Linux (its tests use Unix paths).
+#[cfg(any(target_os = "macos", all(test, unix)))]
 pub(crate) mod seatbelt;
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]

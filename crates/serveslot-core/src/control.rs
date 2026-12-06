@@ -242,6 +242,8 @@ mod tests {
     }
 
     #[test]
+    // Windows: brokered sockets need WSADuplicateSocketW (docs/plans/windows-kirilma.md).
+    #[cfg(unix)]
     fn connects_only_to_declared_peers() {
         let (c, h) = setup();
         // Declared, nothing listening: the error says so.
