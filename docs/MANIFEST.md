@@ -74,6 +74,16 @@ allocates in one tick, and children of the plugin are not counted.
 `cpu_percent` is not enforced on macOS. The sandbox (`strict`) uses
 Seatbelt there: files and network as on Linux, no system call filter.
 
+On Windows each plugin runs in a Job object. `memory_mb` caps the
+committed memory of all its processes together: an allocation over it
+fails, and the runtime then ends the job and reports the exit as out of
+memory. `cpu_percent` is a hard cap on the job's CPU rate (a share of one
+core, converted to Windows' share of the whole machine). When the runtime
+exits, the job closes and its plugins end with it. The sandbox (`strict`)
+is an AppContainer per plugin: files through ACL entries for the
+container, network only with `net` (the `internetClient` capability), no
+system call filter.
+
 ## `[needs]`: devices and access
 
 The runtime opens each device itself and hands the plugin an open file

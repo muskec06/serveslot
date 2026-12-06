@@ -891,7 +891,7 @@ fn launch_plugin(env: &SpawnEnv<'_>, slot: &Slot, l: Launch<'_>) -> io::Result<G
 /// Windows: `CreateProcessW` into a new Job object (the plugin's group),
 /// inheriting only the log pipe and the control channel.
 #[cfg(windows)]
-fn launch_plugin(_env: &SpawnEnv<'_>, _slot: &Slot, l: Launch<'_>) -> io::Result<Group> {
+fn launch_plugin(_env: &SpawnEnv<'_>, slot: &Slot, l: Launch<'_>) -> io::Result<Group> {
     use crate::platform::child::{spawn, Spawn};
     spawn(Spawn {
         exec: l.exec,
@@ -901,6 +901,7 @@ fn launch_plugin(_env: &SpawnEnv<'_>, _slot: &Slot, l: Launch<'_>) -> io::Result
         stdout: l.stdout,
         control: l.control,
         container: l.sandbox.container.as_ref(),
+        limits: &slot.prepared,
     })
 }
 

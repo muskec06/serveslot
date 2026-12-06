@@ -1,8 +1,9 @@
 //! Memory limits (faz-2/05): a plugin over `memory_mb` is stopped and
 //! restarted alone; one under its limit keeps running. Linux without a
 //! delegated cgroup uses RLIMIT_DATA (the allocation fails); macOS kills
-//! the plugin from the runtime's footprint check (`OutOfMemory`).
-#![cfg(unix)] // Windows limits (Job object): faz-3/05
+//! the plugin from the runtime's footprint check (`OutOfMemory`); Windows
+//! caps the job's committed memory and the runtime ends the job when the
+//! job reports the limit (`OutOfMemory`).
 
 use std::fs;
 use std::path::Path;
@@ -56,7 +57,7 @@ fn plugin_over_its_memory_limit_is_stopped_alone() {
     };
     let hog_log = fs::read_to_string(sup.log_path("hog")).unwrap_or_default();
     assert!(!hog_log.contains("allocated 4096 MB"), "{hog_log}");
-    if cfg!(target_os = "macos") {
+    if cfg!(any(target_os = "macos", windows)) {
         assert_eq!(hog_exit, Exit::OutOfMemory);
     } else {
         assert!(hog_exit.is_failure(), "{hog_exit:?}");

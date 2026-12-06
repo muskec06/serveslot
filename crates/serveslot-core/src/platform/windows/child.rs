@@ -184,6 +184,8 @@ pub struct Spawn<'a> {
     pub control: OwnedFd,
     /// The AppContainer to start in (`None`: the runtime user's rights).
     pub container: Option<&'a Container>,
+    /// Memory and CPU limits for the plugin's Job object.
+    pub limits: &'a super::limits::Prepared,
 }
 
 /// Starts a plugin in a new Job object.
@@ -207,7 +209,7 @@ pub fn spawn(s: Spawn<'_>) -> io::Result<Group> {
         }
     }
 
-    let job = new_job()?;
+    let job = new_job(s.limits)?;
     let attrs = AttributeList::new(&inherit, s.container)?;
     let mut si: STARTUPINFOEXW = unsafe { std::mem::zeroed() };
     si.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;
@@ -291,7 +293,7 @@ pub fn spawn(s: Spawn<'_>) -> io::Result<Group> {
 
 /// A Job object whose processes die with it and do not show crash dialogs
 /// (an unhandled exception ends the process, as a crash should).
-fn new_job() -> io::Result<OwnedHandle> {
+fn new_job(limits: &super::limits::Prepared) -> io::Result<OwnedHandle> {
     // SAFETY: FFI boundary; no attributes, no name.
     let h = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
     if h.is_null() {
@@ -301,8 +303,11 @@ fn new_job() -> io::Result<OwnedHandle> {
     let job = unsafe { OwnedHandle::from_raw_handle(h) };
     // SAFETY: an all-zero limit struct is a valid value.
     let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
-    info.BasicLimitInformation.LimitFlags =
-        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION;
+    let (memory_flag, memory) = super::limits::job_memory(limits);
+    info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION
+        | memory_flag;
+    info.JobMemoryLimit = memory;
     // SAFETY: FFI boundary; `info` is valid for its size.
     let ok = unsafe {
         SetInformationJobObject(
@@ -315,6 +320,7 @@ fn new_job() -> io::Result<OwnedHandle> {
     if ok == 0 {
         return Err(io::Error::last_os_error());
     }
+    super::limits::attach(limits, job.as_raw_handle())?;
     Ok(job)
 }
 
