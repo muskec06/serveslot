@@ -4,9 +4,9 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-3/06c Windows çalışma zamanının kendini güncellemesi.
-**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
-**Son rapor:** [2026-12-06 faz-3 ara-2](reports/2026-12-06-faz-3-ara-2.md)
+**Sıradaki adım:** faz-3/07 Windows'ta rakip kıyası.
+**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Son rapor:** [2026-12-06 faz-3 ara-3](reports/2026-12-06-faz-3-ara-3.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032)
 
 ## Fazlar
@@ -33,7 +33,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [05b-windows-c-python-sdk](steps/faz-3/05b-windows-c-python-sdk.md) | tamam | 4017d1b |
 | [06a-windows-servis](steps/faz-3/06a-windows-servis.md) | tamam | 612ec7b |
 | [06b-windows-paket](steps/faz-3/06b-windows-paket.md) | tamam | 14714f6 |
-| [06c-windows-kendini-guncelleme](steps/faz-3/06c-windows-kendini-guncelleme.md) | bekliyor | |
+| [06c-windows-kendini-guncelleme](steps/faz-3/06c-windows-kendini-guncelleme.md) | tamam | 79de9a9 |
 | [07-windows-kiyas](steps/faz-3/07-windows-kiyas.md) | bekliyor | |
 | [08-faz3-kapisi](steps/faz-3/08-faz3-kapisi.md) | bekliyor | |
 
@@ -46,6 +46,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Seatbelt'te kök dizin (`/`) okunamazsa her program dyld'de SIGABRT ile, çıktısız ölür; /private/var/db ve /private/preboot eklemek çözmez, `(literal "/")` çözer (CI ikiye bölme, results/2026-12-05-arm64-macos-sandbox.json)
 
 ## Devir notları (son 3)
+
+### faz-3/06c-windows-kendini-guncelleme — tamam (79de9a9)
+- Ne var: serveslotd handoff.rs (`launch`, `current_bin`, `is_child`, `watch_stop_event`, `HANDOFF_EXIT`=75, kill-on-close Job); lib.rs Windows başlatıcı dalı, `exec_self` çocukta 75 ile çıkar, `test_fail_hook` (SERVESLOT_TEST_FAIL_VERSION); selfupdate `bin_name()`, `running()`; winservice `file_logger`; prune Windows'ta çalışan sürüm klasörünü atlar
+- Sonraki adımın kullanacağı: servis denetimi `scripts/windows_service_check.py` (17 denetim); bench Windows'ta hâlâ derlenmiyor (42 hata, 07)
+- Çalıştır: Actions "windows"
+- Ölçüm: Windows Server 2025: servis denetimleri 17/17 (v1 slottan, v2 SCM yeniden başlatmadan devralır, ilk başlangıçta düşen v3 v2'ye geri alınır, sc stop başlatıcı+çalışma zamanı+eklentileri bitirir) (run 47687918236, results/2026-12-06-x86-windows-guncelleme.json); güncellemede eklenti boşluğu ölçülmedi
+- Karar: D-042; ACL/profil temizliği 07'ye taşındı
+- Açık: SERVESLOT_TEST_FAIL_VERSION ürün kodunda test kancası; konsolda Ctrl+C hâlâ sınanmadı
 
 ### faz-3/06b-windows-paket — tamam (14714f6)
 - Ne var: osutil `write_pointer`/`read_pointer` (Windows'ta işaretçi dosya), `rename` (Windows'ta reddi 5 s yeniden dener), `write_synced`; install `read_link` pub; güven/slot varsayılanları C:\ProgramData\Serveslot\...; package testi Windows'ta; servis denetimine paket bölümü
@@ -62,11 +70,3 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm: Windows Server 2025: servis denetimleri 9/9 (SCM başlatır, olay günlüğünde 17 ticker satırı, taskkill edilen eklenti yalnız kendisi, öldürülen serveslotd SCM ile döner ve eski eklenti kalmaz, sc stop hepsini durdurur) (run 47680491213, results/2026-12-06-x86-windows-servis.json)
 - Karar: D-040; adım 06a/06b diye bölündü
 - Açık: olay kaynakları kayıtsız (Event Viewer "açıklama bulunamadı" notu); konsolda Ctrl+C sınanmadı
-
-### faz-3/05b-windows-c-python-sdk — tamam (4017d1b)
-- Ne var: sdk/c/serveslot_plugin.h platform katmanı (`ssp__send_frame`, `ssp__recv_raw`, `ssp__map`, `ssp__wait/wake(topic)`, `ssp_handle`, Windows'ta `notify_event`); sdk/python `_k32` ctypes, `_map_view`, `Topic._wait`; örneklerde `sleep_us`/`idle`; sdks ve polyglot testleri Windows'ta (clang, python.exe + betik argümanı)
-- Sonraki adımın kullanacağı: testlerde `allow_app_containers(prefix)` (icacls *S-1-15-2-1); C/Python'da lossless imleç yok (release olayı kapatılır)
-- Çalıştır: Actions "windows"
-- Ölçüm: Windows Server 2025: sdks 2/2 (1500 kayıt, gaps=0 lost=0), polyglot 1/1 (300×4 KiB, bad 0, c1b2) (run 47672892229, results/2026-12-06-x86-windows-c-python-sdk.json); hız ölçülmedi (07)
-- Karar: D-039
-- Açık: `ssp_connect`/`Client.connect` Windows'ta yok (aracılı soket 06/sonra); cl.exe desteklenmiyor

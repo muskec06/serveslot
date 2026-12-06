@@ -1,0 +1,66 @@
+{
+ "step": "faz-3/06c",
+ "date": "2026-12-06",
+ "machine": {
+  "system": "Windows Server 2025 (10.0.26100), GitHub Actions windows-2025",
+  "arch": "AMD64",
+  "cpus": 4,
+  "runner": "GitHub Actions 1000006807"
+ },
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47687918236",
+ "checks": {
+  "start: the SCM runs serveslotd": true,
+  "plugins running": true,
+  "event log: plugin lines under their name": true,
+  "runtime log: crasher restarts reported": true,
+  "taskkill plugin: only it restarts": true,
+  "service entry outside the SCM refused": true,
+  "taskkill serveslotd: the SCM restarts it": true,
+  "no plugin of the killed runtime left running": true,
+  "package: signed v1 installed and running": true,
+  "package: crashing v2 rolled back to v1": true,
+  "package: untrusted signer refused": true,
+  "sc stop stops serveslotd and its plugins": true,
+  "runtime: starts from its installed slot": true,
+  "runtime: v2 takes over, the SCM sees no restart": true,
+  "runtime: v3 failing its first start rolled back to v2": true,
+  "runtime: plugins running after rollback": true,
+  "runtime: sc stop ends launcher, runtime and plugins": true
+ },
+ "passed": "17/17",
+ "info": {
+  "eventlog_ticker_lines": 17,
+  "eventlog_runtime_events": 12,
+  "outside_scm": [
+   1,
+   "serveslotd service: not started by the Service Control Manager (The service process could not connect to the service controller. (os error 1063)); use `serveslotd run` in a console"
+  ],
+  "old_plugins_alive": [],
+  "install_1": "pkg 1 installed into C:\\serveslot-svc\\slots (any, signed: 2ee2c42b79533156)",
+  "install_2": "pkg 2 installed into C:\\serveslot-svc\\slots (any, signed: 2ee2c42b79533156); previous 1",
+  "update_json": "{\"event\": \"rolled_back\", \"tried\": \"2\", \"running\": \"1\", \"reason\": \"crashed (Some(Code(3)))\", \"unix_time\": 1796583269}\n",
+  "pkg_current": "1",
+  "untrusted": [
+   1,
+   "serveslotd install: no valid signature by a trusted key (signed by: 2ee2c42b79533156)"
+  ],
+  "left_after_stop": "INFO: No tasks are running which match the specified criteria.",
+  "stopping_logged": true,
+  "rt_install_1": "serveslotd 1 installed into C:\\serveslot-svc\\runtime (any, signed: 2ee2c42b79533156)",
+  "rt_exe_1": "C:\\serveslot-svc\\runtime\\serveslotd\\1\\serveslotd.exe",
+  "rt_install_2": "serveslotd 2 installed into C:\\serveslot-svc\\runtime (any, signed: 2ee2c42b79533156); previous 1",
+  "rt_update_json_2": "{\"event\": \"ok\", \"tried\": \"2\", \"running\": \"2\", \"reason\": \"healthy\", \"unix_time\": 1796583282}\n",
+  "rt_exe_2": "C:\\serveslot-svc\\runtime\\serveslotd\\2\\serveslotd.exe",
+  "rt_install_3": "serveslotd 3 installed into C:\\serveslot-svc\\runtime (any, signed: 2ee2c42b79533156); previous 2",
+  "rt_update_json_3": "{\"event\": \"rolled_back\", \"tried\": \"3\", \"running\": \"2\", \"reason\": \"the new runtime stopped during its trial\", \"unix_time\": 1796583285}\n",
+  "rt_current": "2",
+  "rt_exe_3": "C:\\serveslot-svc\\runtime\\serveslotd\\2\\serveslotd.exe",
+  "rt_left_after_stop": "INFO: No tasks are running which match the specified criteria.INFO: No tasks are running which match the specified criteria."
+ },
+ "commit": "79de9a9",
+ "method": "service = launcher (serveslotd service run ... --runtime-root R) starting R\\serveslotd\\<current>\\serveslotd.exe run ... as a child in a kill-on-close job; a switching child exits 75 and the launcher starts the new current; any other exit ends the service with an error and the SCM failure actions (failureflag 1) restart it; v3 failure produced by SERVESLOT_TEST_FAIL_VERSION=3 in the service environment (D-042)",
+ "found_in_ci": [
+  "a runtime rolling back from its own version cannot delete that version's folder (running exe): prune now skips it on Windows"
+ ],
+ "not_measured": "plugin gap across a runtime update on Windows (no timestamped heartbeat in this check)"
+}

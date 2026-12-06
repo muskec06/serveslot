@@ -153,7 +153,15 @@ to `serveslotd run`). As an administrator:
   x.slot --root C:\ProgramData\Serveslot\slots --trust <keys-folder>`;
   default trust folder `C:\ProgramData\Serveslot\trusted`). The slot
   pointers `current` and `previous` are small files holding the version
-  name instead of symbolic links. The runtime's own update on Windows:
-  faz-3/06c.
-- `scripts/windows_service_check.py` checks this on Windows (12/12 on
-  Windows Server 2025, results/2026-12-06-x86-windows-paket.json).
+  name instead of symbolic links.
+- The runtime updates itself when the service runs it from its own slot:
+  install the runtime package with `--root C:\ProgramData\Serveslot\runtime`,
+  add `--runtime-root C:\ProgramData\Serveslot\runtime` to the service's
+  `binPath` and run `sc.exe failureflag serveslotd 1`. The service process
+  is then a launcher: it runs `runtime\serveslotd\<current>\serveslotd.exe`
+  as a child (ended with the launcher). A new version takes over without
+  the SCM restarting the service (plugins are stopped and started again);
+  a version that fails during its trial ends the service with an error,
+  the failure actions start it again and the version is rolled back.
+- `scripts/windows_service_check.py` checks this on Windows (17/17 on
+  Windows Server 2025, results/2026-12-06-x86-windows-guncelleme.json).
