@@ -1,0 +1,22 @@
+{
+ "step": "faz-3/03",
+ "machine": {
+  "system": "Windows Server 2025 (10.0.26100), GitHub Actions windows-2025",
+  "arch": "AMD64",
+  "cpus": 4,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+ },
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47652713761",
+ "commit": "7a53402",
+ "design": "two manual-reset events per topic (notify, release) granted with ring+signal; waiter: ResetEvent, re-check word, WaitForSingleObject(<= 2 ms slice); waker: SetEvent; unregistered words poll (D-036)",
+ "tests": {
+  "serveslot-proto": {"passed": 11, "failed": 0, "new": "registered_word_wakes_through_its_event"},
+  "serveslot-sdk": {"passed": 12, "failed": 0, "note": "includes lossless ring tests (in-process, unregistered words: polling path)"},
+  "serveslot-core --lib": {"passed": 38, "failed": 0},
+  "serveslot-core tests/bus": {"passed": 2, "failed": 0},
+  "serveslot-stage tests/large": {"passed": 2, "failed": 0, "cases": ["4 MiB records, 4-slot ring, 40 records, bad 0", "lossless 1 MiB at full speed, 300 records, lost 0, bad 0"]},
+  "serveslotd tests/smoke": {"passed": 3, "failed": 0},
+  "serveslot tests/embedded": {"passed": 3, "failed": 0}
+ },
+ "not_measured": "wake latency and CPU vs sockets on Windows: faz-3/07"
+}
