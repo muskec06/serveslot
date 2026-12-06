@@ -41,9 +41,28 @@ const PYTHON: &str = "python3";
 #[cfg(windows)]
 const PYTHON: &str = "python";
 
+/// Windows: lets every AppContainer read the Python installation, once per
+/// test binary (Program Files already allows this; the CI's tool cache
+/// does not). Granting it per plugin through `needs.read` would rewrite
+/// the ACL of the whole tree at every start.
+fn allow_app_containers(prefix: &str) {
+    if !cfg!(windows) {
+        return;
+    }
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let ok = Command::new("icacls")
+            .args([prefix, "/grant", "*S-1-15-2-1:(OI)(CI)RX", "/Q"])
+            .status()
+            .unwrap();
+        assert!(ok.success(), "icacls {prefix}");
+    });
+}
+
 /// The Python plugin's exec, extra leading args and `[needs]` lines: the
 /// script itself on Unix (`#!` line); on Windows the interpreter, the
-/// script as its first argument, and read access to the installation.
+/// script as its first argument (the installation must be readable from
+/// the AppContainer).
 fn python_plugin(script: &str) -> (PathBuf, Vec<String>, String) {
     if cfg!(unix) {
         return (PathBuf::from(script), Vec::new(), String::new());
@@ -58,10 +77,11 @@ fn python_plugin(script: &str) -> (PathBuf, Vec<String>, String) {
     let text = String::from_utf8(out.stdout).unwrap();
     let mut l = text.lines().map(str::trim);
     let (exe, prefix) = (l.next().unwrap(), l.next().unwrap());
+    allow_app_containers(prefix);
     (
         PathBuf::from(exe),
         vec![format!("${{SLOT_DIR}}/{script}")],
-        format!("[needs]\nread = [{prefix:?}]\n\n"),
+        String::new(),
     )
 }
 

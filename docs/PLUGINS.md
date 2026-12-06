@@ -73,9 +73,11 @@ On Windows the C header builds with clang (`clang -fms-runtime-lib=static
 -I sdk/c ...`; cl.exe lacks the `__atomic` builtins), and device or socket
 values are `HANDLE`s (`ssp_handle`). Windows starts no script by its `#!`
 line: a Python plugin's `exec` is the interpreter (`python.exe`), its
-first argument the script (`"${SLOT_DIR}/relay.py"`), and `needs.read`
-lists the Python installation (`sys.base_prefix`) so the AppContainer can
-load it. `ssp_connect` / `Client.connect` are not available on Windows yet.
+first argument the script (`"${SLOT_DIR}/relay.py"`). The Python
+installation must be readable by AppContainers: under Program Files it
+is; elsewhere grant it once (`icacls <prefix> /grant
+*S-1-15-2-1:(OI)(CI)RX`; `needs.read` also works but rewrites the
+tree's ACL at every start). `ssp_connect` / `Client.connect` are not available on Windows yet.
 
 ## Four languages in one chain
 

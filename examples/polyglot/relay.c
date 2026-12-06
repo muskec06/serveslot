@@ -16,7 +16,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: relay <in-topic> <out-topic> <tag-index> <tag>\n");
         return 2;
     }
-    setvbuf(stdout, NULL, _IOLBF, 0);
+    setvbuf(stdout, NULL, _IONBF, 0); /* MSVC has no line buffering */
     int at = atoi(argv[3]), tag = (int)strtol(argv[4], NULL, 0);
     if (at < 16 || at >= 24) { fprintf(stderr, "relay: tag index must be 16..23\n"); return 2; }
     ssp_client c;

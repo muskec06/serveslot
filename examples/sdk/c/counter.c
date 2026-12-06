@@ -32,7 +32,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: counter pub <topic> <interval-us> | sub <topic> <n>\n");
         return 2;
     }
-    setvbuf(stdout, NULL, _IOLBF, 0);
+    setvbuf(stdout, NULL, _IONBF, 0); /* MSVC has no line buffering */
     ssp_client c;
     if (ssp_init(&c) != 0) { perror("ssp_init"); return 1; }
     ssp_topic t;

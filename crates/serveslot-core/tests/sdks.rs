@@ -36,7 +36,7 @@ const PYTHON: &str = "python3";
 const PYTHON: &str = "python";
 
 /// The Python interpreter and its installation folder (`sys.base_prefix`),
-/// which a sandboxed plugin must be allowed to read on Windows.
+/// which a sandboxed plugin must be able to read on Windows.
 fn python() -> Option<(String, String)> {
     let out = Command::new(PYTHON)
         .args([
@@ -48,6 +48,24 @@ fn python() -> Option<(String, String)> {
     let text = String::from_utf8(out.stdout).ok()?;
     let mut lines = text.lines();
     Some((lines.next()?.trim().into(), lines.next()?.trim().into()))
+}
+
+/// Windows: lets every AppContainer read the Python installation, once per
+/// test binary (Program Files already allows this; the CI's tool cache
+/// does not). Granting it per plugin through `needs.read` would rewrite
+/// the ACL of the whole tree at every start.
+fn allow_app_containers(prefix: &str) {
+    if !cfg!(windows) {
+        return;
+    }
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let ok = Command::new("icacls")
+            .args([prefix, "/grant", "*S-1-15-2-1:(OI)(CI)RX", "/Q"])
+            .status()
+            .unwrap();
+        assert!(ok.success(), "icacls {prefix}");
+    });
 }
 
 /// Builds the C example and stages the Python one; None if a tool is missing.
@@ -100,17 +118,16 @@ fn plugin(dir: &Path, name: &str, exec: &Path, args: &[&str], section: &str) -> 
     }
     let mut args: Vec<String> = args.iter().map(|a| format!("{a:?}")).collect();
     let mut exec = exec.display().to_string();
-    let mut needs = String::new();
     // Windows runs no script directly: the interpreter is the executable,
     // and its installation must be readable from the sandbox.
     if cfg!(windows) && exec == PY {
         let (python, prefix) = python().unwrap();
         args.insert(0, format!("{:?}", format!("${{SLOT_DIR}}/{PY}")));
+        allow_app_containers(&prefix);
         exec = python;
-        needs = format!("[needs]\nread = [{prefix:?}]\n");
     }
     let text = format!(
-        "name = {name:?}\nversion = \"1\"\nexec = {exec:?}\nargs = [{}]\n{needs}\
+        "name = {name:?}\nversion = \"1\"\nexec = {exec:?}\nargs = [{}]\n\
          [[{section}]]\ntopic = \"nums\"\nrecord_size = 8\n",
         args.join(", ")
     );
