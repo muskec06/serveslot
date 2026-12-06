@@ -145,6 +145,10 @@ fn network_needs_to_be_declared() {
         eprintln!("SKIP refusal checks: network sandbox unavailable");
     } else {
         assert_eq!(field(off, "tcp"), EPERM, "{off}");
+        // Windows drops refused UDP silently: no answer arrives.
+        #[cfg(windows)]
+        assert_ne!(field(off, "udp"), "ok", "{off}");
+        #[cfg(unix)]
         assert_eq!(field(off, "udp"), EPERM, "{off}");
     }
     sup.shutdown();

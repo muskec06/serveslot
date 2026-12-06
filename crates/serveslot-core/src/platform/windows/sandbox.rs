@@ -186,10 +186,17 @@ impl Prepared {
 }
 
 /// Can this system create an AppContainer profile?
+/// Checked once per process: creating the same profile from several
+/// threads at once can fail (seen in CI with parallel tests).
 pub fn probe() -> Support {
-    Support {
-        appcontainer: profile("serveslot.probe").is_ok(),
-    }
+    static SUPPORT: std::sync::OnceLock<Support> = std::sync::OnceLock::new();
+    *SUPPORT.get_or_init(|| match profile("serveslot.probe") {
+        Ok(_) => Support { appcontainer: true },
+        Err(e) => {
+            eprintln!("serveslot: AppContainer unavailable: {e}");
+            Support::default()
+        }
+    })
 }
 
 /// `serveslot.<plugin>.<hash of name and work folder>`: at most 64
@@ -213,6 +220,9 @@ pub fn profile_name(name: &str) -> String {
 
 /// The SID of AppContainer profile `name`, creating the profile if needed.
 fn profile(name: &str) -> io::Result<Sid> {
+    // One profile operation at a time in this process (see `probe`).
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let w = wide(OsStr::new(name));
     let mut p: PSID = std::ptr::null_mut();
     // SAFETY: FFI boundary; NUL-terminated strings (display name and

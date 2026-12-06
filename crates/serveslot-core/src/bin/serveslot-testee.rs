@@ -214,10 +214,22 @@ fn main() {
                 Duration::from_secs(5),
             )
             .map(|_| ());
+            // A refused UDP send is dropped silently (send_to succeeds), so
+            // UDP counts as open only when a DNS answer comes back.
             #[cfg(windows)]
-            let udp = std::net::UdpSocket::bind("0.0.0.0:0")
-                .and_then(|u| u.send_to(&[0], "1.1.1.1:53"))
-                .map(|_| ());
+            let udp = std::net::UdpSocket::bind("0.0.0.0:0").and_then(|u| {
+                // Query: id 1, recursion desired, one question "a.root-servers.net" A IN.
+                let mut q = vec![0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+                for label in ["a", "root-servers", "net"] {
+                    q.push(label.len() as u8);
+                    q.extend_from_slice(label.as_bytes());
+                }
+                q.extend_from_slice(&[0, 0, 1, 0, 1]);
+                u.set_read_timeout(Some(Duration::from_secs(3)))?;
+                u.send_to(&q, "1.1.1.1:53")?;
+                let mut buf = [0u8; 512];
+                u.recv_from(&mut buf).map(|_| ())
+            });
             #[cfg(unix)]
             let tcp = std::net::TcpListener::bind("127.0.0.1:0").map(|_| ());
             #[cfg(unix)]
