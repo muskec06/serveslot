@@ -31,7 +31,8 @@ mod unix {
 }
 
 /// Windows: the fake devices' channel is a message-mode pipe
-/// (`platform::packet_pair`): one write is one request, one read one reply.
+/// (`serveslot_proto::platform::packet_pair`): one write is one request,
+/// one read one reply.
 #[cfg(windows)]
 pub use windows::*;
 

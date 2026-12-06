@@ -25,8 +25,9 @@ use windows_sys::Win32::System::Memory::{
     CreateFileMappingW, FILE_MAP_READ, PAGE_READWRITE, SECTION_QUERY,
 };
 use windows_sys::Win32::System::Pipes::{
-    ConnectNamedPipe, CreateNamedPipeW, GetNamedPipeClientProcessId, PIPE_READMODE_BYTE,
-    PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT,
+    ConnectNamedPipe, CreateNamedPipeW, GetNamedPipeClientProcessId, SetNamedPipeHandleState,
+    NAMED_PIPE_MODE, PIPE_READMODE_BYTE, PIPE_READMODE_MESSAGE, PIPE_REJECT_REMOTE_CLIENTS,
+    PIPE_TYPE_BYTE, PIPE_TYPE_MESSAGE, PIPE_WAIT,
 };
 use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
@@ -73,8 +74,33 @@ fn unique_pipe_name() -> String {
 /// of a duplex byte-mode named pipe, both opened by this process,
 /// non-inheritable. The pipe has one instance, refuses remote clients, and
 /// the client is checked to be this process (nobody else got in between).
-#[allow(unsafe_code)]
 pub fn control_pair() -> io::Result<(OwnedFd, OwnedFd)> {
+    pipe_pair(PIPE_TYPE_BYTE | PIPE_READMODE_BYTE)
+}
+
+/// Like [`control_pair`], but message-mode: each write is read back as one
+/// packet (the fake devices' channel, `SOCK_SEQPACKET` on Unix).
+#[allow(unsafe_code)]
+pub fn packet_pair() -> io::Result<(OwnedFd, OwnedFd)> {
+    let (server, client) = pipe_pair(PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE)?;
+    let mode: NAMED_PIPE_MODE = PIPE_READMODE_MESSAGE;
+    // SAFETY: FFI boundary; valid pipe handle and mode pointer.
+    let ok = unsafe {
+        SetNamedPipeHandleState(
+            client.as_raw_handle() as HANDLE,
+            &mode,
+            std::ptr::null(),
+            std::ptr::null(),
+        )
+    };
+    if ok == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok((server, client))
+}
+
+#[allow(unsafe_code)]
+fn pipe_pair(mode: NAMED_PIPE_MODE) -> io::Result<(OwnedFd, OwnedFd)> {
     let name = wide(&unique_pipe_name());
     // SAFETY: FFI boundary; `name` is a NUL-terminated UTF-16 string that
     // outlives both calls; null security attributes mean the default DACL
@@ -84,7 +110,7 @@ pub fn control_pair() -> io::Result<(OwnedFd, OwnedFd)> {
             CreateNamedPipeW(
                 name.as_ptr(),
                 PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
-                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+                mode | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
                 1,
                 PIPE_BUFFER,
                 PIPE_BUFFER,
@@ -311,6 +337,21 @@ mod tests {
             UnmapViewOfFile(w);
             UnmapViewOfFile(r);
         }
+    }
+
+    #[test]
+    fn packet_pair_keeps_message_boundaries() {
+        use std::io::{Read, Write};
+        let (a, b) = packet_pair().unwrap();
+        let mut a = std::fs::File::from(a);
+        let mut b = std::fs::File::from(b);
+        a.write_all(b"one").unwrap();
+        a.write_all(b"three").unwrap();
+        let mut buf = [0u8; 16];
+        assert_eq!(b.read(&mut buf).unwrap(), 3);
+        assert_eq!(b.read(&mut buf).unwrap(), 5);
+        b.write_all(b"ok").unwrap();
+        assert_eq!(a.read(&mut buf).unwrap(), 2);
     }
 
     #[test]
