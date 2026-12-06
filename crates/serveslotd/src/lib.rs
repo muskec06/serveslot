@@ -190,7 +190,7 @@ fn exec_self(bin: &Path) -> String {
 }
 
 /// Windows cannot replace a running process image; the runtime's own
-/// update there goes through the Windows service (faz-3/06b).
+/// update there goes through the Windows service (faz-3/06c).
 #[cfg(windows)]
 fn exec_self(bin: &Path) -> String {
     format!(

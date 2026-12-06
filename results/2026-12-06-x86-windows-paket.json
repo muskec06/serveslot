@@ -1,0 +1,54 @@
+{
+ "step": "faz-3/06b",
+ "date": "2026-12-06",
+ "machine": {
+  "system": "Windows Server 2025 (10.0.26100), GitHub Actions windows-2025",
+  "arch": "AMD64",
+  "cpus": 4,
+  "runner": "GitHub Actions 1000006801"
+ },
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47685139192",
+ "checks": {
+  "start: the SCM runs serveslotd": true,
+  "plugins running": true,
+  "event log: plugin lines under their name": true,
+  "runtime log: crasher restarts reported": true,
+  "taskkill plugin: only it restarts": true,
+  "service entry outside the SCM refused": true,
+  "taskkill serveslotd: the SCM restarts it": true,
+  "no plugin of the killed runtime left running": true,
+  "package: signed v1 installed and running": true,
+  "package: crashing v2 rolled back to v1": true,
+  "package: untrusted signer refused": true,
+  "sc stop stops serveslotd and its plugins": true
+ },
+ "passed": "12/12",
+ "info": {
+  "eventlog_ticker_lines": 17,
+  "eventlog_runtime_events": 12,
+  "outside_scm": [
+   1,
+   "serveslotd service: not started by the Service Control Manager (The service process could not connect to the service controller. (os error 1063)); use `serveslotd run` in a console"
+  ],
+  "old_plugins_alive": [],
+  "install_1": "pkg 1 installed into C:\\serveslot-svc\\slots (any, signed: 8dbc7b0ab24db405)",
+  "install_2": "pkg 2 installed into C:\\serveslot-svc\\slots (any, signed: 8dbc7b0ab24db405); previous 1",
+  "update_json": "{\"event\": \"rolled_back\", \"tried\": \"2\", \"running\": \"1\", \"reason\": \"crashed (Some(Code(3)))\", \"unix_time\": 1796581605}\n",
+  "pkg_current": "1",
+  "untrusted": [
+   1,
+   "serveslotd install: no valid signature by a trusted key (signed by: 8dbc7b0ab24db405)"
+  ],
+  "left_after_stop": "INFO: No tasks are running which match the specified criteria.",
+  "stopping_logged": true
+ },
+ "commit": "14714f6",
+ "tests": {
+  "serveslotd tests/package": "1/1 (signed install, untrusted refused, crashing v2 rolled back, healthy v3 kept after probation)"
+ },
+ "found_in_ci": [
+  "a folder with an open file inside cannot be renamed (sums file was still open)",
+  "File::open(..).sync_all() is ERROR_ACCESS_DENIED on Windows (FlushFileBuffers needs write access)",
+  "renaming over a file another process reads without FILE_SHARE_DELETE is denied: retried up to 5 s"
+ ]
+}

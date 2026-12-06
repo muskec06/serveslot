@@ -149,6 +149,11 @@ to `serveslotd run`). As an administrator:
   found" note around each line.
 - The state folder defaults to `C:\ProgramData\Serveslot\state`. Plugins
   run in AppContainers with job object limits (MANIFEST.md).
-- Signed packages and the runtime's own update on Windows: faz-3/06b.
-- `scripts/windows_service_check.py` checks this on Windows (9/9 on
-  Windows Server 2025, results/2026-12-06-x86-windows-servis.json).
+- Signed packages install and roll back as on Linux (`serveslotd install
+  x.slot --root C:\ProgramData\Serveslot\slots --trust <keys-folder>`;
+  default trust folder `C:\ProgramData\Serveslot\trusted`). The slot
+  pointers `current` and `previous` are small files holding the version
+  name instead of symbolic links. The runtime's own update on Windows:
+  faz-3/06c.
+- `scripts/windows_service_check.py` checks this on Windows (12/12 on
+  Windows Server 2025, results/2026-12-06-x86-windows-paket.json).
