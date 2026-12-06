@@ -13,6 +13,10 @@ Copy this file next to your plugin. See docs/PROTOCOL.md.
     fd = c.device_fd("serial", "/dev/ttyS1")
     sock = c.connect("broker:1883")        # a socket.socket
 
+On Windows the control channel is a named pipe handle and topics are
+section handles mapped with MapViewOfFile (ctypes, kernel32); waiters
+sleep on the topic's event in slices of at most 2 ms (D-036).
+
 Python has no atomic read-modify-write on shared memory, so a Python
 subscriber counts itself in the shared waiter counter non-atomically; a
 lost update only costs extra wake-ups or a wake-up delayed until the
@@ -35,12 +39,30 @@ OFF_WRITE_SEQ = 64
 HELLO, WELCOME, OPEN, GRANTED, ERROR, DEVICE, CONNECT, CONNECTED = 1, 2, 3, 4, 5, 6, 7, 8
 KINDS = {"serial": 0, "i2c": 1, "gpio": 2}
 
+_WINDOWS = os.name == "nt"
 _DARWIN = platform.system() == "Darwin"
-_FUTEX = None if _DARWIN else {
+_FUTEX = None if _DARWIN or _WINDOWS else {
     "x86_64": 202, "aarch64": 98, "armv7l": 240, "armv6l": 240, "i686": 240
 }.get(platform.machine())
 _FUTEX_WAIT, _FUTEX_WAKE = 0, 1
-_libc = ctypes.CDLL(None, use_errno=True)
+_libc = None if _WINDOWS else ctypes.CDLL(None, use_errno=True)
+if _WINDOWS:
+    from ctypes import wintypes as _wt
+
+    _k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    for _name, _args, _ret in [
+        ("MapViewOfFile", [_wt.HANDLE, _wt.DWORD, _wt.DWORD, _wt.DWORD, ctypes.c_size_t], ctypes.c_void_p),
+        ("CloseHandle", [_wt.HANDLE], _wt.BOOL),
+        ("ResetEvent", [_wt.HANDLE], _wt.BOOL),
+        ("SetEvent", [_wt.HANDLE], _wt.BOOL),
+        ("WaitForSingleObject", [_wt.HANDLE, _wt.DWORD], _wt.DWORD),
+        ("ReadFile", [_wt.HANDLE, ctypes.c_void_p, _wt.DWORD, ctypes.POINTER(_wt.DWORD), ctypes.c_void_p], _wt.BOOL),
+        ("WriteFile", [_wt.HANDLE, ctypes.c_void_p, _wt.DWORD, ctypes.POINTER(_wt.DWORD), ctypes.c_void_p], _wt.BOOL),
+    ]:
+        getattr(_k32, _name).argtypes = _args
+        getattr(_k32, _name).restype = _ret
+    _FILE_MAP_WRITE, _FILE_MAP_READ = 0x2, 0x4
+    _WAIT_SLICE_MS = 2
 # macOS: __ulock_wait/__ulock_wake on the shared word (libSystem).
 _UL_COMPARE_AND_WAIT_SHARED, _ULF_WAKE_ALL = 3, 0x100
 # Longest sleep without a wake-up (covers a lost waiter-count update).
@@ -101,19 +123,43 @@ class _Reader:
         return s
 
 
+def _close(fd):
+    if _WINDOWS:
+        _k32.CloseHandle(fd)
+    else:
+        os.close(fd)
+
+
+def _map_view(handle, length, writable):
+    """Maps a section handle; a ctypes byte array over the view."""
+    addr = _k32.MapViewOfFile(handle, _FILE_MAP_WRITE if writable else _FILE_MAP_READ, 0, 0, length)
+    if not addr:
+        raise ctypes.WinError(ctypes.get_last_error())
+    return (ctypes.c_char * length).from_address(addr)
+
+
 class Topic:
     """One end of a topic. Use `send` on publishers, `recv` on subscribers."""
 
-    def __init__(self, ring_fd, signal_fd, record_size, capacity, ring_len, signal_len, writable):
+    def __init__(self, fds, record_size, capacity, ring_len, signal_len, writable):
         self.record_size, self.capacity = record_size, capacity
         self.stride = (16 + record_size + 63) // 64 * 64
         if record_size == 0 or capacity == 0 or signal_len < 64 or ring_len < HEADER + capacity * self.stride:
+            for f in fds:
+                _close(f)
             raise Error(1, "bad topic parameters")
-        prot = mmap.PROT_READ | (mmap.PROT_WRITE if writable else 0)
-        self.ring = mmap.mmap(ring_fd, ring_len, mmap.MAP_SHARED, prot)
-        self.signal = mmap.mmap(signal_fd, signal_len, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE)
-        os.close(ring_fd)
-        os.close(signal_fd)
+        self._event = None
+        if _WINDOWS:
+            self.ring = _map_view(fds[0], ring_len, writable)
+            self.signal = _map_view(fds[1], signal_len, True)
+            self._event = fds[2]
+            _close(fds[3])  # release event: lossless cursors, not used here
+        else:
+            prot = mmap.PROT_READ | (mmap.PROT_WRITE if writable else 0)
+            self.ring = mmap.mmap(fds[0], ring_len, mmap.MAP_SHARED, prot)
+            self.signal = mmap.mmap(fds[1], signal_len, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE)
+        _close(fds[0])
+        _close(fds[1])
         self._notify = ctypes.c_uint32.from_buffer(self.signal, 0)
         self._waiters = ctypes.c_uint32.from_buffer(self.signal, 4)
         self._notify_addr = ctypes.addressof(self._notify)
@@ -139,7 +185,21 @@ class Topic:
         struct.pack_into("<Q", self.ring, OFF_WRITE_SEQ, seq + 1)
         self._notify.value = (self._notify.value + 1) & 0xFFFFFFFF
         if self._waiters.value:
-            _futex(self._notify_addr, _FUTEX_WAKE, 0x7FFFFFFF)
+            if self._event is not None:
+                _k32.SetEvent(self._event)
+            else:
+                _futex(self._notify_addr, _FUTEX_WAKE, 0x7FFFFFFF)
+
+    def _wait(self, seen, timeout):
+        if self._event is None:
+            _futex(self._notify_addr, _FUTEX_WAIT, seen, timeout)
+            return
+        # Reset, re-check, then a short slice (two waiters may reset each
+        # other's wake-up).
+        _k32.ResetEvent(self._event)
+        if self._notify.value != seen:
+            return
+        _k32.WaitForSingleObject(self._event, max(1, min(int(timeout * 1000), _WAIT_SLICE_MS)))
 
     def try_recv(self):
         """The next record as bytes, or None if there is nothing new."""
@@ -178,7 +238,7 @@ class Topic:
                 return None
             self._waiters.value += 1
             if self._write_seq() <= self.next:
-                _futex(self._notify_addr, _FUTEX_WAIT, seen, max(left, 0))
+                self._wait(seen, max(left, 0))
             self._waiters.value = max(self._waiters.value - 1, 0)
 
 
@@ -187,9 +247,12 @@ class Client:
 
     def __init__(self, fd=None):
         fd = int(os.environ["SERVESLOT_CONTROL_FD"]) if fd is None else fd
-        self.sock = socket.socket(fileno=fd)
-        # Linux: SOCK_SEQPACKET (one message per recv); macOS: a stream.
-        self._stream = self.sock.type == socket.SOCK_STREAM
+        if _WINDOWS:
+            self.sock, self._pipe, self._stream = None, fd, True
+        else:
+            self.sock, self._pipe = socket.socket(fileno=fd), None
+            # Linux: SOCK_SEQPACKET (one message per recv); macOS: a stream.
+            self._stream = self.sock.type == socket.SOCK_STREAM
         self._send(struct.pack("<BI", HELLO, PROTOCOL_VERSION))
         tag, r, _ = self._recv()
         if tag != WELCOME:
@@ -206,7 +269,37 @@ class Client:
             self.devices.append([kind, backend, name, items, fds[0]])
 
     def _send(self, body):
-        self.sock.sendall(struct.pack("<I", len(body)) + body)
+        frame = struct.pack("<I", len(body)) + body
+        if self._pipe is None:
+            self.sock.sendall(frame)
+            return
+        frame += b"\0"  # no handles from the plugin
+        done = _wt.DWORD()
+        while frame:
+            if not _k32.WriteFile(self._pipe, frame, len(frame), ctypes.byref(done), None) or not done.value:
+                raise Error(1, "runtime closed the control pipe")
+            frame = frame[done.value :]
+
+    def _read_pipe(self, n):
+        buf = ctypes.create_string_buffer(max(n, 1))
+        got, done = 0, _wt.DWORD()
+        while got < n:
+            ptr = ctypes.byref(buf, got)
+            if not _k32.ReadFile(self._pipe, ptr, n - got, ctypes.byref(done), None) or not done.value:
+                raise Error(1, "runtime closed the control pipe")
+            got += done.value
+        return buf.raw[:n]
+
+    def _recv_pipe(self):
+        """Length prefix, body, then a count byte and that many u64 handles."""
+        head = self._read_pipe(4)
+        body = struct.unpack("<I", head)[0]
+        if body > MAX_FRAME - 4:
+            raise Error(1, "frame too large")
+        data = head + self._read_pipe(body)
+        count = self._read_pipe(1)[0]
+        fds = [struct.unpack("<Q", self._read_pipe(8))[0] for _ in range(count)]
+        return data, fds
 
     def _recv_stream(self):
         """Length prefix first (fds come with the first bytes), then the body."""
@@ -227,7 +320,9 @@ class Client:
         return data, fds
 
     def _recv(self):
-        if self._stream:
+        if self._pipe is not None:
+            data, fds = self._recv_pipe()
+        elif self._stream:
             data, fds = self._recv_stream()
         else:
             data, fds, _flags, _addr = socket.recv_fds(self.sock, MAX_FRAME, 4)
@@ -240,7 +335,7 @@ class Client:
         if tag == ERROR:
             code = r.take("<H")
             for f in fds:
-                os.close(f)
+                _close(f)
             raise Error(code, r.str())
         return tag, r, fds
 
@@ -257,12 +352,15 @@ class Client:
     def _open(self, kind, topic):
         self._send(struct.pack("<BB", OPEN, kind) + _str(topic))
         tag, r, fds = self._recv()
-        if tag != GRANTED or len(fds) != 2:
+        # Ring and signal page; on Windows also the notify and release events.
+        if tag != GRANTED or len(fds) != (4 if _WINDOWS else 2):
+            for f in fds:
+                _close(f)
             raise Error(1, "bad Granted message")
         r.take("<B")
         r.str()
         rs, cap, rl, sl = r.take("<I"), r.take("<I"), r.take("<Q"), r.take("<Q")
-        return Topic(fds[0], fds[1], rs, cap, rl, sl, kind == 0)
+        return Topic(fds, rs, cap, rl, sl, kind == 0)
 
     def publish(self, topic):
         return self._open(0, topic)
@@ -272,6 +370,8 @@ class Client:
 
     def connect(self, addr):
         """A TCP socket to a peer listed under needs.connect."""
+        if _WINDOWS:
+            raise Error(1, "brokered connections are not supported on Windows yet")
         self._send(struct.pack("<B", CONNECT) + _str(addr))
         tag, _r, fds = self._recv()
         if tag != CONNECTED or len(fds) != 1:

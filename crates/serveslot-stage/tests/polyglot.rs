@@ -2,8 +2,8 @@
 //! C relay, the C relay feeds a Python relay and the Python relay feeds a Rust
 //! sink, all over the shared-memory bus. The C and Python plugins use the
 //! single-file SDKs in `sdk/`. The test is
-//! skipped (with a message) when `cc` or `python3` is missing.
-#![cfg(unix)] // C and Python SDKs on Windows: faz-3/05b
+//! skipped (with a message) when `cc` or `python3` is missing (Windows:
+//! `clang` or `python`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -17,12 +17,52 @@ const STAGE: &str = env!("CARGO_BIN_EXE_serveslot-stage");
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
 fn which(tool: &str) -> Option<PathBuf> {
-    let out = Command::new("sh")
-        .args(["-c", &format!("command -v {tool}")])
-        .output()
-        .ok()?;
-    let p = String::from_utf8(out.stdout).ok()?.trim().to_string();
+    let out = if cfg!(windows) {
+        Command::new("where").arg(tool).output().ok()?
+    } else {
+        Command::new("sh")
+            .args(["-c", &format!("command -v {tool}")])
+            .output()
+            .ok()?
+    };
+    let text = String::from_utf8(out.stdout).ok()?;
+    let p = text.lines().next().unwrap_or("").trim().to_string();
     (out.status.success() && !p.is_empty()).then(|| PathBuf::from(p))
+}
+
+/// C compiler and extra flags: clang with the static C runtime on Windows
+/// (no DLL outside System32 inside the AppContainer).
+#[cfg(unix)]
+const CC: (&str, &[&str]) = ("cc", &[]);
+#[cfg(windows)]
+const CC: (&str, &[&str]) = ("clang", &["-fms-runtime-lib=static"]);
+#[cfg(unix)]
+const PYTHON: &str = "python3";
+#[cfg(windows)]
+const PYTHON: &str = "python";
+
+/// The Python plugin's exec, extra leading args and `[needs]` lines: the
+/// script itself on Unix (`#!` line); on Windows the interpreter, the
+/// script as its first argument, and read access to the installation.
+fn python_plugin(script: &str) -> (PathBuf, Vec<String>, String) {
+    if cfg!(unix) {
+        return (PathBuf::from(script), Vec::new(), String::new());
+    }
+    let out = Command::new(PYTHON)
+        .args([
+            "-c",
+            "import sys; print(sys.executable); print(sys.base_prefix)",
+        ])
+        .output()
+        .unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    let mut l = text.lines().map(str::trim);
+    let (exe, prefix) = (l.next().unwrap(), l.next().unwrap());
+    (
+        PathBuf::from(exe),
+        vec![format!("${{SLOT_DIR}}/{script}")],
+        format!("[needs]\nread = [{prefix:?}]\n\n"),
+    )
 }
 
 fn sdk() -> PathBuf {
@@ -47,8 +87,8 @@ fn topic(kind: &str, t: &str) -> String {
 
 #[test]
 fn rust_c_python_rust_chain() {
-    let (Some(cc), Some(_)) = (which("cc"), which("python3")) else {
-        eprintln!("skipped: needs cc and python3");
+    let (Some(cc), Some(_)) = (which(CC.0), which(PYTHON)) else {
+        eprintln!("skipped: needs {} and {PYTHON}", CC.0);
         return;
     };
     let d = std::env::temp_dir().join(format!("serveslot-polyglot-{}", std::process::id()));
@@ -57,8 +97,9 @@ fn rust_c_python_rust_chain() {
     let sdk = sdk();
     let ex = Path::new(ROOT).join("examples/polyglot");
 
-    let relay_c = d.join("relay");
+    let relay_c = d.join(format!("relay{}", std::env::consts::EXE_SUFFIX));
     let ok = Command::new(&cc)
+        .args(CC.1)
         .args(["-O2", "-Wall", "-Werror", "-I"])
         .arg(sdk.join("c"))
         .arg("-o")
@@ -93,12 +134,15 @@ fn rust_c_python_rust_chain() {
         &["poly/in", "poly/c", "16", "0xC1"],
         &(topic("subscribe", "poly/in") + &topic("publish", "poly/c")),
     );
+    let (py_exec, mut py_args, py_needs) = python_plugin("relay.py");
+    py_args.extend(["poly/c", "poly/py", "17", "0xB2"].map(String::from));
+    let py_args: Vec<&str> = py_args.iter().map(String::as_str).collect();
     slot(
         &slots,
         "pyrelay",
-        Path::new("relay.py"),
-        &["poly/c", "poly/py", "17", "0xB2"],
-        &(topic("subscribe", "poly/c") + &topic("publish", "poly/py")),
+        &py_exec,
+        &py_args,
+        &(py_needs + &topic("subscribe", "poly/c") + &topic("publish", "poly/py")),
     );
     slot(
         &slots,

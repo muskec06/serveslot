@@ -9,7 +9,23 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#ifdef _WIN32
+/* windows.h comes with the SDK implementation. Sleep() rounds to the
+ * timer tick, so short intervals spin on the performance counter. */
+static void sleep_us(unsigned us) {
+    LARGE_INTEGER f, t0, t;
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&t0);
+    do { SwitchToThread(); QueryPerformanceCounter(&t); }
+    while ((t.QuadPart - t0.QuadPart) * 1000000 / f.QuadPart < us);
+}
+static void idle(void) { for (;;) Sleep(INFINITE); }
+#else
 #include <unistd.h>
+static void sleep_us(unsigned us) { usleep(us); }
+static void idle(void) { for (;;) pause(); }
+#endif
 
 int main(int argc, char **argv) {
     if (argc != 4) {
@@ -26,7 +42,7 @@ int main(int argc, char **argv) {
         unsigned interval = (unsigned)atoi(argv[3]);
         for (uint64_t i = 0;; i++) {
             ssp_send(&t, &i, sizeof i);
-            usleep(interval);
+            sleep_us(interval);
         }
     }
     if (ssp_subscribe(&c, argv[2], &t) != 0) { perror("ssp_subscribe"); return 1; }
@@ -41,5 +57,5 @@ int main(int argc, char **argv) {
     }
     printf("summary c n=%ld first=%" PRIu64 " last=%" PRIu64 " gaps=%" PRIu64 " lost=%" PRIu64 "\n",
            n, first, prev, gaps, t.lost);
-    for (;;) pause();
+    idle();
 }

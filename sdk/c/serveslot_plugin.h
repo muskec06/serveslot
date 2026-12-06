@@ -6,8 +6,10 @@
  * In exactly one .c file:   #define _GNU_SOURCE   (before any #include)
  *                           #define SERVESLOT_IMPLEMENTATION
  *                           #include "serveslot_plugin.h"
- * Linux and macOS; needs GCC/Clang __atomic builtins. No allocation after
- * ssp_init. See docs/PROTOCOL.md for the wire format.
+ * Linux, macOS and Windows; needs GCC/Clang __atomic builtins (on Windows
+ * build with clang or clang-cl, MinGW gcc also works; cl.exe has no
+ * __atomic). No allocation after ssp_init. See docs/PROTOCOL.md for the
+ * wire format.
  *
  *   ssp_client c;
  *   if (ssp_init(&c) != 0) ...             // handshake, receives devices
@@ -21,6 +23,7 @@
  * Functions return 0 / a non-negative value on success and -1 on error
  * with errno set (EACCES: not in the manifest, ENOENT: unknown topic,
  * ECONNREFUSED: peer unreachable, EPROTO: protocol error).
+ * On Windows device and socket "fds" are HANDLE values (ssp_handle).
  */
 #ifndef SERVESLOT_H
 #define SERVESLOT_H
@@ -32,17 +35,24 @@
 #define SSP_MAX_DEVICES 16
 #define SSP_NAME_MAX 128
 
+/* A file descriptor on Unix, a HANDLE value on Windows. */
+#ifdef _WIN32
+typedef intptr_t ssp_handle;
+#else
+typedef int ssp_handle;
+#endif
+
 enum ssp_device_kind { SSP_SERIAL = 0, SSP_I2C = 1, SSP_GPIO = 2 };
 
 typedef struct {
     int kind;
     int backend; /* 0 kernel, 1 in-memory fake */
     char name[SSP_NAME_MAX];
-    int fd;      /* -1 once taken */
+    ssp_handle fd; /* -1 once taken */
 } ssp_device;
 
 typedef struct {
-    int sock;
+    ssp_handle sock;
     char name[SSP_NAME_MAX];
     int ndevices;
     ssp_device devices[SSP_MAX_DEVICES];
@@ -55,11 +65,14 @@ typedef struct {
     unsigned char *signal;
     uint64_t next; /* subscriber: next sequence number */
     uint64_t lost; /* subscriber: records overwritten before read */
+#ifdef _WIN32
+    void *notify_event; /* wakes waiters on the notify word */
+#endif
 } ssp_topic;
 
 int ssp_init(ssp_client *c);
 /* Takes ownership of a device fd declared in the manifest (once). */
-int ssp_device_fd(ssp_client *c, int kind, const char *name);
+ssp_handle ssp_device_fd(ssp_client *c, int kind, const char *name);
 int ssp_publish(ssp_client *c, const char *topic, ssp_topic *t);
 int ssp_subscribe(ssp_client *c, const char *topic, ssp_topic *t);
 /* Publishes len <= record_size bytes; returns 0. */
@@ -69,35 +82,145 @@ int ssp_send(ssp_topic *t, const void *data, size_t len);
  * timeout. */
 int ssp_recv(ssp_topic *t, void *buf, size_t cap, int timeout_ms);
 /* TCP connection to a peer listed under needs.connect; returns the fd. */
-int ssp_connect(ssp_client *c, const char *addr);
+ssp_handle ssp_connect(ssp_client *c, const char *addr);
 void ssp_close(ssp_topic *t);
 
 #ifdef SERVESLOT_IMPLEMENTATION
 
 #include <errno.h>
-#include <fcntl.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
+
+#if defined(_MSC_VER) && !defined(__clang__)
+#error "serveslot_plugin.h needs __atomic builtins: build with clang-cl or clang"
+#endif
+
+#define SSP__MAX_FRAME 4096
+#define SSP__BUF (SSP__MAX_FRAME + 64) /* frame + Windows handle trailer */
+#define SSP__HEADER 128
+#define SSP__OFF_WRITE_SEQ 64
+
+#define SSP__WSEQ(t) ((uint64_t *)((t)->ring + SSP__OFF_WRITE_SEQ))
+#define SSP__NOTIFY(t) ((uint32_t *)((t)->signal))
+#define SSP__WAITERS(t) ((uint32_t *)((t)->signal + 4))
+
+/* Platform layer: control channel I/O (ssp__write, ssp__recv_raw), handle
+ * closing, mapping, a monotonic clock, and wait/wake on the notify word.
+ * Linux: a SOCK_SEQPACKET socket, fds as SCM_RIGHTS, futex.
+ * macOS: a stream socket (fds arrive with the first bytes), __ulock.
+ * Windows: a byte-mode named pipe; every message is followed by a count
+ * byte and that many u64 handle values, already duplicated into this
+ * process by the runtime; sections mapped with MapViewOfFile; a
+ * manual-reset event per word (D-036). */
+#ifdef _WIN32
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+
+#define SSP__CLOSE(h) CloseHandle((HANDLE)(h))
+
+static uint64_t ssp__now_ns(void) {
+    static LARGE_INTEGER freq;
+    LARGE_INTEGER now;
+    if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&now);
+    return (uint64_t)((double)now.QuadPart * 1e9 / (double)freq.QuadPart);
+}
+
+static int ssp__write(ssp_handle sock, const unsigned char *p, size_t len) {
+    while (len) {
+        DWORD put = 0;
+        if (!WriteFile((HANDLE)sock, p, (DWORD)len, &put, NULL) || put == 0) {
+            errno = EPIPE; return -1;
+        }
+        p += put; len -= put;
+    }
+    return 0;
+}
+
+static int ssp__read_exact(ssp_handle sock, unsigned char *p, size_t len) {
+    while (len) {
+        DWORD got = 0;
+        if (!ReadFile((HANDLE)sock, p, (DWORD)len, &got, NULL) || got == 0) {
+            errno = EPIPE; return -1;
+        }
+        p += got; len -= got;
+    }
+    return 0;
+}
+
+/* Sends a frame plus an empty handle trailer (plugins send no handles). */
+static int ssp__send_frame(ssp_handle sock, unsigned char *frame, size_t len) {
+    frame[len] = 0;
+    return ssp__write(sock, frame, len + 1);
+}
+
+/* Reads one message into buf (length prefix included) and its handles. */
+static int ssp__recv_raw(ssp_handle sock, unsigned char *buf, size_t *n, ssp_handle *fds, int *nfds) {
+    if (ssp__read_exact(sock, buf, 4) != 0) return -1;
+    uint32_t body = (uint32_t)buf[0] | (uint32_t)buf[1] << 8 | (uint32_t)buf[2] << 16 | (uint32_t)buf[3] << 24;
+    if (body > SSP__MAX_FRAME - 4) { errno = EPROTO; return -1; }
+    unsigned char count;
+    if (ssp__read_exact(sock, buf + 4, body) != 0 || ssp__read_exact(sock, &count, 1) != 0) return -1;
+    for (int i = 0; i < count; i++) {
+        unsigned char v[8];
+        if (ssp__read_exact(sock, v, 8) != 0) return -1;
+        uint64_t h = 0;
+        for (int k = 7; k >= 0; k--) h = (h << 8) | v[k];
+        if (*nfds < 4) fds[(*nfds)++] = (ssp_handle)h; else CloseHandle((HANDLE)(uintptr_t)h);
+    }
+    *n = 4 + body;
+    return 0;
+}
+
+static unsigned char *ssp__map(ssp_handle h, size_t len, int writable) {
+    void *p = MapViewOfFile((HANDLE)h, writable ? FILE_MAP_WRITE : FILE_MAP_READ, 0, 0, len);
+    if (!p) errno = ENOMEM;
+    return (unsigned char *)p;
+}
+static void ssp__unmap(unsigned char *p, size_t len) { (void)len; UnmapViewOfFile(p); }
+
+static void ssp__wait(ssp_topic *t, uint32_t seen, uint64_t left_ns) {
+    /* Reset, re-check, then sleep at most 2 ms: two waiters may reset each
+     * other's wake-up, the short slice bounds that (D-036). */
+    ResetEvent((HANDLE)t->notify_event);
+    if (__atomic_load_n(SSP__NOTIFY(t), __ATOMIC_SEQ_CST) != seen) return;
+    uint64_t ms = left_ns / 1000000u;
+    WaitForSingleObject((HANDLE)t->notify_event, ms < 1 ? 1 : ms > 2 ? 2 : (DWORD)ms);
+}
+static void ssp__wake(ssp_topic *t) { SetEvent((HANDLE)t->notify_event); }
+
+#else /* Unix */
+
+#include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <time.h>
 #include <unistd.h>
 
-/* Platform: Linux uses a SOCK_SEQPACKET control socket and futex; macOS a
- * stream socket (each message is read as its 4-byte length, then the body;
- * fds arrive with the first bytes) and __ulock_wait/__ulock_wake. */
+#define SSP__CLOSE(fd) close(fd)
+
+static uint64_t ssp__now_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000u + (uint64_t)ts.tv_nsec;
+}
+
 #if defined(__linux__)
 #include <linux/futex.h>
 #include <sys/syscall.h>
 #define SSP__STREAM 0
 #define SSP__SEND_FLAGS MSG_NOSIGNAL
 #define SSP__RECV_FLAGS MSG_CMSG_CLOEXEC
-static void ssp__wait(uint32_t *word, uint32_t seen, const struct timespec *left) {
-    syscall(SYS_futex, word, FUTEX_WAIT, seen, left, NULL, 0);
+static void ssp__wait(ssp_topic *t, uint32_t seen, uint64_t left_ns) {
+    struct timespec left = { (time_t)(left_ns / 1000000000u), (long)(left_ns % 1000000000u) };
+    syscall(SYS_futex, SSP__NOTIFY(t), FUTEX_WAIT, seen, &left, NULL, 0);
 }
-static void ssp__wake(uint32_t *word) {
-    syscall(SYS_futex, word, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
+static void ssp__wake(ssp_topic *t) {
+    syscall(SYS_futex, SSP__NOTIFY(t), FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
 }
 #elif defined(__APPLE__)
 #define SSP__STREAM 1
@@ -107,56 +230,20 @@ extern int __ulock_wait(uint32_t op, void *addr, uint64_t value, uint32_t timeou
 extern int __ulock_wake(uint32_t op, void *addr, uint64_t wake_value);
 #define SSP__UL_COMPARE_AND_WAIT_SHARED 3u
 #define SSP__ULF_WAKE_ALL 0x100u
-static void ssp__wait(uint32_t *word, uint32_t seen, const struct timespec *left) {
-    uint64_t us = (uint64_t)left->tv_sec * 1000000u + (uint64_t)left->tv_nsec / 1000u;
+static void ssp__wait(ssp_topic *t, uint32_t seen, uint64_t left_ns) {
+    uint64_t us = left_ns / 1000u;
     if (us == 0) us = 1; /* 0 would mean "no timeout" */
     if (us > UINT32_MAX) us = UINT32_MAX;
-    __ulock_wait(SSP__UL_COMPARE_AND_WAIT_SHARED, word, seen, (uint32_t)us);
+    __ulock_wait(SSP__UL_COMPARE_AND_WAIT_SHARED, SSP__NOTIFY(t), seen, (uint32_t)us);
 }
-static void ssp__wake(uint32_t *word) {
-    __ulock_wake(SSP__UL_COMPARE_AND_WAIT_SHARED | SSP__ULF_WAKE_ALL, word, 0);
+static void ssp__wake(ssp_topic *t) {
+    __ulock_wake(SSP__UL_COMPARE_AND_WAIT_SHARED | SSP__ULF_WAKE_ALL, SSP__NOTIFY(t), 0);
 }
 #else
-#error "serveslot_plugin.h supports Linux and macOS"
+#error "serveslot_plugin.h supports Linux, macOS and Windows"
 #endif
 
-#define SSP__MAX_FRAME 4096
-#define SSP__HEADER 128
-#define SSP__OFF_WRITE_SEQ 64
-
-enum { SSP__HELLO = 1, SSP__WELCOME = 2, SSP__OPEN = 3, SSP__GRANTED = 4,
-       SSP__ERROR = 5, SSP__DEVICE = 6, SSP__CONNECT = 7, SSP__CONNECTED = 8 };
-
-typedef struct { const unsigned char *p; size_t n; int bad; } ssp__dec;
-
-static uint32_t ssp__le(const unsigned char *p, int bytes) {
-    uint32_t v = 0;
-    for (int i = bytes - 1; i >= 0; i--) v = (v << 8) | p[i];
-    return v;
-}
-static const unsigned char *ssp__take(ssp__dec *d, size_t n) {
-    if (d->bad || d->n < n) { d->bad = 1; return NULL; }
-    const unsigned char *p = d->p; d->p += n; d->n -= n; return p;
-}
-static uint32_t ssp__u(ssp__dec *d, int bytes) {
-    const unsigned char *p = ssp__take(d, (size_t)bytes);
-    return p ? ssp__le(p, bytes) : 0;
-}
-static uint64_t ssp__u64(ssp__dec *d) {
-    uint64_t lo = ssp__u(d, 4); return lo | ((uint64_t)ssp__u(d, 4) << 32);
-}
-static void ssp__str(ssp__dec *d, char *out, size_t cap) {
-    size_t n = ssp__u(d, 2);
-    const unsigned char *p = ssp__take(d, n);
-    if (!p) { if (cap) out[0] = 0; return; }
-    if (n >= cap) n = cap - 1;
-    memcpy(out, p, n); out[n] = 0;
-}
-
-/* Encodes tag + payload behind a length prefix and sends it. */
-static int ssp__send(int sock, unsigned char *frame, size_t len) {
-    uint32_t rest = (uint32_t)(len - 4);
-    for (int i = 0; i < 4; i++) frame[i] = (unsigned char)(rest >> (8 * i));
+static int ssp__send_frame(ssp_handle sock, unsigned char *frame, size_t len) {
     size_t done = 0;
     while (done < len) {
         ssize_t r = send(sock, frame + done, len - done, SSP__SEND_FLAGS);
@@ -165,13 +252,6 @@ static int ssp__send(int sock, unsigned char *frame, size_t len) {
         done += (size_t)r;
     }
     return 0;
-}
-static size_t ssp__put_str(unsigned char *f, size_t at, const char *s) {
-    size_t n = strlen(s);
-    if (n > SSP__MAX_FRAME - at - 2) n = SSP__MAX_FRAME - at - 2;
-    f[at] = (unsigned char)n; f[at + 1] = (unsigned char)(n >> 8);
-    memcpy(f + at + 2, s, n);
-    return at + 2 + n;
 }
 
 /* One recvmsg: up to cap bytes, collecting fds (up to 4 in total). */
@@ -199,30 +279,99 @@ static ssize_t ssp__recvmsg(int sock, unsigned char *buf, size_t cap, int *fds, 
     return n;
 }
 
-/* Receives one message; returns its tag and fills fds (up to 4). */
-static int ssp__recv(int sock, unsigned char *buf, ssp__dec *d, int *fds, int *nfds) {
-    *nfds = 0;
-    ssize_t n;
+static int ssp__recv_raw(ssp_handle sock, unsigned char *buf, size_t *n, ssp_handle *fds, int *nfds) {
     if (!SSP__STREAM) {
-        n = ssp__recvmsg(sock, buf, SSP__MAX_FRAME, fds, nfds);
-        if (n < 0) return -1;
-    } else {
-        size_t got = 0, want = 4;
-        while (got < want) {
-            ssize_t k = ssp__recvmsg(sock, buf + got, want - got, fds, nfds);
-            if (k < 0) return -1;
-            got += (size_t)k;
-            if (got == 4 && want == 4) {
-                uint32_t body = ssp__le(buf, 4);
-                if (body > SSP__MAX_FRAME - 4) { errno = EPROTO; return -1; }
-                want = 4 + body;
-            }
-        }
-        n = (ssize_t)got;
+        ssize_t k = ssp__recvmsg(sock, buf, SSP__MAX_FRAME, fds, nfds);
+        if (k < 0) return -1;
+        *n = (size_t)k;
+        return 0;
     }
-    d->p = buf; d->n = (size_t)n; d->bad = 0;
-    if (ssp__u(d, 4) != (uint32_t)n - 4) { errno = EPROTO; return -1; }
+    size_t got = 0, want = 4;
+    while (got < want) {
+        ssize_t k = ssp__recvmsg(sock, buf + got, want - got, fds, nfds);
+        if (k < 0) return -1;
+        got += (size_t)k;
+        if (got == 4 && want == 4) {
+            uint32_t body = (uint32_t)buf[0] | (uint32_t)buf[1] << 8 | (uint32_t)buf[2] << 16 | (uint32_t)buf[3] << 24;
+            if (body > SSP__MAX_FRAME - 4) { errno = EPROTO; return -1; }
+            want = 4 + body;
+        }
+    }
+    *n = got;
+    return 0;
+}
+
+static unsigned char *ssp__map(ssp_handle fd, size_t len, int writable) {
+    void *p = mmap(NULL, len, writable ? PROT_READ | PROT_WRITE : PROT_READ, MAP_SHARED, fd, 0);
+    return p == MAP_FAILED ? NULL : (unsigned char *)p;
+}
+static void ssp__unmap(unsigned char *p, size_t len) { munmap(p, len); }
+
+#endif /* platform */
+
+enum { SSP__HELLO = 1, SSP__WELCOME = 2, SSP__OPEN = 3, SSP__GRANTED = 4,
+       SSP__ERROR = 5, SSP__DEVICE = 6, SSP__CONNECT = 7, SSP__CONNECTED = 8 };
+
+/* Handles in a Granted reply: ring and signal page, plus on Windows the
+ * notify and release events. */
+#ifdef _WIN32
+#define SSP__GRANTED_HANDLES 4
+#else
+#define SSP__GRANTED_HANDLES 2
+#endif
+
+typedef struct { const unsigned char *p; size_t n; int bad; } ssp__dec;
+
+static uint32_t ssp__le(const unsigned char *p, int bytes) {
+    uint32_t v = 0;
+    for (int i = bytes - 1; i >= 0; i--) v = (v << 8) | p[i];
+    return v;
+}
+static const unsigned char *ssp__take(ssp__dec *d, size_t n) {
+    if (d->bad || d->n < n) { d->bad = 1; return NULL; }
+    const unsigned char *p = d->p; d->p += n; d->n -= n; return p;
+}
+static uint32_t ssp__u(ssp__dec *d, int bytes) {
+    const unsigned char *p = ssp__take(d, (size_t)bytes);
+    return p ? ssp__le(p, bytes) : 0;
+}
+static uint64_t ssp__u64(ssp__dec *d) {
+    uint64_t lo = ssp__u(d, 4); return lo | ((uint64_t)ssp__u(d, 4) << 32);
+}
+static void ssp__str(ssp__dec *d, char *out, size_t cap) {
+    size_t n = ssp__u(d, 2);
+    const unsigned char *p = ssp__take(d, n);
+    if (!p) { if (cap) out[0] = 0; return; }
+    if (n >= cap) n = cap - 1;
+    memcpy(out, p, n); out[n] = 0;
+}
+
+/* Writes the length prefix into frame[0..4] and sends tag + payload. */
+static int ssp__send(ssp_handle sock, unsigned char *frame, size_t len) {
+    uint32_t rest = (uint32_t)(len - 4);
+    for (int i = 0; i < 4; i++) frame[i] = (unsigned char)(rest >> (8 * i));
+    return ssp__send_frame(sock, frame, len);
+}
+static size_t ssp__put_str(unsigned char *f, size_t at, const char *s) {
+    size_t n = strlen(s);
+    if (n > SSP__MAX_FRAME - at - 2) n = SSP__MAX_FRAME - at - 2;
+    f[at] = (unsigned char)n; f[at + 1] = (unsigned char)(n >> 8);
+    memcpy(f + at + 2, s, n);
+    return at + 2 + n;
+}
+
+/* Receives one message; returns its tag and fills fds (up to 4). */
+static int ssp__recv(ssp_handle sock, unsigned char *buf, ssp__dec *d, ssp_handle *fds, int *nfds) {
+    *nfds = 0;
+    size_t n = 0;
+    if (ssp__recv_raw(sock, buf, &n, fds, nfds) != 0) return -1;
+    d->p = buf; d->n = n; d->bad = 0;
+    if (n < 5 || ssp__u(d, 4) != (uint32_t)n - 4) { errno = EPROTO; return -1; }
     return (int)ssp__u(d, 1);
+}
+
+static void ssp__close_all(ssp_handle *fds, int nfds) {
+    for (int i = 0; i < nfds; i++) SSP__CLOSE(fds[i]);
 }
 
 static int ssp__error(ssp__dec *d) {
@@ -235,17 +384,18 @@ int ssp_init(ssp_client *c) {
     memset(c, 0, sizeof *c);
     const char *fd = getenv("SERVESLOT_CONTROL_FD");
     if (!fd) { errno = ENOTCONN; return -1; }
-    c->sock = atoi(fd);
+    c->sock = (ssp_handle)strtoll(fd, NULL, 10);
 #ifdef SO_NOSIGPIPE
     { int one = 1; setsockopt(c->sock, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one); }
 #endif
-    unsigned char f[SSP__MAX_FRAME];
+    unsigned char f[SSP__BUF];
     f[4] = SSP__HELLO;
     for (int i = 0; i < 4; i++) f[5 + i] = (unsigned char)(SSP_PROTOCOL_VERSION >> (8 * i));
     if (ssp__send(c->sock, f, 9) != 0) return -1;
-    ssp__dec d; int fds[4], nfds;
+    ssp__dec d; ssp_handle fds[4]; int nfds;
     int tag = ssp__recv(c->sock, f, &d, fds, &nfds);
     if (tag < 0) return -1;
+    ssp__close_all(fds, nfds);
     if (tag == SSP__ERROR) return ssp__error(&d);
     if (tag != SSP__WELCOME) { errno = EPROTO; return -1; }
     ssp__u(&d, 4);
@@ -254,8 +404,8 @@ int ssp_init(ssp_client *c) {
     for (int i = 0; i < ndev; i++) {
         tag = ssp__recv(c->sock, f, &d, fds, &nfds);
         if (tag < 0) return -1;
-        if (tag != SSP__DEVICE || nfds != 1) { errno = EPROTO; return -1; }
-        if (c->ndevices == SSP_MAX_DEVICES) { close(fds[0]); continue; }
+        if (tag != SSP__DEVICE || nfds != 1) { ssp__close_all(fds, nfds); errno = EPROTO; return -1; }
+        if (c->ndevices == SSP_MAX_DEVICES) { SSP__CLOSE(fds[0]); continue; }
         ssp_device *dv = &c->devices[c->ndevices++];
         dv->kind = (int)ssp__u(&d, 1);
         dv->backend = (int)ssp__u(&d, 1);
@@ -265,12 +415,12 @@ int ssp_init(ssp_client *c) {
     return 0;
 }
 
-int ssp_device_fd(ssp_client *c, int kind, const char *name) {
+ssp_handle ssp_device_fd(ssp_client *c, int kind, const char *name) {
     for (int i = 0; i < c->ndevices; i++) {
         ssp_device *d = &c->devices[i];
         if (d->kind == kind && strcmp(d->name, name) == 0) {
             if (d->fd < 0) { errno = EBUSY; return -1; }
-            int fd = d->fd; d->fd = -1; return fd;
+            ssp_handle fd = d->fd; d->fd = -1; return fd;
         }
     }
     errno = EACCES;
@@ -278,14 +428,16 @@ int ssp_device_fd(ssp_client *c, int kind, const char *name) {
 }
 
 static int ssp__open(ssp_client *c, int kind, const char *topic, ssp_topic *t) {
-    unsigned char f[SSP__MAX_FRAME];
+    unsigned char f[SSP__BUF];
     f[4] = SSP__OPEN; f[5] = (unsigned char)kind;
     if (ssp__send(c->sock, f, ssp__put_str(f, 6, topic)) != 0) return -1;
-    ssp__dec d; int fds[4], nfds;
+    ssp__dec d; ssp_handle fds[4]; int nfds;
     int tag = ssp__recv(c->sock, f, &d, fds, &nfds);
     if (tag < 0) return -1;
-    if (tag == SSP__ERROR) return ssp__error(&d);
-    if (tag != SSP__GRANTED || nfds != 2) { errno = EPROTO; return -1; }
+    if (tag == SSP__ERROR) { ssp__close_all(fds, nfds); return ssp__error(&d); }
+    if (tag != SSP__GRANTED || nfds != SSP__GRANTED_HANDLES) {
+        ssp__close_all(fds, nfds); errno = EPROTO; return -1;
+    }
     char name[SSP_NAME_MAX];
     ssp__u(&d, 1); ssp__str(&d, name, sizeof name);
     memset(t, 0, sizeof *t);
@@ -296,19 +448,25 @@ static int ssp__open(ssp_client *c, int kind, const char *topic, ssp_topic *t) {
     size_t stride = (16 + t->record_size + 63) / 64 * 64;
     if (d.bad || !t->record_size || !t->capacity || t->signal_len < 64 ||
         t->ring_len < SSP__HEADER + t->capacity * stride) {
-        close(fds[0]); close(fds[1]); errno = EPROTO; return -1;
+        ssp__close_all(fds, nfds); errno = EPROTO; return -1;
     }
-    int prot = kind == 0 ? PROT_READ | PROT_WRITE : PROT_READ;
-    void *ring = mmap(NULL, t->ring_len, prot, MAP_SHARED, fds[0], 0);
-    void *sig = mmap(NULL, t->signal_len, PROT_READ | PROT_WRITE, MAP_SHARED, fds[1], 0);
-    close(fds[0]); close(fds[1]);
-    if (ring == MAP_FAILED || sig == MAP_FAILED) {
-        if (ring != MAP_FAILED) munmap(ring, t->ring_len);
-        if (sig != MAP_FAILED) munmap(sig, t->signal_len);
+    unsigned char *ring = ssp__map(fds[0], t->ring_len, kind == 0);
+    unsigned char *sig = ssp__map(fds[1], t->signal_len, 1);
+    SSP__CLOSE(fds[0]); SSP__CLOSE(fds[1]);
+#ifdef _WIN32
+    t->notify_event = (void *)fds[2];
+    SSP__CLOSE(fds[3]); /* release event: lossless cursors, not used here */
+#endif
+    if (!ring || !sig) {
+        if (ring) ssp__unmap(ring, t->ring_len);
+        if (sig) ssp__unmap(sig, t->signal_len);
+#ifdef _WIN32
+        SSP__CLOSE(fds[2]);
+#endif
         return -1;
     }
     t->ring = ring; t->signal = sig;
-    t->next = __atomic_load_n((uint64_t *)(t->ring + SSP__OFF_WRITE_SEQ), __ATOMIC_ACQUIRE);
+    t->next = __atomic_load_n(SSP__WSEQ(t), __ATOMIC_ACQUIRE);
     return 0;
 }
 
@@ -319,9 +477,6 @@ static unsigned char *ssp__slot(ssp_topic *t, uint64_t seq) {
     size_t stride = (16 + t->record_size + 63) / 64 * 64;
     return t->ring + SSP__HEADER + (size_t)(seq % t->capacity) * stride;
 }
-#define SSP__WSEQ(t) ((uint64_t *)((t)->ring + SSP__OFF_WRITE_SEQ))
-#define SSP__NOTIFY(t) ((uint32_t *)((t)->signal))
-#define SSP__WAITERS(t) ((uint32_t *)((t)->signal + 4))
 
 int ssp_send(ssp_topic *t, const void *data, size_t len) {
     if (len > t->record_size) { errno = EMSGSIZE; return -1; }
@@ -336,7 +491,7 @@ int ssp_send(ssp_topic *t, const void *data, size_t len) {
     __atomic_store_n(SSP__WSEQ(t), seq + 1, __ATOMIC_SEQ_CST);
     __atomic_fetch_add(SSP__NOTIFY(t), 1, __ATOMIC_SEQ_CST);
     if (__atomic_load_n(SSP__WAITERS(t), __ATOMIC_SEQ_CST) > 0)
-        ssp__wake(SSP__NOTIFY(t));
+        ssp__wake(t);
     return 0;
 }
 
@@ -367,49 +522,51 @@ static int ssp__try(ssp_topic *t, void *buf, size_t cap) {
 }
 
 int ssp_recv(ssp_topic *t, void *buf, size_t cap, int timeout_ms) {
-    struct timespec end;
-    clock_gettime(CLOCK_MONOTONIC, &end);
-    if (timeout_ms >= 0) {
-        end.tv_sec += timeout_ms / 1000;
-        end.tv_nsec += (long)(timeout_ms % 1000) * 1000000L;
-        if (end.tv_nsec >= 1000000000L) { end.tv_sec++; end.tv_nsec -= 1000000000L; }
-    }
+    uint64_t end = ssp__now_ns() + (timeout_ms >= 0 ? (uint64_t)timeout_ms * 1000000u : 0);
     for (;;) {
         uint32_t seen = __atomic_load_n(SSP__NOTIFY(t), __ATOMIC_SEQ_CST);
         int n = ssp__try(t, buf, cap);
         if (n >= 0) return n;
-        struct timespec left = { 3600, 0 };
+        uint64_t left = 3600u * 1000000000u;
         if (timeout_ms >= 0) {
-            struct timespec now;
-            clock_gettime(CLOCK_MONOTONIC, &now);
-            left.tv_sec = end.tv_sec - now.tv_sec;
-            left.tv_nsec = end.tv_nsec - now.tv_nsec;
-            if (left.tv_nsec < 0) { left.tv_sec--; left.tv_nsec += 1000000000L; }
-            if (left.tv_sec < 0) { errno = EAGAIN; return -1; }
+            uint64_t now = ssp__now_ns();
+            if (now >= end) { errno = EAGAIN; return -1; }
+            left = end - now;
         }
         __atomic_fetch_add(SSP__WAITERS(t), 1, __ATOMIC_SEQ_CST);
         if (__atomic_load_n(SSP__WSEQ(t), __ATOMIC_SEQ_CST) <= t->next)
-            ssp__wait(SSP__NOTIFY(t), seen, &left);
+            ssp__wait(t, seen, left);
         __atomic_fetch_sub(SSP__WAITERS(t), 1, __ATOMIC_SEQ_CST);
     }
 }
 
-int ssp_connect(ssp_client *c, const char *addr) {
-    unsigned char f[SSP__MAX_FRAME];
+ssp_handle ssp_connect(ssp_client *c, const char *addr) {
+#ifdef _WIN32
+    /* The runtime does not broker sockets on Windows yet. */
+    (void)c; (void)addr;
+    errno = ENOSYS;
+    return -1;
+#else
+    unsigned char f[SSP__BUF];
     f[4] = SSP__CONNECT;
     if (ssp__send(c->sock, f, ssp__put_str(f, 5, addr)) != 0) return -1;
-    ssp__dec d; int fds[4], nfds;
+    ssp__dec d; ssp_handle fds[4]; int nfds;
     int tag = ssp__recv(c->sock, f, &d, fds, &nfds);
     if (tag < 0) return -1;
-    if (tag == SSP__ERROR) return ssp__error(&d);
-    if (tag != SSP__CONNECTED || nfds != 1) { errno = EPROTO; return -1; }
+    if (tag == SSP__ERROR) { ssp__close_all(fds, nfds); return ssp__error(&d); }
+    if (tag != SSP__CONNECTED || nfds != 1) { ssp__close_all(fds, nfds); errno = EPROTO; return -1; }
     return fds[0];
+#endif
 }
 
 void ssp_close(ssp_topic *t) {
-    if (t->ring) munmap(t->ring, t->ring_len);
-    if (t->signal) munmap(t->signal, t->signal_len);
+    if (t->ring) ssp__unmap(t->ring, t->ring_len);
+    if (t->signal) ssp__unmap(t->signal, t->signal_len);
     t->ring = t->signal = NULL;
+#ifdef _WIN32
+    if (t->notify_event) CloseHandle((HANDLE)t->notify_event);
+    t->notify_event = NULL;
+#endif
 }
 
 #endif /* SERVESLOT_IMPLEMENTATION */

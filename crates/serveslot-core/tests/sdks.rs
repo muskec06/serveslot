@@ -1,7 +1,7 @@
 //! The C and Python SDKs against the runtime and the Rust SDK on one topic:
 //! a Rust publisher feeds a C and a Python subscriber, then C and Python
-//! publish to each other. Skips when `cc` or `python3` is missing.
-#![cfg(unix)] // C and Python SDKs on Windows: faz-3/05b
+//! publish to each other. Skips when `cc` or `python3` is missing
+//! (Windows: `clang` or `python`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -22,11 +22,40 @@ fn tmp(name: &str) -> PathBuf {
     d
 }
 
+/// The C compiler and its extra flags: `cc` on Unix; on Windows clang
+/// (MSVC target) with the static C runtime, so the plugin needs no DLL
+/// outside System32 inside its AppContainer.
+#[cfg(unix)]
+const CC: (&str, &[&str]) = ("cc", &[]);
+#[cfg(windows)]
+const CC: (&str, &[&str]) = ("clang", &["-fms-runtime-lib=static"]);
+
+#[cfg(unix)]
+const PYTHON: &str = "python3";
+#[cfg(windows)]
+const PYTHON: &str = "python";
+
+/// The Python interpreter and its installation folder (`sys.base_prefix`),
+/// which a sandboxed plugin must be allowed to read on Windows.
+fn python() -> Option<(String, String)> {
+    let out = Command::new(PYTHON)
+        .args([
+            "-c",
+            "import sys; print(sys.executable); print(sys.base_prefix)",
+        ])
+        .output()
+        .ok()?;
+    let text = String::from_utf8(out.stdout).ok()?;
+    let mut lines = text.lines();
+    Some((lines.next()?.trim().into(), lines.next()?.trim().into()))
+}
+
 /// Builds the C example and stages the Python one; None if a tool is missing.
 fn stage(dir: &Path) -> Option<(PathBuf, PathBuf)> {
-    let bin = dir.join("c/counter");
+    let bin = dir.join(format!("c/counter{}", std::env::consts::EXE_SUFFIX));
     fs::create_dir_all(dir.join("c")).unwrap();
-    let built = Command::new("cc")
+    let built = Command::new(CC.0)
+        .args(CC.1)
         .args(["-O2", "-Wall", "-Wextra", "-Werror", "-std=c11", "-I"])
         .arg(Path::new(ROOT).join("sdk/c"))
         .arg("-o")
@@ -37,9 +66,14 @@ fn stage(dir: &Path) -> Option<(PathBuf, PathBuf)> {
         Ok(s) => assert!(s.success(), "C example failed to build"),
         Err(_) => return None,
     }
-    if Command::new("python3")
+    let probe = if cfg!(windows) {
+        "import ctypes.wintypes"
+    } else {
+        "import socket; socket.recv_fds"
+    };
+    if Command::new(PYTHON)
         .arg("-c")
-        .arg("import socket; socket.recv_fds")
+        .arg(probe)
         .status()
         .map_or(true, |s| !s.success())
     {
@@ -64,11 +98,20 @@ fn plugin(dir: &Path, name: &str, exec: &Path, args: &[&str], section: &str) -> 
         .unwrap();
         fs::copy(root.join("examples/sdk/python/counter.py"), pdir.join(PY)).unwrap();
     }
-    let args: Vec<String> = args.iter().map(|a| format!("{a:?}")).collect();
+    let mut args: Vec<String> = args.iter().map(|a| format!("{a:?}")).collect();
+    let mut exec = exec.display().to_string();
+    let mut needs = String::new();
+    // Windows runs no script directly: the interpreter is the executable,
+    // and its installation must be readable from the sandbox.
+    if cfg!(windows) && exec == PY {
+        let (python, prefix) = python().unwrap();
+        args.insert(0, format!("{:?}", format!("${{SLOT_DIR}}/{PY}")));
+        exec = python;
+        needs = format!("[needs]\nread = [{prefix:?}]\n");
+    }
     let text = format!(
-        "name = {name:?}\nversion = \"1\"\nexec = {:?}\nargs = [{}]\n\
+        "name = {name:?}\nversion = \"1\"\nexec = {exec:?}\nargs = [{}]\n{needs}\
          [[{section}]]\ntopic = \"nums\"\nrecord_size = 8\n",
-        exec.display().to_string(),
         args.join(", ")
     );
     let file = pdir.join("slot.toml");
