@@ -11,7 +11,9 @@
 //!
 //! The same keys sign package repository indexes (the `serveslot` tool),
 //! under their own domain string, so an index signature is never a valid
-//! package signature and the other way round.
+//! package signature and the other way round. A third domain signs the
+//! SHA256SUMS file of a release download (`serveslotd sign-sums`), so a
+//! release signature is neither of the other two.
 
 use std::fs;
 use std::io::Write;
@@ -26,6 +28,7 @@ pub const DEFAULT_TRUST_DIR: &str = "/etc/serveslot/trusted";
 pub const DEFAULT_TRUST_DIR: &str = r"C:\ProgramData\Serveslot\trusted";
 const DOMAIN: &[u8] = b"serveslot .slot v1\n";
 const INDEX_DOMAIN: &[u8] = b"serveslot index v1\n";
+const RELEASE_DOMAIN: &[u8] = b"serveslot release sums v1\n";
 const SECRET_TAG: &str = "serveslot-secret-key-v1";
 const PUBLIC_TAG: &str = "serveslot-public-key-v1";
 
@@ -86,6 +89,12 @@ impl Signer {
     /// The SIGNATURE line for a package with this SHA256SUMS text.
     pub fn sign(&self, sums: &str) -> String {
         let sig = self.kp.sk.sign(message(sums), None);
+        format!("ed25519 {} {}\n", hex(&self.kp.pk[..]), hex(&sig[..]))
+    }
+
+    /// The signature line for a release's SHA256SUMS file.
+    pub fn sign_release(&self, sums: &str) -> String {
+        let sig = self.kp.sk.sign(message_in(RELEASE_DOMAIN, sums), None);
         format!("ed25519 {} {}\n", hex(&self.kp.pk[..]), hex(&sig[..]))
     }
 
@@ -241,6 +250,20 @@ pub fn verify_index(text: &str, signature: &str, trust: &Trust) -> Result<String
         .ok_or_else(|| "index signature is not valid for any trusted key".into())
 }
 
+/// Verifies a release SHA256SUMS signature (`SHA256SUMS*.sig`) against
+/// `trust`; returns the signer's key id. Unsigned is never accepted.
+pub fn verify_release(sums: &str, signature: &str, trust: &Trust) -> Result<String, String> {
+    let Trust::Keys(keys) = trust else {
+        return Err("release checksums need trusted keys".into());
+    };
+    let lines = check_lines_in(&message_in(RELEASE_DOMAIN, sums), signature)?;
+    lines
+        .iter()
+        .find(|l| l.valid && keys.contains(&l.key))
+        .map(|l| key_id(&l.key))
+        .ok_or_else(|| "checksum signature is not valid for any trusted key".into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -321,6 +344,26 @@ mod tests {
         assert!(verify_index(text, &signer.sign(text), &trust).is_err());
         assert!(verify(text, Some(&isig), &trust).is_err());
         assert!(verify_index(text, &isig, &Trust::AllowUnsigned).is_err());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn release_signatures_have_their_own_domain() {
+        let dir = std::env::temp_dir().join(format!("es-sign-rel-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let (key, public) = keygen(&dir.join("k"), "t").unwrap();
+        let signer = Signer::load(&key).unwrap();
+        let trust = Trust::Keys(vec![load_public(&public).unwrap()]);
+        let sums = "00  serveslot_0.1.0_amd64.deb\n";
+        let rsig = signer.sign_release(sums);
+        assert!(verify_release(sums, &rsig, &trust).is_ok());
+        assert!(verify_release("01  serveslot_0.1.0_amd64.deb\n", &rsig, &trust).is_err());
+        assert!(verify_release(sums, &signer.sign(sums), &trust).is_err());
+        assert!(verify_release(sums, &signer.sign_index(sums), &trust).is_err());
+        assert!(verify(sums, Some(&rsig), &trust).is_err());
+        assert!(verify_index(sums, &rsig, &trust).is_err());
+        assert!(verify_release(sums, &rsig, &Trust::AllowUnsigned).is_err());
         let _ = fs::remove_dir_all(&dir);
     }
 }

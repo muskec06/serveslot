@@ -4,6 +4,23 @@ Status: phase 0, pre-alpha. Linux x86_64 only.
 
 ## Install
 
+From a package (x86_64 or aarch64; glibc 2.36 or newer: Debian 12+,
+Ubuntu 23.04+, Fedora 37+, RHEL/Alma/Rocky 10). Check the download first;
+`verify-sums` needs a `serveslotd` you already trust and the release's
+public key, otherwise `sha256sum -c --ignore-missing` checks the hashes only:
+
+```sh
+serveslotd verify-sums SHA256SUMS-linux-x86_64 --trust <dir with the release .pub>
+sudo apt install ./serveslot_<version>_amd64.deb        # Debian, Ubuntu
+sudo dnf install ./serveslot-<version>-1.x86_64.rpm     # Fedora, RHEL family
+sudo systemctl enable --now serveslotd                   # not started by the package
+```
+
+`apt purge serveslot` also deletes `/var/lib/serveslot` and `/etc/serveslot`;
+`apt remove` and `dnf remove` keep them.
+
+From source:
+
 ```sh
 cargo build --release -p serveslotd          # or a static build:
 RUSTFLAGS="-C target-feature=+crt-static" cargo build --release --target x86_64-unknown-linux-gnu -p serveslotd

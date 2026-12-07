@@ -42,38 +42,52 @@ jobs:
   # faz-4/03a: .tar.gz and .deb built on debian:12 (glibc 2.36, D-053),
   # installed, run and removed on clean containers.
   package:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
     container: debian:12
     timeout-minutes: 40
     steps:
       - name: Build tools
         run: |
           apt-get update -qq
-          apt-get install -y -qq curl ca-certificates build-essential git
+          apt-get install -y -qq curl ca-certificates build-essential git rpm
           curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
       - uses: actions/checkout@v4
-      - name: Package
+      - name: Package and sign the checksums (throwaway key; the release key comes with faz-4/06)
         run: |
           . "$HOME/.cargo/env"
-          bash scripts/package_linux.sh --out dist
+          cargo build --release --locked -p serveslotd -p serveslot
+          mkdir -p /tmp/k && ./target/release/serveslotd keygen /tmp/k/ci --comment "CI throwaway"
+          bash scripts/package_linux.sh --no-build --out dist --sign /tmp/k/ci.key
+          ./target/release/serveslotd verify-sums dist/SHA256SUMS-linux-${{ matrix.arch }} --trust /tmp/k
       - uses: actions/upload-artifact@v4
         with:
-          name: linux-packages-x86_64
+          name: linux-packages-${{ matrix.arch }}
           path: dist/
   package-check:
     needs: package
-    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        image: ["debian:12", "debian:13", "ubuntu:24.04"]
+        arch: [x86_64, aarch64]
+        image: ["debian:12", "debian:13", "ubuntu:24.04", "fedora:42", "almalinux:10"]
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     container: ${{ matrix.image }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: linux-packages-x86_64
+          name: linux-packages-${{ matrix.arch }}
           path: dist
       - name: Install, run a plugin, remove
-        run: sh scripts/linux_package_check.sh dist/serveslot_*_amd64.deb
+        run: |
+          case "${{ matrix.image }}" in
+            fedora*|alma*) sh scripts/linux_package_check.sh dist/serveslot-*.rpm ;;
+            *) sh scripts/linux_package_check.sh dist/serveslot_*.deb ;;
+          esac

@@ -31,6 +31,9 @@ they were measured on are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
   the `serveslot` crate and its C ABI (`crates/serveslot/include/serveslot.h`).
 - Platforms: Linux (x86_64), macOS (Apple Silicon), Windows (x86_64). Linux on
   aarch64 is not tested yet.
+- Linux packages: `.deb`, `.rpm` and `.tar.gz` for x86_64 and aarch64, with a
+  systemd unit; `serveslotd sign-sums` / `verify-sums` sign and check a
+  release's SHA256SUMS.
 - Benchmarks against Unix and AF_UNIX sockets, named pipes, TCP, gRPC and
   wasmtime/Extism (`serveslot-bench`, not shipped).
 

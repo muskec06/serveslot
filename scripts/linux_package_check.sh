@@ -1,10 +1,11 @@
 #!/bin/sh
-# Installs the .deb on a clean system, runs a plugin under serveslotd and
-# removes the package again (faz-4/03a). Runs as root inside a container
-# (CI: debian:12, debian:13, ubuntu:24.04); prints one line per check and
+# Installs the .deb or .rpm on a clean system, runs a plugin under
+# serveslotd and removes the package again (faz-4/03a, 03b). Runs as root
+# inside a container (CI: debian:12, debian:13, ubuntu:24.04 with the .deb;
+# fedora:42, almalinux:10 with the .rpm); prints one line per check and
 # exits non-zero if any fails.
 #
-#   sh scripts/linux_package_check.sh <serveslot_*.deb>
+#   sh scripts/linux_package_check.sh <serveslot_*.deb | serveslot-*.rpm>
 set -u
 DEB=$(realpath "$1")
 FAIL=0
@@ -13,11 +14,14 @@ check() { # name, command...
   if "$@" >/tmp/check.out 2>&1; then echo "ok    $name"; else echo "FAIL  $name"; sed 's/^/      /' /tmp/check.out | tail -15; FAIL=1; fi
 }
 export DEBIAN_FRONTEND=noninteractive
-check "install the .deb (apt resolves libc6)" sh -c "apt-get update -qq && apt-get install -y -qq '$DEB'"
+case "$DEB" in
+  *.rpm) RPM=1; check "install the .rpm (dnf resolves glibc)" sh -c "dnf install -y -q '$DEB'" ;;
+  *) RPM=0; check "install the .deb (apt resolves libc6)" sh -c "apt-get update -qq && apt-get install -y -qq '$DEB'" ;;
+esac
 check "serveslotd --version" sh -c "serveslotd --version | grep -q '^serveslotd [0-9]'"
 check "folders made at install" test -d /var/lib/serveslot/slots -a -d /etc/serveslot/trusted
 check "systemd unit installed" grep -q '^ExecStart=/usr/bin/serveslotd run' /usr/lib/systemd/system/serveslotd.service
-check "embedding library resolves" sh -c "ldconfig -p | grep -q libserveslot.so || ls /usr/lib/*/libserveslot.so"
+check "embedding library resolves" sh -c "ldconfig -p | grep -q libserveslot.so || ls /usr/lib/*/libserveslot.so /usr/lib64/libserveslot.so 2>/dev/null | grep -q ."
 
 W=$(mktemp -d)
 mkdir -p "$W/slots/hello"
@@ -44,7 +48,13 @@ wait "$PID" 2>/dev/null
 left() { for c in /proc/[0-9]*/cmdline; do tr '\0' ' ' < "$c" 2>/dev/null; echo; done | grep -c 'hello\.sh' ; }
 check "no plugin left after SIGTERM" test "$(left)" = 0
 
-check "remove" sh -c "apt-get remove -y -qq serveslot"
-check "binary gone after remove" test ! -e /usr/bin/serveslotd
-check "purge removes folders" sh -c "apt-get purge -y -qq serveslot && test ! -e /var/lib/serveslot -a ! -e /etc/serveslot"
+if [ "$RPM" = 1 ]; then
+  check "remove" sh -c "dnf remove -y -q serveslot"
+  check "binary gone after remove" test ! -e /usr/bin/serveslotd
+  check "remove keeps data folders" test -d /var/lib/serveslot/slots
+else
+  check "remove" sh -c "apt-get remove -y -qq serveslot"
+  check "binary gone after remove" test ! -e /usr/bin/serveslotd
+  check "purge removes folders" sh -c "apt-get purge -y -qq serveslot && test ! -e /var/lib/serveslot -a ! -e /etc/serveslot"
+fi
 exit $FAIL

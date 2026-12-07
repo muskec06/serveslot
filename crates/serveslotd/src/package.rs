@@ -1,11 +1,14 @@
-//! `keygen`, `pack`, `inspect`, `unpack`, `install`: thin wrappers over the
+//! `keygen`, `pack`, `inspect`, `unpack`, `install`, `sign-sums`,
+//! `verify-sums`: thin wrappers over the
 //! the core's package, signing and install code (faz-1/06a) with
 //! Serveslot's default folders. Rollback of a bad plugin version is done by
 //! the running daemon (`Supervisor::sync_installed`, see `crate::run`).
 
-use std::path::PathBuf;
+use std::io::Read;
+use std::path::{Path, PathBuf};
 
 use serveslot_core::package;
+use serveslot_core::sha256::{self, Sha256};
 use serveslot_core::sign::{self, Signer, Trust};
 
 /// Where `install` puts slots unless `--root` says otherwise; `serveslotd
@@ -20,7 +23,7 @@ pub const DEFAULT_TRUST_DIR: &str = "/etc/serveslot/trusted";
 #[cfg(windows)]
 pub const DEFAULT_TRUST_DIR: &str = r"C:\ProgramData\Serveslot\trusted";
 
-pub const USAGE: &str = "       serveslotd keygen <name> [--comment <text>]   (writes <name>.key and <name>.pub)\n       serveslotd pack <plugin-folder> -o <file.slot> [--bin <executable>]... [--sign <name.key>]\n       serveslotd inspect <file.slot>\n       serveslotd unpack <file.slot> <new-folder> [--arch <arch>] [--trust <dir> | --allow-unsigned]\n       serveslotd install <file.slot> [--root <slots-folder>] [--trust <dir> | --allow-unsigned]\n       serveslotd uninstall <name> [--root <slots-folder>]   (a running serveslotd stops the plugin and deletes the slot)";
+pub const USAGE: &str = "       serveslotd keygen <name> [--comment <text>]   (writes <name>.key and <name>.pub)\n       serveslotd pack <plugin-folder> -o <file.slot> [--bin <executable>]... [--sign <name.key>]\n       serveslotd inspect <file.slot>\n       serveslotd unpack <file.slot> <new-folder> [--arch <arch>] [--trust <dir> | --allow-unsigned]\n       serveslotd install <file.slot> [--root <slots-folder>] [--trust <dir> | --allow-unsigned]\n       serveslotd uninstall <name> [--root <slots-folder>]   (a running serveslotd stops the plugin and deletes the slot)\n       serveslotd sign-sums <SHA256SUMS> --sign <name.key>   (writes <SHA256SUMS>.sig)\n       serveslotd verify-sums <SHA256SUMS> [--trust <dir>]   (checks <SHA256SUMS>.sig and the listed files present next to it)";
 
 /// Runs one package command (`args[0]` is its name). `None`: bad usage;
 /// otherwise the text to print or the error.
@@ -75,6 +78,12 @@ pub fn command(args: &[String]) -> Option<Result<String, String>> {
             .transpose()
             .and_then(|s| package::pack(dir, &bins, &out, s.as_ref()))
             .map(|p| format!("{}wrote {}", package::describe(&p), out.display())),
+        ("sign-sums", [sums], None) => key
+            .as_deref()
+            .ok_or("--sign <name.key> is required".to_string())
+            .and_then(Signer::load)
+            .and_then(|s| sign_sums(sums, &s)),
+        ("verify-sums", [sums], None) if !allow_unsigned => trust().and_then(|t| verify_sums(sums, &t)),
         ("inspect", [file], None) => package::inspect(file).map(|p| package::describe(&p)),
         ("install", [file], None) => trust().and_then(|t| {
             let root = root.unwrap_or_else(|| PathBuf::from(DEFAULT_ROOT));
@@ -113,4 +122,72 @@ pub fn command(args: &[String]) -> Option<Result<String, String>> {
             }),
         _ => return None,
     })
+}
+
+fn sig_path(sums: &Path) -> PathBuf {
+    let mut p = sums.as_os_str().to_owned();
+    p.push(".sig");
+    PathBuf::from(p)
+}
+
+fn read(p: &Path) -> Result<String, String> {
+    std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))
+}
+
+/// Signs a release's SHA256SUMS file into `<file>.sig` (faz-4/03b).
+fn sign_sums(sums: &Path, signer: &Signer) -> Result<String, String> {
+    let text = read(sums)?;
+    let out = sig_path(sums);
+    std::fs::write(&out, signer.sign_release(&text))
+        .map_err(|e| format!("{}: {e}", out.display()))?;
+    Ok(format!(
+        "wrote {} (key {})",
+        out.display(),
+        sign::key_id(&signer.public())
+    ))
+}
+
+/// Checks `<file>.sig` against the trusted keys, then the hash of every
+/// listed file that sits next to SHA256SUMS (a download may hold only some).
+fn verify_sums(sums: &Path, trust: &Trust) -> Result<String, String> {
+    let text = read(sums)?;
+    let by = sign::verify_release(&text, &read(&sig_path(sums))?, trust)?;
+    let dir = sums.parent().unwrap_or(Path::new("."));
+    let mut checked = Vec::new();
+    for line in text.lines().filter(|l| !l.trim().is_empty()) {
+        let (want, name) = line
+            .split_once("  ")
+            .or_else(|| line.split_once(" *"))
+            .ok_or(format!("bad line in {}: {line:?}", sums.display()))?;
+        if name.contains('/') || name.contains('\\') || name.starts_with('.') {
+            return Err(format!("{}: refusing path {name:?}", sums.display()));
+        }
+        let p = dir.join(name);
+        if !p.exists() {
+            continue;
+        }
+        let mut f = std::fs::File::open(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+        let mut h = Sha256::default();
+        let mut buf = vec![0u8; 1 << 16];
+        loop {
+            let n = f
+                .read(&mut buf)
+                .map_err(|e| format!("{}: {e}", p.display()))?;
+            if n == 0 {
+                break;
+            }
+            h.update(&buf[..n]);
+        }
+        if sha256::hex(&h.finish()) != want.to_ascii_lowercase() {
+            return Err(format!("{name}: checksum does not match"));
+        }
+        checked.push(name.to_string());
+    }
+    if checked.is_empty() {
+        return Err(format!(
+            "none of the files in {} are next to it",
+            sums.display()
+        ));
+    }
+    Ok(format!("ok {} (signed: {by})", checked.join(", ")))
 }

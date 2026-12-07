@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Linux packages (faz-4/03a): a .tar.gz and a .deb of serveslotd, the
-# embedding library and the plugin SDKs, for the architecture of this
-# machine. Build on the oldest glibc you support (CI: debian:12, D-053).
+# Linux packages (faz-4/03a, 03b): a .tar.gz, a .deb and (when rpmbuild is
+# installed) an .rpm of serveslotd, the embedding library and the plugin
+# SDKs, for the architecture of this machine. Build on the oldest glibc you
+# support (CI: debian:12, D-053). With --sign <name.key>, SHA256SUMS is
+# signed into SHA256SUMS-linux-<arch>.sig (`serveslotd verify-sums`).
 #
-#   bash scripts/package_linux.sh [--out dist] [--no-build]
+#   bash scripts/package_linux.sh [--out dist] [--no-build] [--sign key]
 #
 # Layout (the .deb; the .tar.gz holds the same tree under
 # serveslot-<version>-linux-<arch>/ with the unit's paths unchanged):
@@ -14,15 +16,20 @@
 #   /usr/lib/python3/dist-packages/serveslot_plugin.py
 #   /usr/share/doc/serveslot/{copyright,CHANGELOG.md,THIRD_PARTY_NOTICES.md}
 #   folders made at install: /var/lib/serveslot/{slots,state}, /etc/serveslot/trusted
+# The .rpm differs where Fedora/RHEL put things: /usr/lib64/libserveslot.so
+# and /usr/share/serveslot/python/serveslot_plugin.py (site-packages is
+# versioned there); erasing it keeps /var/lib/serveslot and /etc/serveslot.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OUT="$ROOT/dist"
 BUILD=1
+KEY=
 while [ $# -gt 0 ]; do
   case "$1" in
     --out) OUT=$(realpath -m "$2"); shift 2 ;;
     --no-build) BUILD=0; shift ;;
-    *) echo "usage: $0 [--out dir] [--no-build]" >&2; exit 2 ;;
+    --sign) KEY=$(realpath "$2"); shift 2 ;;
+    *) echo "usage: $0 [--out dir] [--no-build] [--sign key]" >&2; exit 2 ;;
   esac
 done
 cd "$ROOT"
@@ -115,5 +122,65 @@ chmod 755 "$T/DEBIAN/postinst" "$T/DEBIAN/prerm" "$T/DEBIAN/postrm"
 DEB="serveslot_${VERSION}_${DEB_ARCH}.deb"
 dpkg-deb --root-owner-group -Zxz --build "$T" "$OUT/$DEB" >/dev/null
 
-(cd "$OUT" && sha256sum "$TGZ.tar.gz" "$DEB" > "SHA256SUMS-linux-$ARCH")
+# .rpm (same files; Fedora/RHEL paths for the library and the Python module)
+FILES=("$TGZ.tar.gz" "$DEB")
+if command -v rpmbuild >/dev/null; then
+  R="$STAGE/rpmroot"
+  mkdir -p "$R"
+  cp -a "$T/usr" "$R/usr"
+  mkdir -p "$R/usr/lib64" "$R/usr/share/serveslot/python"
+  mv "$R/usr/lib/$MULTI/libserveslot.so" "$R/usr/lib64/"
+  rmdir "$R/usr/lib/$MULTI"
+  mv "$R/usr/lib/python3/dist-packages/serveslot_plugin.py" "$R/usr/share/serveslot/python/"
+  rm -r "$R/usr/lib/python3"
+  cat > "$STAGE/serveslot.spec" <<EOF
+Name: serveslot
+Version: $VERSION
+Release: 1
+Summary: Plugin host with zero-copy data paths and crash isolation
+License: AGPL-3.0-only
+URL: https://github.com/muskec06/serveslot
+AutoReqProv: no
+Requires: glibc >= 2.36
+%global debug_package %{nil}
+%global __os_install_post %{nil}
+%global _build_id_links none
+%description
+serveslotd runs every plugin in its own sandboxed process at native
+speed; plugins exchange records through shared memory without copies.
+Includes the embedding library and the C and Python plugin SDKs.
+%install
+cp -a $R/. %{buildroot}/
+%files
+/usr/bin/serveslotd
+/usr/lib/systemd/system/serveslotd.service
+/usr/lib64/libserveslot.so
+/usr/include/serveslot.h
+/usr/include/serveslot_plugin.h
+/usr/share/serveslot
+/usr/share/doc/serveslot
+%post
+mkdir -p /var/lib/serveslot/slots /var/lib/serveslot/state /etc/serveslot/trusted
+/sbin/ldconfig || true
+if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
+echo "serveslot: start with 'systemctl enable --now serveslotd'; plugins go in /var/lib/serveslot/slots"
+%preun
+if [ \$1 -eq 0 ] && [ -d /run/systemd/system ]; then systemctl disable --now serveslotd >/dev/null 2>&1 || true; fi
+%postun
+/sbin/ldconfig || true
+if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
+EOF
+  rpmbuild -bb --quiet --target "$ARCH" --define "_topdir $STAGE/rpm" "$STAGE/serveslot.spec" >/dev/null
+  RPM="serveslot-$VERSION-1.$ARCH.rpm"
+  cp "$STAGE/rpm/RPMS/$ARCH/$RPM" "$OUT/$RPM"
+  FILES+=("$RPM")
+else
+  echo "rpmbuild not found: no .rpm" >&2
+fi
+
+SUMS="SHA256SUMS-linux-$ARCH"
+(cd "$OUT" && sha256sum "${FILES[@]}" > "$SUMS")
+if [ -n "$KEY" ]; then
+  "$REL/serveslotd" sign-sums "$OUT/$SUMS" --sign "$KEY"
+fi
 ls -l "$OUT"
