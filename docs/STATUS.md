@@ -4,7 +4,7 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-3/08 Faz 3 kapısı — kullanıcı kararı bekleniyor (devam / yön değiştir / dur).
+**Sıradaki adım:** faz-3/08a Windows'ta 64 KiB düşüşü, sonra kapı yeniden (D-046).
 **Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-07 faz-3 faz sonu](reports/2026-12-07-faz-3-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032)
@@ -16,7 +16,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | 0 | Kanıt (Linux x86_64) | 9 | tamam |
 | 1 | Linux sunucu ve masaüstü ürünü | 14 | tamam |
 | 2 | macOS | 12 | tamam |
-| 3 | Windows | 15 | aktif |
+| 3 | Windows | 16 | aktif |
 
 ## Faz 3
 
@@ -38,12 +38,13 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [07b-windows-dagitim-wasm](steps/faz-3/07b-windows-dagitim-wasm.md) | tamam | 8c30c17 |
 | [07c-windows-medya](steps/faz-3/07c-windows-medya.md) | tamam | 1eea92c |
 | [07d-windows-acl-uyandirma](steps/faz-3/07d-windows-acl-uyandirma.md) | tamam | 1cae8a7 |
-| [08-faz3-kapisi](steps/faz-3/08-faz3-kapisi.md) | yarım | |
+| [08-faz3-kapisi](steps/faz-3/08-faz3-kapisi.md) | yarım | 7183f3e |
+| [08a-windows-64k](steps/faz-3/08a-windows-64k.md) | bekliyor | |
 
 Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Kullanıcıdan beklenen
-- Kararlar devredildi (2026-12-04). Repo public, lisans AGPL-3.0-only (D-026); marka tescili araştırması kullanıcıda.
+- Kararlar devredildi (2026-12-04). Repo public, lisans çift: AGPL-3.0-only + ticari (D-047); ticari sözleşme metni, CLA ve marka tescili kullanıcıda.
 
 ## Denenip alınmayanlar (en fazla 5 satır; eskiler history'ye)
 - Seatbelt'te kök dizin (`/`) okunamazsa her program dyld'de SIGABRT ile, çıktısız ölür; /private/var/db ve /private/preboot eklemek çözmez, `(literal "/")` çözer (CI ikiye bölme, results/2026-12-05-arm64-macos-sandbox.json)
@@ -56,7 +57,8 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Çalıştır: Actions "windows" gate=true
 - Ölçüm: koşu a Xeon 8573C 8/9 (belge bloğu, düzeltildi); koşu b EPYC 9V74 8/9: 64 KiB'de en iyi halka 6268 MB/s / AF_UNIX 10427 (0,6×), 1–4 MiB 2,2–5,9×; Linux gate_faz1 9/9, macOS gate_faz2 9/9
 - Açık: 64 KiB'de Windows'ta makineye bağlı düşüş (bizim yol 17377→6268 MB/s), nedeni bilinmiyor
-- Kalan: kullanıcı kararı (devam / yön değiştir / dur, lisans/ürün); karar sonrası faz kapanışı ve sonraki fazın tablosu
+- Karar: kullanıcı "önce 64 KiB'yi çöz" (D-046, adım 08a); lisans çift: AGPL + ticari (D-047)
+- Kalan: 08a sonrası kapı yeniden; faz kapanışı
 
 ### faz-3/07d-windows-acl-uyandirma — tamam (1cae8a7)
 - Ne var: `serveslotd uninstall` + install `mark_removed`/`delete_removed`; `Supervisor::remove` (Windows: `sandbox::forget` profili ve SID ACE'lerini siler, `container_sid`); `serveslot-bench idle`; scripts/docker_probe.py; CI girdisi `quick`

@@ -152,7 +152,8 @@ version over a network, you must offer the complete source of that version
 under the same license. This covers the runtime, the embedding crate and
 the plugin SDKs.
 
-Other licensing (for example, closed-source embedding or plugins) is
-available from the copyright holder: open an issue on
+Serveslot is dual-licensed: besides the AGPL, a commercial license (for
+example, for closed-source embedding or plugins) is available from the
+copyright holder: open an issue on
 https://github.com/muskec06/serveslot. Contributions are accepted under the
 terms in [CONTRIBUTING.md](CONTRIBUTING.md).
