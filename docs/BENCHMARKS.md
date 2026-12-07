@@ -382,11 +382,33 @@ coarse. At full speed the lossless rows queue up to the ring's capacity
 (p50 24 ms against 8 ms for AF_UNIX): throughput, not latency, is the
 measure there.
 
+### Idle subscriber and Docker on Windows
+
+GitHub Actions windows-2025, AMD EPYC 7763, 4 vCPU (run 47762272494):
+one subscriber thread blocked in `recv` on an idle topic for 20 s, 3 reps
+(`serveslot-bench idle`). The wait wakes every 2 ms to re-check (D-036).
+
+| Path | CPU cycles/s (median of 3) | Wake-up of one record (median) |
+| --- | --- | --- |
+| process only sleeping | 0.01 M | — |
+| core ring | 1.57 M | 53 µs |
+| lossless topic | 1.79 M | 46 µs |
+
+About 1.6–1.8 M cycles per second: under 0.1 % of one core at the
+EPYC 7763's clock. GetProcessTimes shows 0–1.6 ms/s, because it counts
+in 15.6 ms ticks. Cycles come from QueryProcessCycleTime. File:
+`results/2026-12-07-x86-win-uyandirma.json`.
+
+Docker on the runner serves only Windows containers (server
+windows/amd64 29.7.2, process isolation). `docker run --platform
+linux/amd64` fails: "no matching manifest". A Linux container cannot
+be measured there (`results/2026-12-07-x86-win-docker.json`).
+
 ## Not measured
 
 - Bare metal (all numbers are from one VM).
 - ARM64 Linux servers; macOS outside CI VMs.
-- Windows: Docker (faz-3/07d); wake-up CPU of an idle subscriber.
+- Windows: Docker with Linux containers. The CI runner has only Windows containers.
 - Fan-out through the lossless topic on Linux and macOS.
 - Docker/Podman on macOS (no nested virtualization on the CI runner).
 - cgroup v2 timings (the v2 run is emulated).

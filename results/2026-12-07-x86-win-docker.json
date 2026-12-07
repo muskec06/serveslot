@@ -1,0 +1,23 @@
+{
+  "bench": "docker-probe",
+  "server": "windows/amd64 29.7.2",
+  "linux_containers": false,
+  "verdict": "not measurable: no Linux containers on this machine",
+  "steps": [
+    {
+      "cmd": "docker version --format {{.Server.Os}}/{{.Server.Arch}} {{.Server.Version}}",
+      "rc": 0,
+      "out": "windows/amd64 29.7.2"
+    },
+    {
+      "cmd": "docker info --format {{.OSType}} {{.Isolation}}",
+      "rc": 0,
+      "out": "windows process"
+    },
+    {
+      "cmd": "docker run --rm --platform linux/amd64 alpine:3.20 true",
+      "rc": 125,
+      "out": "Unable to find image 'alpine:3.20' locally\n3.20: Pulling from library/alpine\ndocker: no matching manifest for linux/amd64 in the manifest list entries\n\nRun 'docker run --help' for more information"
+    }
+  ]
+}
