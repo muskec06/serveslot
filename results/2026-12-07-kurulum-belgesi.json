@@ -1,0 +1,12 @@
+{
+ "step": "faz-4/07",
+ "date": "2026-12-07",
+ "machine": "GitHub Actions ubuntu-24.04 (x86_64) and ubuntu-24.04-arm (aarch64), clean containers",
+ "ci_run": "https://github.com/muskec06/serveslot/actions/runs/47860422186",
+ "checker": "scripts/install_doc_check.sh docs/INSTALL.md",
+ "blocks": {"deb": 7, "rpm": 7},
+ "result": "2 arch x 5 images (debian:12, debian:13, ubuntu:24.04, fedora:42, almalinux:10): pass",
+ "found": "first CI run failed in all 10: 'sha256sum -c SHA256SUMS-linux-*' also matched the .sig file; fixed to SHA256SUMS-linux-$(uname -m) (run 47858961517)",
+ "doc_check_py": "3/3 blocks ok locally (x86_64 container), README quick start not marked (needs root and systemd)",
+ "not_measured": ["systemctl blocks (containers have no systemd)", "upgrade path between two versions (only one version exists)"]
+}

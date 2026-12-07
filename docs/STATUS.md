@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-4/07 kurulum belgeleri (Linux).
-**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-4/08 Faz 4 kapısı (Linux).
+**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-07 faz-4 ara](reports/2026-12-07-faz-4-ara.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049)
 
@@ -30,7 +30,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [04-macos-paketi](steps/faz-4/04-macos-paketi.md) | ertelendi (D-055) | |
 | [05-windows-paketi](steps/faz-4/05-windows-paketi.md) | ertelendi (D-055) | |
 | [06-yayin-hatti](steps/faz-4/06-yayin-hatti.md) | tamam | (54cd680) |
-| [07-kurulum-belgeleri](steps/faz-4/07-kurulum-belgeleri.md) | bekliyor | |
+| [07-kurulum-belgeleri](steps/faz-4/07-kurulum-belgeleri.md) | tamam | (c2952eb) |
 | [08-faz4-kapisi](steps/faz-4/08-faz4-kapisi.md) | bekliyor | |
 
 Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
@@ -43,6 +43,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-4/07-kurulum-belgeleri — tamam (c2952eb, düzeltme e1fc27e)
+- Ne var: docs/INSTALL.md (özet, kurulum, ilk eklenti, yükseltme, kaldırma); scripts/install_doc_check.sh (`<!-- install-check all|deb|rpm [expect=] -->` bloklarını root olarak koşar); README "Quick start (Linux)", başarım iddiaları BENCHMARKS'a bağlı; linux.yml ve release.yml'da sınama
+- Sonraki adımın kullanacağı: `sh scripts/install_doc_check.sh deb|rpm <paket klasörü>`
+- Çalıştır: temiz konteynerde root: `sh scripts/install_doc_check.sh deb dist`
+- Ölçüm: 2 mimari × 5 imajda 7/7 blok yeşil (run 47860422186); doc_check.py 3/3 (yerel); results/2026-12-07-kurulum-belgesi.json
+- Bulgu: ilk koşuda `SHA256SUMS-linux-*` .sig'i de yakaladı (10/10 kırmızı) → `$(uname -m)`
+- Açık: systemctl blokları ve iki sürüm arası yükseltme sınanmadı (konteynerde systemd yok; tek sürüm var)
 
 ### faz-4/06-yayin-hatti — tamam (54cd680)
 - Ne var: .github/workflows/release.yml (`v*` etiketi veya elle `tag` girdisi → 2 mimari × 2 derleme → `reproducible` → 10 kurulum sınaması → `draft`); package_linux.sh SOURCE_DATE_EPOCH ile tekrar üretilebilir; packaging/release-keys/README.md
@@ -59,12 +67,4 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm: x86_64 deb/rpm/tar.gz 0,81/1,12/1,12 MB, aarch64 0,68/1,04/1,04 MB; 2 mimari × 5 imajda (debian:12/13, ubuntu:24.04, fedora:42, almalinux:10) kur/çalıştır/kaldır yeşil (run 47847668673, results/2026-12-07-linux-paket.json)
 - Karar: D-054 (rpm yolları, sürüm-özeti imza alanı, CI geçici anahtar)
 - Açık: aarch64'te yalnız paket sınaması (test takımı x86_64); konteynerde systemd yok, birim gerçek açılışta sınanmadı
-
-### faz-4/03a-linux-paketleri-deb — tamam (2ef675e)
-- Ne var: scripts/package_linux.sh (tar.gz + deb, postinst/prerm/postrm, SHA256SUMS), scripts/linux_package_check.sh (11 denetim), linux.yml `package` + `package-check`
-- Sonraki adımın kullanacağı: `bash scripts/package_linux.sh [--out dist] [--no-build]` → dist/serveslot_<v>_<debarch>.deb, serveslot-<v>-linux-<arch>.tar.gz
-- Çalıştır: `bash scripts/package_linux.sh && sh scripts/linux_package_check.sh dist/serveslot_0.1.0_amd64.deb` (root, temiz konteyner)
-- Ölçüm: deb 0,80 MB, tar.gz 1,12 MB; kur/çalıştır/kaldır debian:12, debian:13, ubuntu:24.04 yeşil (run 47841079247, results/2026-12-07-linux-paket.json)
-- Karar: D-053 (debian:12'de derleme, statik kütüphane yok, servis kendiliğinden başlamaz)
-- Açık: rpm, aarch64, imzalı SHA256SUMS → 03b; Ubuntu 22.04 desteklenmez
 
