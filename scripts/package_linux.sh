@@ -8,7 +8,11 @@
 # last commit's time), entries are sorted, gzip stores no name or time
 # (faz-4/06).
 #
-#   bash scripts/package_linux.sh [--out dist] [--no-build] [--sign key]
+#   bash scripts/package_linux.sh [--out dist] [--no-build] [--sign key] [--test-version V]
+#
+# --test-version V packages the committed HEAD as version V, built in a temporary
+# git worktree with the workspace version changed: a second version for the
+# upgrade check (faz-5/01). Never published.
 #
 # Layout (the .deb; the .tar.gz holds the same tree under
 # serveslot-<version>-linux-<arch>/ with the unit's paths unchanged):
@@ -27,15 +31,31 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OUT="$ROOT/dist"
 BUILD=1
 KEY=
+TESTV=
 while [ $# -gt 0 ]; do
   case "$1" in
     --out) OUT=$(realpath -m "$2"); shift 2 ;;
     --no-build) BUILD=0; shift ;;
     --sign) KEY=$(realpath "$2"); shift 2 ;;
+    --test-version) TESTV=$2; shift 2 ;;
     *) echo "usage: $0 [--out dir] [--no-build] [--sign key]" >&2; exit 2 ;;
   esac
 done
 cd "$ROOT"
+if [ -n "$TESTV" ]; then
+  [ "$BUILD" = 1 ] || { echo "--test-version builds; drop --no-build" >&2; exit 2; }
+  WT=$(mktemp -d)
+  git worktree add -q --detach "$WT" HEAD
+  trap 'git -C "$ROOT" worktree remove --force "$WT"' EXIT
+  sed -i "0,/^version = \".*\"/s//version = \"$TESTV\"/" "$WT/Cargo.toml"
+  (cd "$WT" && CARGO_TARGET_DIR="$ROOT/target/testv" cargo update -q -w --offline)
+  mkdir -p "$ROOT/target/testv"
+  ln -s "$ROOT/target/testv" "$WT/target"
+  args=(--out "$OUT")
+  [ -n "$KEY" ] && args+=(--sign "$KEY")
+  bash "$WT/scripts/package_linux.sh" "${args[@]}"
+  exit
+fi
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || date +%s)}
 export SOURCE_DATE_EPOCH
 stamp() { find "$1" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +; }
@@ -104,8 +124,10 @@ set -e
 mkdir -p /var/lib/serveslot/slots /var/lib/serveslot/state /etc/serveslot/trusted
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload || true
+  # upgrade or downgrade: a running service moves to the new binary
+  if [ "$1" = configure ] && [ -n "${2:-}" ]; then systemctl try-restart serveslotd || true; fi
 fi
-echo "serveslot: start with 'systemctl enable --now serveslotd'; plugins go in /var/lib/serveslot/slots"
+[ -n "${2:-}" ] || echo "serveslot: start with 'systemctl enable --now serveslotd'; plugins go in /var/lib/serveslot/slots"
 EOF
 cat > "$T/DEBIAN/prerm" <<'EOF'
 #!/bin/sh
@@ -180,6 +202,7 @@ if [ \$1 -eq 0 ] && [ -d /run/systemd/system ]; then systemctl disable --now ser
 %postun
 /sbin/ldconfig || true
 if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
+if [ \$1 -ge 1 ] && [ -d /run/systemd/system ]; then systemctl try-restart serveslotd || true; fi
 EOF
   stamp "$R"
   rpmbuild -bb --quiet --target "$ARCH" --define "_topdir $STAGE/rpm" "$STAGE/serveslot.spec" >/dev/null

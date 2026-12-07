@@ -99,8 +99,12 @@ packages (`serveslotd pack`, `install`): `docs/PACKAGE.md`.
 ## 4. Upgrade
 
 Install the newer package the same way (`apt-get install ./serveslot_<new>.deb`,
-`dnf install ./serveslot-<new>.rpm`), then `sudo systemctl restart serveslotd`.
-Plugins, state and trusted keys are kept. Before 1.0 a minor version may
+`dnf install ./serveslot-<new>.rpm`). A running service is restarted on the new
+version by the package (`systemctl try-restart`); plugins stop for a moment
+and start again. Plugins, manifests, state and trusted keys are kept. Going
+back to an older package works the same way (`apt-get install
+--allow-downgrades`, `dnf downgrade` or `rpm -U --oldpackage`). CI checks both
+directions (`scripts/upgrade_check.py`). Before 1.0 a minor version may
 break interfaces; read `CHANGELOG.md` first (`docs/VERSIONING.md`).
 
 ## 5. Remove

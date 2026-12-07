@@ -97,3 +97,31 @@ jobs:
             fedora*|alma*) sh scripts/install_doc_check.sh rpm dist ;;
             *) sh scripts/install_doc_check.sh deb dist ;;
           esac
+  upgrade:
+    # faz-5/01: old -> new -> old packages under a running service, in
+    # systemd containers (ubuntu:24.04 with the .deb, fedora:42 with the .rpm).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04, tag: x86 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm, tag: arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Two versions of the packages
+        run: |
+          sudo apt-get install -y -qq rpm
+          command -v cargo || { curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; }
+          . "$HOME/.cargo/env" 2>/dev/null || true
+          bash scripts/package_linux.sh --out old
+          bash scripts/package_linux.sh --test-version 0.1.1 --out new
+      - name: Upgrade and downgrade under a running service
+        run: sudo python3 scripts/upgrade_check.py --old old --new new --out upgrade-${{ matrix.tag }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: upgrade-${{ matrix.arch }}
+          path: upgrade-*.json
+
