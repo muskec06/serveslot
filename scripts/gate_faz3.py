@@ -47,6 +47,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import doc_check  # noqa: E402  (bash: Git Bash, not System32's WSL stub)
 import gate_faz0 as g0  # noqa: E402  (ipc_criteria, points)
 import gate_faz2 as g2  # noqa: E402  (sh, cargo_tests, status)
 import media_serveslotd as ms  # noqa: E402  (machine)
@@ -160,7 +161,7 @@ def main():
     published = {f: f.read_bytes() for f in res.glob(f"{TODAY}-*-wasm-kiyas*.json")}
     per = {}
     for i in range(1 if a.quick else 5):
-        sh(["bash", "scripts/bench_wasm.sh", "--reps", "1"], stdout=subprocess.DEVNULL, check=True)
+        sh([doc_check.bash(), "scripts/bench_wasm.sh", "--reps", "1"], stdout=subprocess.DEVNULL, check=True)
         for f in sorted(res.glob(f"{TODAY}-*-wasm-kiyas*.json")):
             for r in json.loads(f.read_text())["rows"]:
                 per.setdefault((r["variant"], r["size"]), []).append(r["ns_per_record"])
