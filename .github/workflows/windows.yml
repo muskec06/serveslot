@@ -146,7 +146,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -164,8 +164,8 @@ jobs:
           B=target/release/serveslot-bench.exe
           powershell -NoProfile -Command "(Get-CimInstance Win32_Processor).Name" | tee cpu.txt
           for round in 1 2; do
-            for spin in 0 1000 10000; do
-              SERVESLOT_WAIT_SPIN=$spin $B --max-only --reps 3 --sizes 64k,1m \
+            for spin in 0 1000 4000; do
+              SERVESLOT_WAIT_SPIN=$spin $B --max-only --reps 3 --sizes 64k \
                 --paths afunix-stream,ring,ring-copy,ring-lossless \
                 --out exp-$round-spin$spin.json 2> stats-$round-spin$spin.txt | tee table-$round-spin$spin.txt
               grep wait-stats stats-$round-spin$spin.txt | head -40 || true
