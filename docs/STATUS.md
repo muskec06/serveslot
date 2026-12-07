@@ -4,9 +4,9 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-4/04 macOS paketi.
-**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
-**Son rapor:** [2026-12-07 faz-3 faz sonu](reports/2026-12-07-faz-3-faz-sonu.md)
+**Sıradaki adım:** faz-4/06 yayın hattı (Linux).
+**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Son rapor:** [2026-12-07 faz-4 ara](reports/2026-12-07-faz-4-ara.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049)
 
 ## Fazlar
@@ -27,9 +27,9 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [02-bagimlilik-lisans-denetimi](steps/faz-4/02-bagimlilik-lisans-denetimi.md) | tamam | (184c1d0) |
 | [03a-linux-paketleri-deb](steps/faz-4/03a-linux-paketleri-deb.md) | tamam | (2ef675e) |
 | [03b-linux-paketleri-rpm-arm](steps/faz-4/03b-linux-paketleri-rpm-arm.md) | tamam | (0f97ca7) |
-| [04-macos-paketi](steps/faz-4/04-macos-paketi.md) | bekliyor | |
-| [05-windows-paketi](steps/faz-4/05-windows-paketi.md) | bekliyor | |
-| [06-yayin-hatti](steps/faz-4/06-yayin-hatti.md) | bekliyor | |
+| [04-macos-paketi](steps/faz-4/04-macos-paketi.md) | ertelendi (D-055) | |
+| [05-windows-paketi](steps/faz-4/05-windows-paketi.md) | ertelendi (D-055) | |
+| [06-yayin-hatti](steps/faz-4/06-yayin-hatti.md) | yarım | |
 | [07-kurulum-belgeleri](steps/faz-4/07-kurulum-belgeleri.md) | bekliyor | |
 | [08-faz4-kapisi](steps/faz-4/08-faz4-kapisi.md) | bekliyor | |
 

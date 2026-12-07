@@ -1,0 +1,140 @@
+# Release pipeline (faz-4/06, Linux only for now: D-055).
+#
+# A `v*` tag, or a manual run with a tag name, builds the Linux packages for
+# x86_64 and aarch64 twice (the two builds must give the same checksums:
+# reproducibility), install-checks them on five distributions and puts them
+# on a DRAFT GitHub Release. Nothing is published: a person publishes the
+# draft. A manual run creates no git tag; the draft names the tag, which
+# GitHub creates only when the draft is published.
+#
+# Signing: the secret SERVESLOT_RELEASE_KEY holds a `serveslotd keygen`
+# secret key file; its .pub belongs in packaging/release-keys/. Without the
+# secret the draft is unsigned and the run says so.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag name for the draft release, e.g. v0.1.0-rc.1 (no git tag is created)"
+        required: true
+permissions:
+  contents: read
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+        copy: [a, b]
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    container: debian:12
+    timeout-minutes: 40
+    steps:
+      - name: Build tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq curl ca-certificates build-essential git rpm
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+      - uses: actions/checkout@v4
+      - name: Tag matches the version
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          case "$TAG" in "v$v"|"v$v"-*) ;; *) echo "::error::tag $TAG does not match version $v"; exit 1 ;; esac
+      - name: Build and package
+        env:
+          KEY: ${{ secrets.SERVESLOT_RELEASE_KEY }}
+        run: |
+          . "$HOME/.cargo/env"
+          git config --global --add safe.directory "$PWD"
+          cargo build --release --locked -p serveslotd -p serveslot
+          mkdir -p meta
+          (rustc -V; cargo -V; sha256sum target/release/serveslotd target/release/libserveslot.so) > meta/build-${{ matrix.copy }}.txt
+          if [ -n "$KEY" ]; then
+            umask 077; printf '%s\n' "$KEY" > /tmp/release.key
+            bash scripts/package_linux.sh --no-build --out dist --sign /tmp/release.key
+            rm -f /tmp/release.key
+            ls packaging/release-keys/*.pub >/dev/null 2>&1 && ./target/release/serveslotd verify-sums dist/SHA256SUMS-linux-${{ matrix.arch }} --trust packaging/release-keys
+          else
+            echo "::warning::SERVESLOT_RELEASE_KEY is not set: SHA256SUMS is not signed"
+            bash scripts/package_linux.sh --no-build --out dist
+          fi
+          cp dist/SHA256SUMS-linux-${{ matrix.arch }} meta/sums-${{ matrix.copy }}.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}-${{ matrix.copy }}
+          path: |
+            dist/
+            meta/
+  reproducible:
+    needs: package
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: "linux-${{ matrix.arch }}-a", path: a }
+      - uses: actions/download-artifact@v4
+        with: { name: "linux-${{ matrix.arch }}-b", path: b }
+      - name: Two builds, same checksums
+        run: |
+          {
+            echo "### ${{ matrix.arch }}: two independent builds"
+            echo '```'; cat a/meta/build-a.txt; echo '--- package checksums, build a'; cat a/meta/sums-a.txt
+            echo '--- build b'; cat b/meta/build-b.txt; cat b/meta/sums-b.txt; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if diff a/meta/sums-a.txt b/meta/sums-b.txt; then
+            echo "reproducible: identical packages" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::the two builds differ (see the summary)"; exit 1
+          fi
+  check:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+        image: ["debian:12", "debian:13", "ubuntu:24.04", "fedora:42", "almalinux:10"]
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    container: ${{ matrix.image }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: "linux-${{ matrix.arch }}-a", path: pkg }
+      - name: Install, run a plugin, remove
+        run: |
+          case "${{ matrix.image }}" in
+            fedora*|alma*) sh scripts/linux_package_check.sh pkg/dist/serveslot-*.rpm ;;
+            *) sh scripts/linux_package_check.sh pkg/dist/serveslot_*.deb ;;
+          esac
+  draft:
+    needs: [reproducible, check]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "linux-*-a", path: pkg }
+      - name: Draft release (not published)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on && !/^\[/ {print}' CHANGELOG.md > notes.md
+          printf '\nChecksums: `SHA256SUMS-linux-<arch>`; verify with `serveslotd verify-sums` (docs/SERVER.md).\n' >> notes.md
+          old=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | \"\(.id) \(.draft)\"")
+          if [ -n "$old" ]; then
+            set -- $old
+            [ "$2" = true ] || { echo "::error::release $TAG is already published"; exit 1; }
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$1"
+          fi
+          pre=; case "$TAG" in *-*) pre=--prerelease ;; esac
+          gh release create "$TAG" --draft $pre --target "$GITHUB_SHA" --title "Serveslot $TAG" --notes-file notes.md pkg/*/dist/*
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | \"draft=\(.draft) assets=\(.assets | length) \(.html_url)\"" | tee -a "$GITHUB_STEP_SUMMARY"

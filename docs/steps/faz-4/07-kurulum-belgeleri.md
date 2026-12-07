@@ -7,10 +7,10 @@
 **Oku:** README.md, docs/SERVER.md, docs/PLUGINS.md, scripts/doc_check.py.
 
 **Yapılacaklar**
-- docs/INSTALL.md: Linux/macOS/Windows paketten kurulum, yükseltme, kaldırma.
+- docs/INSTALL.md: Linux paketten kurulum, yükseltme, kaldırma (macOS/Windows 04–05 dönünce, D-055).
 - README "Quick start" paket üzerinden; ölçüm iddiaları yalnız BENCHMARKS'a bağlantıyla.
 - doc-check blokları (os=unix/os=windows) paketten kurulum yolunu sınar.
 
-**Bitti sayılır:** doc_check üç platformda yeşil.
+**Bitti sayılır:** doc_check Linux'ta yeşil; macOS/Windows blokları bozulmadı (o işler CI'da koşar).
 
 **Kapsam dışı:** Web sitesi.

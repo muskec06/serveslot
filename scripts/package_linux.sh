@@ -4,6 +4,9 @@
 # SDKs, for the architecture of this machine. Build on the oldest glibc you
 # support (CI: debian:12, D-053). With --sign <name.key>, SHA256SUMS is
 # signed into SHA256SUMS-linux-<arch>.sig (`serveslotd verify-sums`).
+# Archives are reproducible: file times are SOURCE_DATE_EPOCH (default: the
+# last commit's time), entries are sorted, gzip stores no name or time
+# (faz-4/06).
 #
 #   bash scripts/package_linux.sh [--out dist] [--no-build] [--sign key]
 #
@@ -33,6 +36,9 @@ while [ $# -gt 0 ]; do
   esac
 done
 cd "$ROOT"
+SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || date +%s)}
+export SOURCE_DATE_EPOCH
+stamp() { find "$1" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +; }
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 case "$(uname -m)" in
   x86_64) ARCH=x86_64; DEB_ARCH=amd64; MULTI=x86_64-linux-gnu ;;
@@ -69,7 +75,8 @@ Serveslot $VERSION for Linux $ARCH. As root, from this folder:
   systemctl daemon-reload && systemctl enable --now serveslotd
 See docs/SERVER.md in the source for what the unit does.
 EOF
-tar -C "$STAGE" --owner=0 --group=0 --numeric-owner -czf "$OUT/$TGZ.tar.gz" "$TGZ"
+stamp "$STAGE/$TGZ"
+tar -C "$STAGE" --sort=name --owner=0 --group=0 --numeric-owner -cf - "$TGZ" | gzip -9n > "$OUT/$TGZ.tar.gz"
 
 # .deb
 mkdir -p "$T/DEBIAN"
@@ -120,6 +127,7 @@ EOF
 rm "$T/DEBIAN/conffiles"
 chmod 755 "$T/DEBIAN/postinst" "$T/DEBIAN/prerm" "$T/DEBIAN/postrm"
 DEB="serveslot_${VERSION}_${DEB_ARCH}.deb"
+stamp "$T"
 dpkg-deb --root-owner-group -Zxz --build "$T" "$OUT/$DEB" >/dev/null
 
 # .rpm (same files; Fedora/RHEL paths for the library and the Python module)
@@ -145,6 +153,9 @@ Requires: glibc >= 2.36
 %global debug_package %{nil}
 %global __os_install_post %{nil}
 %global _build_id_links none
+%global use_source_date_epoch_as_buildtime 1
+%global clamp_mtime_to_source_epoch 1
+%global _buildhost serveslot
 %description
 serveslotd runs every plugin in its own sandboxed process at native
 speed; plugins exchange records through shared memory without copies.
@@ -170,6 +181,7 @@ if [ \$1 -eq 0 ] && [ -d /run/systemd/system ]; then systemctl disable --now ser
 /sbin/ldconfig || true
 if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
 EOF
+  stamp "$R"
   rpmbuild -bb --quiet --target "$ARCH" --define "_topdir $STAGE/rpm" "$STAGE/serveslot.spec" >/dev/null
   RPM="serveslot-$VERSION-1.$ARCH.rpm"
   cp "$STAGE/rpm/RPMS/$ARCH/$RPM" "$OUT/$RPM"
