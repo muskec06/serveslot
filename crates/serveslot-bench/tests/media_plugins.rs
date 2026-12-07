@@ -1,8 +1,6 @@
 //! The media pipeline's stages as plugins under serveslotd (faz-1/07b):
 //! src -> filter -> sink over lossless manifest topics, small frames.
 
-#![cfg(unix)]
-
 use std::fs;
 use std::time::{Duration, Instant};
 

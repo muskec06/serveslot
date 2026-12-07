@@ -103,7 +103,6 @@ fn wasm_plumbing_runs() {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn media_pipeline_runs_on_every_path() {
     let out_file = std::env::temp_dir().join(format!("serveslot-pipe-{}.json", std::process::id()));

@@ -21,16 +21,28 @@ use std::fmt::Write as _;
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
-use crate::paths::{self, Consumer, Path, Producer};
+use crate::paths::{self, Path};
 use crate::{filter_fn, sys};
 
 /// 1920 x 1080 x 3 bytes (RGB24).
 pub const FRAME_1080P: usize = 1920 * 1080 * 3;
+#[cfg(unix)]
 const DEFAULT_PATHS: [Path; 7] = [
     Path::UnixStream,
     Path::RingCopy,
     Path::Ring,
     Path::ShmInplace,
+    Path::RingLossless,
+    Path::GrpcUnary,
+    Path::GrpcStream,
+];
+/// Windows (faz-3/07c): AF_UNIX and the named pipe for the Unix socket.
+#[cfg(windows)]
+const DEFAULT_PATHS: [Path; 7] = [
+    Path::AfUnix,
+    Path::Pipe,
+    Path::RingCopy,
+    Path::Ring,
     Path::RingLossless,
     Path::GrpcUnary,
     Path::GrpcStream,
@@ -44,13 +56,6 @@ fn parse<T: std::str::FromStr>(s: &str, what: &str) -> Result<T, String> {
     s.parse().map_err(|_| format!("bad {what}: {s}"))
 }
 
-fn fds(args: &[String]) -> Result<Vec<std::os::fd::OwnedFd>, String> {
-    args.iter()
-        .map(|f| sys::take(f))
-        .collect::<std::io::Result<_>>()
-        .map_err(|e| e.to_string())
-}
-
 fn usage_line(stage: &str, u: &sys::Usage) -> String {
     format!("stage {stage} {} {} {}", u.user_s, u.sys_s, u.maxrss_kb)
 }
@@ -60,11 +65,12 @@ fn spawn(args: &[&str], setup: paths::Setup) -> Result<Child, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let child = Command::new(exe)
         .args(args)
-        .args(setup.child_fds.iter().map(sys::raw))
+        .args(setup.child_args())
         .stdout(Stdio::piped())
         .spawn()
         .map_err(|e| e.to_string())?;
-    drop(setup.child_fds);
+    sys::bind_child(&child);
+    drop(setup);
     Ok(child)
 }
 
@@ -89,7 +95,7 @@ pub fn src(args: &[String]) -> Result<(), String> {
         parse(n, "n")?,
         parse(interval, "interval")?,
     );
-    let mut p = Producer::open(path, size, fds(f)?).map_err(|e| e.to_string())?;
+    let mut p = paths::producer(path, size, f).map_err(|e| e.to_string())?;
     let u0 = sys::usage();
     let start = sys::now_ns();
     for seq in 0..n {
@@ -119,10 +125,9 @@ pub fn filter(args: &[String]) -> Result<(), String> {
     // Subscribe before the source exists: a ring subscriber starts at the
     // newest record, so one opened late could miss records the source wrote
     // while it waits for credit (deadlock).
-    let mut input =
-        Consumer::open(path, size, std::mem::take(&mut setup.mine)).map_err(|e| e.to_string())?;
+    let mut input = setup.consumer(path, size).map_err(|e| e.to_string())?;
     let child = spawn(&["pipe-src", path_s, size_s, n_s, interval_s], setup)?;
-    let mut out = Producer::open(path, size, fds(f)?).map_err(|e| e.to_string())?;
+    let mut out = paths::producer(path, size, f).map_err(|e| e.to_string())?;
     let u0 = sys::usage();
     for seq in 0..n {
         let sent = input
@@ -155,8 +160,7 @@ pub fn sink(args: &[String]) -> Result<(), String> {
     let path = Path::from_name(path_s).ok_or("unknown path")?;
     let (size, n): (usize, u64) = (parse(size_s, "size")?, parse(n_s, "n")?);
     let mut setup = paths::setup(path, size).map_err(|e| e.to_string())?;
-    let mut input =
-        Consumer::open(path, size, std::mem::take(&mut setup.mine)).map_err(|e| e.to_string())?;
+    let mut input = setup.consumer(path, size).map_err(|e| e.to_string())?;
     let child = spawn(&["pipe-filter", path_s, size_s, n_s, interval_s], setup)?;
     let u0 = sys::usage();
     let mut lat = Vec::with_capacity(n as usize);

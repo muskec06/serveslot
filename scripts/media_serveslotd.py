@@ -10,7 +10,7 @@ Unix stream sockets, the SDK ring with copy-out and the SDK lossless ring.
 Same binaries, same machine, back to back.
 
 serveslotd mode: CPU of the three plugin processes (/proc on Linux, `ps`
-on macOS) over a 3 s window after 2 s warm-up; fps and latency from the sink (it skips the
+on macOS, Get-Process on Windows) over a 3 s window after 2 s warm-up; fps and latency from the sink (it skips the
 first frames, then summarises a fixed number). Direct mode: the pipeline
 command's own numbers (getrusage over the whole run).
 
@@ -30,19 +30,22 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
-import docker_compare as dc  # noqa: E402  (TARGET, static build flags)
+DARWIN = sys.platform == "darwin"
+WIN = sys.platform == "win32"
+EXE = ".exe" if WIN else ""
+if not WIN:
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import docker_compare as dc  # noqa: E402  (TARGET, static build flags)
 
 FRAME = 1920 * 1080 * 3
-TICK = os.sysconf("SC_CLK_TCK")
+TICK = 0 if WIN else os.sysconf("SC_CLK_TCK")
 MODES = {"max": (0, 30, 300), "30": (1_000_000_000 // 30, 15, 150)}  # interval ns, skip, frames
 
 
-DARWIN = sys.platform == "darwin"
 
 
 def build():
-    if DARWIN:  # no static libc on macOS; same binaries for every row
+    if DARWIN or WIN:  # no static libc on macOS; same binaries for every row
         subprocess.run(["cargo", "build", "-q", "--release", "-p", "serveslotd", "-p", "serveslot-bench"],
                        check=True, cwd=ROOT)
         return ROOT / "target/release"
@@ -58,6 +61,20 @@ def build_stage():
     subprocess.run(["cargo", "build", "-q", "--release", "-p", "serveslotd", "-p", "serveslot-stage"],
                    check=True, cwd=ROOT)
     return ROOT / "target/release"
+
+
+def powershell(cmd):
+    return subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True,
+                          text=True).stdout
+
+
+def cpu_total(ps):
+    """User + system CPU seconds of running processes, summed."""
+    if WIN:  # one call: Get-Process is slow to start
+        ids = ",".join(str(p) for p in ps)
+        out = powershell(f"Get-Process -Id {ids} | % {{ $_.TotalProcessorTime.TotalSeconds }}")
+        return sum(float(x) for x in out.split())
+    return sum(cpu_secs(p) for p in ps)
 
 
 def cpu_secs(pid):
@@ -78,10 +95,18 @@ def machine():
         m["cpu"] = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True,
                                   text=True).stdout.strip()
         m["os"] = "macOS " + platform.mac_ver()[0]
+    if WIN:
+        m["cpu"] = powershell("(Get-CimInstance Win32_Processor).Name").strip()
+        m["os"] = "Windows " + platform.version()
     return m
 
 
 def pids(pattern):
+    if WIN:
+        # The command line may quote the executable: match around it.
+        q = pattern.replace("'", "''").replace(" ", "*")
+        out = powershell("Get-CimInstance Win32_Process | ? { $_.CommandLine -like '*" + q + "*' } | % ProcessId")
+        return [int(p) for p in out.split()]
     r = subprocess.run(["pgrep", "-f", pattern], capture_output=True, text=True)
     return [int(p) for p in r.stdout.split()]
 
@@ -89,15 +114,16 @@ def pids(pattern):
 def slot(d, name, args, topics):
     (d / "slots" / name).mkdir(parents=True)
     (d / "slots" / name / "slot.toml").write_text(
-        f'name = "{name}"\nversion = "1"\nexec = "{d / "serveslot-bench"}"\nargs = {json.dumps(args)}\n\n{topics}')
+        f'name = "{name}"\nversion = "1"\nexec = {json.dumps(str(d / ("serveslot-bench" + EXE)))}\n'
+        f'args = {json.dumps(args)}\n\n{topics}')
 
 
 def run_serveslotd(bins, mode):
     interval, skip, n = MODES[mode]
-    with tempfile.TemporaryDirectory() as t:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
         d = Path(t)
         os.chmod(d, 0o755)
-        shutil.copy(bins / "serveslot-bench", d / "serveslot-bench")
+        shutil.copy(bins / ("serveslot-bench" + EXE), d / ("serveslot-bench" + EXE))
         out = d / "out"
         out.mkdir()
         os.chmod(out, 0o777)  # as root the plugins run as nobody
@@ -106,20 +132,20 @@ def run_serveslotd(bins, mode):
         slot(d, "src", ["plugin-src", "raw", str(FRAME), str(interval)], pub("raw"))
         slot(d, "filter", ["plugin-filter", "raw", "clean", str(FRAME)], sub("raw") + "\n" + pub("clean"))
         slot(d, "sink", ["plugin-sink", "clean", str(FRAME), str(skip), str(n), str(out / "r.json")],
-             f'[needs]\nwrite = ["{out}"]\n\n' + sub("clean"))
+             f'[needs]\nwrite = [{json.dumps(str(out))}]\n\n' + sub("clean"))
         env = {k: v for k, v in os.environ.items() if k not in ("NOTIFY_SOCKET", "JOURNAL_STREAM")}
-        daemon = subprocess.Popen([str(bins / "serveslotd"), "run", str(d / "slots"), "--state-dir",
+        daemon = subprocess.Popen([str(bins / ("serveslotd" + EXE)), "run", str(d / "slots"), "--state-dir",
                                    str(d / "state")], stderr=subprocess.DEVNULL, env=env)
         try:
-            exe = str(d / "serveslot-bench")
+            exe = str(d / ("serveslot-bench" + EXE))
             end = time.time() + 20
             while time.time() < end and len(pids(f"{exe} plugin-")) < 3:
                 time.sleep(0.05)
             ps = pids(f"{exe} plugin-")
             time.sleep(2)
-            c0, t0 = sum(cpu_secs(p) for p in ps), time.time()
+            c0, t0 = cpu_total(ps), time.time()
             time.sleep(3)
-            c1, t1 = sum(cpu_secs(p) for p in ps), time.time()
+            c1, t1 = cpu_total(ps), time.time()
             res = out / "r.json"
             end = time.time() + 60
             while not res.exists() and time.time() < end:
@@ -151,8 +177,9 @@ def main():
         print(f"serveslotd-lossless  {mode:>4}  fps {med['fps']:>6}  cpu {med['cpu_ms_per_frame']:>6} ms/f  "
               f"p50 {med['p50_us'] / 1e3:.1f} ms  clean {ok}", flush=True)
     direct = Path(tempfile.mkdtemp()) / "pipe.json"
-    subprocess.run([str(bins / "serveslot-bench"), "pipeline", "--reps", str(a.reps), "--fps", "0,30",
-                    "--paths", "unix-stream,ring,ring-lossless", "--out", str(direct)],
+    sock = "afunix-stream" if WIN else "unix-stream"
+    subprocess.run([str(bins / ("serveslot-bench" + EXE)), "pipeline", "--reps", str(a.reps), "--fps", "0,30",
+                    "--paths", f"{sock},ring,ring-lossless", "--out", str(direct)],
                    check=True, stdout=subprocess.DEVNULL)
     for p in json.loads(direct.read_text())["points"]:
         m = p.get("median") or {}

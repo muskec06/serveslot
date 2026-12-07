@@ -226,6 +226,44 @@ pub struct Setup {
     pub listener: Option<Listener>,
 }
 
+impl Setup {
+    /// The consumer end: opens the handles, or (Windows socket paths)
+    /// listens; the setup keeps what goes to the producer.
+    pub fn consumer(&mut self, path: Path, size: usize) -> io::Result<Consumer> {
+        #[cfg(windows)]
+        if let Some(l) = self.listener.take() {
+            return Ok(Consumer::listening(path, size, l));
+        }
+        Consumer::open(path, size, std::mem::take(&mut self.mine))
+    }
+
+    /// Arguments that hand the producer end to a child: the address, then
+    /// the inherited handle values.
+    pub fn child_args(&self) -> Vec<String> {
+        self.addr
+            .iter()
+            .cloned()
+            .chain(self.child_fds.iter().map(sys::raw))
+            .collect()
+    }
+}
+
+/// The producer end from a child's arguments (`Setup::child_args`).
+pub fn producer(path: Path, size: usize, args: &[String]) -> io::Result<Producer> {
+    if path.addressed() {
+        let addr = args.first().ok_or_else(|| io::Error::other("no address"))?;
+        #[cfg(windows)]
+        return Producer::connect(path, size, addr);
+        #[cfg(unix)]
+        return Err(io::Error::other(format!("no addressed paths here: {addr}")));
+    }
+    let fds = args
+        .iter()
+        .map(|f| sys::take(f))
+        .collect::<io::Result<Vec<_>>>()?;
+    Producer::open(path, size, fds)
+}
+
 /// Windows: what the consumer accepts the producer's connection on.
 #[cfg(windows)]
 pub enum Listener {

@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain
@@ -56,6 +56,15 @@ jobs:
             mv results/$D-x86-wasm-kiyas.json win-wasm-$i.json
             mv results/$D-x86-wasm-kiyas-cpu-native.json win-wasm-cpu-native-$i.json
           done
+      - name: Media pipeline (faz-3/07c)
+        if: always()
+        shell: bash
+        run: |
+          B=target/release/serveslot-bench.exe
+          python scripts/media_serveslotd.py --reps 3 --out win-medya-serveslotd.json
+          $B pipeline --reps 3 --fps 0,30 --out win-medya.json
+          SERVESLOT_BENCH_SOCKBUF=4194304 $B pipeline --reps 3 --fps 0,30 \
+            --paths afunix-stream,named-pipe,grpc-unary,grpc-stream --out win-medya-buf.json
       - name: Build probe (each crate, errors as annotations)
         if: always()
         continue-on-error: true
@@ -87,3 +96,4 @@ jobs:
             win-fanout.json
             win-fanout-buf.json
             win-wasm-*.json
+            win-medya*.json

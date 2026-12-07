@@ -12,9 +12,7 @@ mod fanout;
 mod filter_fn;
 mod grpc;
 mod paths;
-#[cfg(unix)]
 mod pipeline;
-#[cfg(unix)]
 mod plugin;
 mod sys;
 mod wasm;
@@ -23,7 +21,7 @@ use std::fmt::Write as _;
 use std::process::{Command, ExitCode, Stdio};
 use std::time::Duration;
 
-use paths::{Consumer, Path, Producer};
+use paths::Path;
 
 const SIZES: [usize; 4] = [4 << 10, 64 << 10, 1 << 20, 4 << 20];
 
@@ -168,18 +166,7 @@ fn produce(args: &[String]) -> Result<(), String> {
     let size: usize = size.parse().map_err(|_| "bad size")?;
     let n: u64 = n.parse().map_err(|_| "bad n")?;
     let interval: u64 = interval.parse().map_err(|_| "bad interval")?;
-    let mut p = if path.addressed() {
-        let addr = fds.first().ok_or("no address")?;
-        open_addressed(path, size, addr)
-    } else {
-        let fds = fds
-            .iter()
-            .map(|f| sys::take(f))
-            .collect::<std::io::Result<Vec<_>>>()
-            .map_err(|e| e.to_string())?;
-        Producer::open(path, size, fds)
-    }
-    .map_err(|e| e.to_string())?;
+    let mut p = paths::producer(path, size, fds).map_err(|e| e.to_string())?;
     let u0 = sys::usage();
     let start = sys::now_ns();
     for seq in 0..n {
@@ -204,16 +191,6 @@ fn produce(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(windows)]
-fn open_addressed(path: Path, size: usize, addr: &str) -> std::io::Result<Producer> {
-    Producer::connect(path, size, addr)
-}
-
-#[cfg(unix)]
-fn open_addressed(_path: Path, _size: usize, _addr: &str) -> std::io::Result<Producer> {
-    Err(std::io::Error::other("no addressed paths on Unix"))
-}
-
 /// `consume <path> <size> <n> <interval_ns>`: spawns the producer, receives
 /// everything, prints `sample ...` or `unsupported <why>`.
 fn consume(args: &[String]) -> Result<(), String> {
@@ -223,19 +200,12 @@ fn consume(args: &[String]) -> Result<(), String> {
     let path = Path::from_name(path_s).ok_or("unknown path")?;
     let size: usize = size_s.parse().map_err(|_| "bad size")?;
     let n: u64 = n_s.parse().map_err(|_| "bad n")?;
-    let setup = paths::setup(path, size).map_err(|e| e.to_string())?;
-    #[cfg(windows)]
-    let mut c = match setup.listener {
-        Some(l) => Consumer::listening(path, size, l),
-        None => Consumer::open(path, size, setup.mine).map_err(|e| e.to_string())?,
-    };
-    #[cfg(unix)]
-    let mut c = Consumer::open(path, size, setup.mine).map_err(|e| e.to_string())?;
+    let mut setup = paths::setup(path, size).map_err(|e| e.to_string())?;
+    let mut c = setup.consumer(path, size).map_err(|e| e.to_string())?;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let child = Command::new(exe)
         .args(["produce", path_s, size_s, n_s, interval_s])
-        .args(setup.addr.iter().cloned())
-        .args(setup.child_fds.iter().map(sys::raw))
+        .args(setup.child_args())
         .stdout(Stdio::piped())
         .spawn()
         .map_err(|e| e.to_string())?;
@@ -802,26 +772,19 @@ fn main() -> ExitCode {
     }
 }
 
-/// The commands of the other benchmarks (the media pipeline: Unix for now).
+/// The commands of the other benchmarks.
 fn other_cmd(cmd: &str, args: &[String]) -> Option<Result<(), String>> {
     Some(match cmd {
         "wasm" => wasm_cmd(args),
-        #[cfg(unix)]
         "pipeline" => pipeline::run(args),
         "fanout" => fanout::run(args),
         "fanout-run" => fanout::run_one(args),
         "fanout-cons" => fanout::cons(args),
-        #[cfg(unix)]
         "pipe-sink" => pipeline::sink(args),
-        #[cfg(unix)]
         "pipe-filter" => pipeline::filter(args),
-        #[cfg(unix)]
         "pipe-src" => pipeline::src(args),
-        #[cfg(unix)]
         "plugin-src" => plugin::src(args),
-        #[cfg(unix)]
         "plugin-filter" => plugin::filter(args),
-        #[cfg(unix)]
         "plugin-sink" => plugin::sink(args),
         _ => return None,
     })
