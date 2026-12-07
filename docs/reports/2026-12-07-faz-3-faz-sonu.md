@@ -1,6 +1,8 @@
 # Serveslot ilerleme raporu — 2026-12-07 — faz-3 faz sonu
 
 ## Özet
+**Güncelleme (08a):** Kapı geçti (D-049). 64 KiB düşüşünün nedeni çekirdek uyandırmasıydı; Windows'ta engellemeden önce 1000 yoklama (D-048) ile EPYC 9V74'te en iyi halka 17,7–38,1 GB/s / AF_UNIX 6,3–11,5 (16/16 tur); Windows kapısı 9/9 (run 47808864554). Aşağısı ilk kapı koşularının kaydıdır.
+
 Windows'ta ürün tamam: servis, imzalı paket ve geri alma, kendini güncelleme, AppContainer + Job sınırları, kaldırmada iz bırakmayan temizlik. Faz 3 kapısının iki koşusunun ikisinde de 9 ölçütün 8'i her seferinde geçti. Ölçüt 7 (64 KiB'de en iyi SDK yolu tüm rakiplerden hızlı ve CPU'da ucuz) bir makinede geçti, diğerinde geçmedi. Linux (gate_faz1) ve macOS (gate_faz2) kapıları yeniden koşuldu, ikisi de geçti.
 
 ## Kapı koşuları (Windows Server 2025, 4 vCPU, GitHub Actions)
@@ -33,5 +35,5 @@ Koşu b'de bizim 64 KiB yolumuz diğer makinelerin üçte birine düştü: koşu
 - Tüm sayılar bulut VM'lerinden; çıplak donanım ölçülmedi.
 
 ## Sıradaki
-- Kullanıcı kararı: devam (Faz 3'ü bu bulguyla kapat, 64 KiB'yi Faz 4'ün ilk adımı yap) / yön değiştir / dur.
+- Kullanıcı kararı verildi: önce 64 KiB (08a, tamam). Sonraki faz PROJECT.md'de tanımlı değil: kullanıcıya sorulur.
 - Lisans/ürün: AGPL-3.0-only sürüyor (D-026); yayın kapsam dışı.

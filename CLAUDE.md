@@ -110,6 +110,6 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   İngilizce. STATUS, devir notları, kararlar, adım dosyaları ve raporlar Türkçe.
 
 ## Mevcut faz
-Faz 3 — Windows: handle çoğaltmayla tanımlayıcı geçişi, bölüm nesnesiyle paylaşımlı bellek, olayla uyandırma,
-AppContainer sanal alanı, Job nesnesiyle sınırlar, Windows servisi ve Windows'ta rakip kıyası. Deneme ortamı GitHub
-Actions (windows-2025; D-033). Faz 2 kapısı geçti (D-032). Lisans AGPL-3.0-only (D-026).
+Yok: Faz 0–3 (Linux, macOS, Windows) kapıları geçti (D-013, D-028, D-032, D-049). Sonraki faz
+kullanıcı kararı bekliyor; tanımlanınca docs/PROJECT.md "Fazlar" tablosuna ve STATUS'a eklenir.
+Lisans çift: AGPL-3.0-only + ticari (D-047). Windows deneme ortamı GitHub Actions (windows-2025; D-033).

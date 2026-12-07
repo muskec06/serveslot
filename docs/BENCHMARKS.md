@@ -423,6 +423,12 @@ Eight runners per run, two rounds each, 4 MiB socket buffers, 64 KiB
 4000 checks were not better than 1000. AF_UNIX does not use the spin:
 it is the SDK's own wait, part of the product.
 
+The default (1000) checked against no spin, seven EPYC 9V74 runners and
+one Xeon 8573C (run 47814959386,
+`results/2026-12-07-x86-win-64k-spin-default.json`): on 9V74 the best ring
+went from 4.3–6.8 GB/s to 17.7–38.1 GB/s, AF_UNIX 6.3–11.5 GB/s; in all 16
+rounds the best ring moved more MB/s with less CPU per GB than AF_UNIX.
+
 Docker on the runner serves only Windows containers (server
 windows/amd64 29.7.2, process isolation). `docker run --platform
 linux/amd64` fails: "no matching manifest". A Linux container cannot
