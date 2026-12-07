@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-4/08a Faz 4 kapısı (Linux).
-**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-4/08b Faz 4 kapanışı (eski kapılar, faz raporu, karar).
+**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-07 faz-4 ara](reports/2026-12-07-faz-4-ara.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049)
 
@@ -31,7 +31,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [05-windows-paketi](steps/faz-4/05-windows-paketi.md) | ertelendi (D-055) | |
 | [06-yayin-hatti](steps/faz-4/06-yayin-hatti.md) | tamam | (54cd680) |
 | [07-kurulum-belgeleri](steps/faz-4/07-kurulum-belgeleri.md) | tamam | (c2952eb) |
-| [08a-faz4-kapisi](steps/faz-4/08a-faz4-kapisi.md) | yarım | |
+| [08a-faz4-kapisi](steps/faz-4/08a-faz4-kapisi.md) | tamam | (2c5dc4f) |
 | [08b-faz4-kapanis](steps/faz-4/08b-faz4-kapanis.md) | bekliyor | |
 
 Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
@@ -44,6 +44,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-4/08a-faz4-kapisi — tamam (70e5113, düzeltmeler 5d14cd0, 2c5dc4f)
+- Ne var: scripts/gate_faz4.py (9 ölçüt, 10 satır: özet/imza, kurulum, C+Python+Rust zinciri, systemd, çökme izolasyonu, imzalı kurulum+geri alma+ret, purge, lisans, belgeler); release.yml `gate` işi (systemd'li koşucu, `gate_only`)
+- Sonraki adımın kullanacağı: Actions "release" tag=v0.1.0-rc.1 gate_only=true
+- Çalıştır: `python3 scripts/gate_faz4.py --pkg <taslak dosyaları> --stage target/release/serveslot-stage` (sudo'lu, systemd'li temiz makine)
+- Ölçüm: 10/10 x86_64 (Xeon 6975P-C, Ubuntu 24.04) ve 10/10 aarch64 (Ubuntu 24.04, Azure) (run 47879204418; results/2026-12-07-{x86,arm64}-gate-faz4.json)
+- Bulgu: ilk iki koşuda kapı hataları: ilk kurulum update.json yazmaz; belge sınaması iki mimarinin dosyalarıyla koşmuştu; nobody'nin /proc/<pid>/exe'si okunmaz
+- Açık: taslak imzasız (anahtar kullanıcıda); Faz 0–1 kapıları ve faz raporu 08b'de
 
 ### faz-4/07-kurulum-belgeleri — tamam (c2952eb, düzeltme e1fc27e)
 - Ne var: docs/INSTALL.md (özet, kurulum, ilk eklenti, yükseltme, kaldırma); scripts/install_doc_check.sh (`<!-- install-check all|deb|rpm [expect=] -->` bloklarını root olarak koşar); README "Quick start (Linux)", başarım iddiaları BENCHMARKS'a bağlı; linux.yml ve release.yml'da sınama
@@ -60,12 +68,4 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm: x86_64 ve aarch64'te iki bağımsız derlemenin paket özetleri aynı; 10/10 kurulum yeşil; taslak v0.1.0-rc.1, 8 dosya (run 47854234979, results/2026-12-07-yayin-hatti.json)
 - Karar: D-055 (macOS/Windows ertelendi; taslak, etiketsiz elle koşu, tekrar üretilebilirlik zorunlu)
 - Açık: SERVESLOT_RELEASE_KEY tanımlı değil → taslak imzasız (anahtar kullanıcıda; packaging/release-keys/README.md)
-
-### faz-4/03b-linux-paketleri-rpm-arm — tamam (0f97ca7)
-- Ne var: package_linux.sh `.rpm` (rpmbuild, /usr/lib64) ve `--sign`; core sign.rs `sign_release`/`verify_release`; serveslotd `sign-sums`/`verify-sums` (tests/release_sums.rs); linux.yml x86_64 + aarch64 (ubuntu-24.04-arm)
-- Sonraki adımın kullanacağı: `serveslotd sign-sums <SHA256SUMS> --sign <key>` → `<SHA256SUMS>.sig`; 04/05 aynı biçimi kullanır
-- Çalıştır: `bash scripts/package_linux.sh --sign k.key && serveslotd verify-sums dist/SHA256SUMS-linux-x86_64 --trust <dir>`
-- Ölçüm: x86_64 deb/rpm/tar.gz 0,81/1,12/1,12 MB, aarch64 0,68/1,04/1,04 MB; 2 mimari × 5 imajda (debian:12/13, ubuntu:24.04, fedora:42, almalinux:10) kur/çalıştır/kaldır yeşil (run 47847668673, results/2026-12-07-linux-paket.json)
-- Karar: D-054 (rpm yolları, sürüm-özeti imza alanı, CI geçici anahtar)
-- Açık: aarch64'te yalnız paket sınaması (test takımı x86_64); konteynerde systemd yok, birim gerçek açılışta sınanmadı
 
