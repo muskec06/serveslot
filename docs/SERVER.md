@@ -141,11 +141,14 @@ to `serveslotd run`). As an administrator:
     sc.exe failure serveslotd reset= 60 actions= restart/1000/restart/1000/restart/1000
     sc.exe start serveslotd
 
-To see what this machine can enforce:
+Check a slots folder before starting the service (from Git Bash):
 
-<!-- doc-check os=windows expect="appcontainer": true -->
+<!-- doc-check os=windows expect=slots ok -->
 ```sh
-serveslotd features
+mkdir -p slots/beat
+cp "$(command -v serveslot-stage)" slots/beat/
+printf 'name = "beat"\nversion = "1"\nexec = "serveslot-stage.exe"\nargs = ["beat"]\n' > slots/beat/slot.toml
+serveslotd check slots && echo "slots ok"    # errors are printed, one per line
 ```
 
 - The failure actions restart serveslotd when it dies; `sc.exe stop
