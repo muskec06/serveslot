@@ -4,7 +4,7 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-4/03a Linux paketleri: tar.gz ve deb.
+**Sıradaki adım:** faz-4/03b Linux paketleri: rpm, aarch64, imzalı özetler.
 **Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-07 faz-3 faz sonu](reports/2026-12-07-faz-3-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049)
@@ -25,7 +25,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | --- | --- | --- |
 | [01-surum-politikasi](steps/faz-4/01-surum-politikasi.md) | tamam | (20571ed) |
 | [02-bagimlilik-lisans-denetimi](steps/faz-4/02-bagimlilik-lisans-denetimi.md) | tamam | (184c1d0) |
-| [03a-linux-paketleri-deb](steps/faz-4/03a-linux-paketleri-deb.md) | yarım | |
+| [03a-linux-paketleri-deb](steps/faz-4/03a-linux-paketleri-deb.md) | tamam | |
 | [03b-linux-paketleri-rpm-arm](steps/faz-4/03b-linux-paketleri-rpm-arm.md) | bekliyor | |
 | [04-macos-paketi](steps/faz-4/04-macos-paketi.md) | bekliyor | |
 | [05-windows-paketi](steps/faz-4/05-windows-paketi.md) | bekliyor | |
@@ -44,6 +44,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Devir notları (son 3)
 
+### faz-4/03a-linux-paketleri-deb — tamam (2ef675e)
+- Ne var: scripts/package_linux.sh (tar.gz + deb, postinst/prerm/postrm, SHA256SUMS), scripts/linux_package_check.sh (11 denetim), linux.yml `package` + `package-check`
+- Sonraki adımın kullanacağı: `bash scripts/package_linux.sh [--out dist] [--no-build]` → dist/serveslot_<v>_<debarch>.deb, serveslot-<v>-linux-<arch>.tar.gz
+- Çalıştır: `bash scripts/package_linux.sh && sh scripts/linux_package_check.sh dist/serveslot_0.1.0_amd64.deb` (root, temiz konteyner)
+- Ölçüm: deb 0,80 MB, tar.gz 1,12 MB; kur/çalıştır/kaldır debian:12, debian:13, ubuntu:24.04 yeşil (run 47841079247, results/2026-12-07-linux-paket.json)
+- Karar: D-053 (debian:12'de derleme, statik kütüphane yok, servis kendiliğinden başlamaz)
+- Açık: rpm, aarch64, imzalı SHA256SUMS → 03b; Ubuntu 22.04 desteklenmez
+
 ### faz-4/02-bagimlilik-lisans-denetimi — tamam (184c1d0)
 - Ne var: scripts/license_audit.py (`cargo metadata` kapanışı, SPDX ifade denetimi, OSV querybatch, `--offline`); THIRD_PARTY_NOTICES.md; linux.yml `audit` işi
 - Sonraki adımın kullanacağı: paketlere THIRD_PARTY_NOTICES.md + LICENSE girer
@@ -59,12 +67,4 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm: MSRV 1.85 (1.84 bağımlılık manifestini okuyamaz; 1.85 Linux, Windows, macOS hedeflerinde check yeşil, bu VM)
 - Karar: D-051
 - Açık: aarch64 Linux sınanmadı (CHANGELOG'da yazıyor; 03'te CI'a girecek)
-
-### faz-3/08a-windows-64k — tamam (c6ca2e9)
-- Ne var: proto windows.rs `wait` engellemeden önce 1000 yoklama (`SERVESLOT_WAIT_SPIN`), son beklemesi zaman aşan iş parçacığı yoklamaz; `wait_stats()` sayaçları; bench `wait-stats` iletimi; windows.yml girdileri `exp`, `gate`, `quick`
-- Sonraki adımın kullanacağı: Faz 3 kapandı; sonraki faz tanımlı değil (PROJECT.md 0–3)
-- Çalıştır: Actions "windows" gate=true
-- Ölçüm: EPYC 9V74 64 KiB en iyi halka 4,3–6,8 → 17,7–38,1 GB/s, AF_UNIX 6,3–11,5 (16/16 tur, run 47814959386); kapı 9/9 EPYC 9V45 (run 47808864554); boşta 1,1 M çevrim/s (results/2026-12-07-x86-win-{64k-spin,64k-spin-default,uyandirma-spin}.json, x86-gate-faz3-c.json)
-- Karar: D-048 (yoklama), D-049 (kapı geçti)
-- Açık: 9V74'te tam kapı koşusu yapılmadı (yalnız 64 KiB ölçütü 8 işlik deneyle); Docker/Linux konteyneri ölçülemedi; dağıtım K=2 düşüşü
 
