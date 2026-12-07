@@ -47,6 +47,8 @@ CMD ["/usr/sbin/init"]
 """),
 }
 NAME = "serveslot-upgrade-check"
+# Inside the container; not /tmp, which systemd may mount a tmpfs over.
+WORK = "/opt/upgrade-check"
 PLUGIN = """#!/bin/sh
 echo "upslot started"
 while :; do sleep 1; done
@@ -93,7 +95,7 @@ def version_of(f):
 
 
 def install(kind, path, downgrade=False):
-    name = f"/tmp/{path.name}"
+    name = f"{WORK}/{path.name}"
     run("docker", "cp", str(path), f"{NAME}:{name}")
     if kind == "deb":
         extra = "--allow-downgrades" if downgrade else ""
@@ -134,7 +136,7 @@ def gap_ms(samples, old_pid):
 def move(kind, path, want, downgrade, before):
     old_plugin = ex("for d in /proc/[0-9]*; do grep -q upslot.sh $d/cmdline 2>/dev/null && echo ${d#/proc/}; done",
                     check=False).split()
-    ex("rm -f /tmp/samples; nohup /tmp/sampler.sh > /tmp/samples 2>/dev/null &", check=False)
+    ex(f"rm -f {WORK}/samples; nohup {WORK}/sampler.sh > {WORK}/samples 2>/dev/null &", check=False)
     time.sleep(0.5)
     t0 = time.time()
     out = install(kind, path, downgrade)
@@ -148,7 +150,7 @@ def move(kind, path, want, downgrade, before):
     time.sleep(0.5)
     ex("pkill -f sampler.sh || kill $(for d in /proc/[0-9]*; do grep -q sampler.sh $d/cmdline 2>/dev/null "
        "&& echo ${d#/proc/}; done) 2>/dev/null; true", check=False)
-    samples = ex("cat /tmp/samples", check=False)
+    samples = ex(f"cat {WORK}/samples", check=False)
     after = state()
     pkgv = ex("dpkg-query -W -f '${Version}' serveslot" if kind == "deb" else "rpm -q --qf '%{VERSION}' serveslot",
               check=False)
@@ -183,18 +185,19 @@ def check_kind(kind, old, new):
             if ex("systemctl is-system-running", check=False) in ("running", "degraded"):
                 break
             time.sleep(0.1)
+        ex(f"mkdir -p {WORK}")
         old_f, new_f = pkg_file(old, kind), pkg_file(new, kind)
         vo, vn = version_of(old_f), version_of(new_f)
         res = {"systemd": ex("systemctl --version | head -1"), "old": vo, "new": vn}
         out = install(kind, old_f)
         Path("/tmp/upslot.sh").write_text(PLUGIN)
         Path("/tmp/sampler.sh").write_text(SAMPLER)
-        run("docker", "cp", "/tmp/sampler.sh", f"{NAME}:/tmp/sampler.sh")
-        ex("chmod 755 /tmp/sampler.sh && mkdir -p /var/lib/serveslot/slots/up")
+        run("docker", "cp", "/tmp/sampler.sh", f"{NAME}:{WORK}/sampler.sh")
+        ex(f"chmod 755 {WORK}/sampler.sh && mkdir -p /var/lib/serveslot/slots/up")
         run("docker", "cp", "/tmp/upslot.sh", f"{NAME}:/var/lib/serveslot/slots/up/upslot.sh")
         ex("chmod 755 /var/lib/serveslot/slots/up/upslot.sh && printf 'name = \"up\"\\nversion = \"1\"\\n"
            "exec = \"upslot.sh\"\\n' > /var/lib/serveslot/slots/up/slot.toml && "
-           "serveslotd keygen /tmp/upgrade >/dev/null && cp /tmp/upgrade.pub /etc/serveslot/trusted/upgrade.pub && "
+           f"serveslotd keygen {WORK}/upgrade >/dev/null && cp {WORK}/upgrade.pub /etc/serveslot/trusted/upgrade.pub && "
            "systemctl enable --now serveslotd")
         for _ in range(100):
             if ex("ls /var/lib/serveslot/state/up 2>/dev/null", check=False):
