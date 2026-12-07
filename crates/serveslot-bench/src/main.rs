@@ -318,6 +318,11 @@ fn run_point(path: Path, size: usize, mode: Mode, reps: usize, quick: bool) -> O
             Err(e) => return Outcome::Failed(e.to_string()),
         };
         let text = String::from_utf8_lossy(&out.stdout);
+        for l in String::from_utf8_lossy(&out.stderr).lines() {
+            if l.starts_with("wait-stats ") {
+                eprintln!("{} {size} {l}", path.name());
+            }
+        }
         if let Some(why) = text.lines().find_map(|l| l.strip_prefix("unsupported ")) {
             return Outcome::Unsupported(why.to_string());
         }
