@@ -110,6 +110,7 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   İngilizce. STATUS, devir notları, kararlar, adım dosyaları ve raporlar Türkçe.
 
 ## Mevcut faz
-Yok: Faz 0–3 (Linux, macOS, Windows) kapıları geçti (D-013, D-028, D-032, D-049). Sonraki faz
-kullanıcı kararı bekliyor; tanımlanınca docs/PROJECT.md "Fazlar" tablosuna ve STATUS'a eklenir.
-Lisans çift: AGPL-3.0-only + ticari (D-047). Windows deneme ortamı GitHub Actions (windows-2025; D-033).
+Faz 4 — Yayın hazırlığı: sürüm politikası, bağımlılık/lisans denetimi, Linux/macOS/Windows paketleri,
+CI yayın hattı (yalnız taslak Release), kurulum belgeleri. Faz 0–3 kapıları geçti (D-049). Yayın, ücretli
+imza hesapları (Apple Developer ID, Authenticode) ve paket deposu kullanıcı kararıdır. Lisans çift:
+AGPL-3.0-only + ticari (D-047).

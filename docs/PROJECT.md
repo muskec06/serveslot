@@ -50,6 +50,7 @@ taraf native eklenti alan masaüstü uygulamaları (ses, CAD, IDE). Güvenilmez 
 | 1 | Linux sunucu ve masaüstü ürünü | SDK'lar, paket/geri alma, belgeler; gerçek iş yükü örneği (medya veya veri hattı) |
 | 2 | macOS | Aynı kapı denetimleri macOS'ta |
 | 3 | Windows | Aynı kapı denetimleri Windows'ta; lisans/ürün kararı |
+| 4 | Yayın hazırlığı | Üç platformda imzalı paketler temiz makinede kurulur, örnek eklentiler çalışır, kaldırma iz bırakmaz; lisans denetimi temiz; taslak Release CI'da (yayın kullanıcı onayıyla) |
 Faz 1–3 adım dosyaları, önceki fazın kapı adımında ölçüm sonuçlarına göre yazılır.
 
 ## Kapı ayrıntısı (Faz 0)
