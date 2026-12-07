@@ -1,0 +1,318 @@
+{
+ "gate": "faz-2",
+ "date": "2026-12-07",
+ "quick": false,
+ "verdict": "passed",
+ "machine": {
+  "arch": "arm64",
+  "kernel": "24.6.0",
+  "cpus": 3,
+  "cpu": "Apple M1 (Virtual)",
+  "os": "macOS 15.8.2"
+ },
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47772313822",
+ "socket_buffers": "4194304",
+ "criteria": {
+  "1 C, Python and Rust plugins, C ABI": {
+   "status": "pass",
+   "tests": {
+    "serveslot-core/sdks": true,
+    "serveslot-stage/polyglot": true,
+    "serveslot/embedded": true
+   }
+  },
+  "2 crash isolation": {
+   "status": "pass",
+   "tests": {
+    "serveslotd/smoke": true,
+    "serveslot/embedded": true
+   },
+   "launchd": {
+    "kill -9 plugin: only it restarts": true,
+    "kill -9 serveslotd: launchd restarts it": true,
+    "no plugin of the killed runtime left running": true,
+    "leftover plugins stopped (by the new runtime or on EOF)": true
+   }
+  },
+  "3 Seatbelt sandbox and memory limit": {
+   "status": "pass",
+   "tests": {
+    "serveslot-core/sandbox": true,
+    "serveslot-core/limits": true
+   }
+  },
+  "4 launchd service, packages, runtime self-update": {
+   "status": "pass",
+   "checks": {
+    "start: launchd runs serveslotd": true,
+    "plugins running (heartbeats)": true,
+    "unified log: plugin lines under their name": true,
+    "runtime log: crasher restarts reported": true,
+    "kill -9 plugin: only it restarts": true,
+    "kill -9 serveslotd: launchd restarts it": true,
+    "no plugin of the killed runtime left running": true,
+    "leftover plugins stopped (by the new runtime or on EOF)": true,
+    "package: signed v1 installed and running": true,
+    "package: crashing v2 rolled back to v1": true,
+    "package: untrusted signer refused": true,
+    "bootout stops serveslotd and its plugins": true,
+    "runtime: starts from its installed slot": true,
+    "runtime: v2 exec'd in place (same pid, no restart)": true,
+    "runtime: crashing v3 rolled back to v2": true,
+    "runtime: plugins running after rollback": true
+   }
+  },
+  "5 large records, zero-copy lossless reads": {
+   "status": "pass",
+   "checks": {
+    "serveslot-stage/large four_mib_records_flow_under_serveslotd": true,
+    "serveslot-stage/large lossless_topic_at_full_speed_loses_nothing": true,
+    "1 MiB full speed: lossless 0 lost, 0 bad, faster read mode > socket MB/s": true,
+    "1 MiB 400/s: lossless 0 lost": true,
+    "4 MiB full speed: lossless 0 lost, 0 bad, faster read mode > socket MB/s": true,
+    "4 MiB 400/s: lossless 0 lost": true
+   },
+   "full_speed": {
+    "serveslotd-lossless 1 MiB": 1028.8,
+    "serveslotd-lossless-copy 1 MiB": 1049.2,
+    "unix-socket 1 MiB": 1042.1,
+    "serveslotd-lossless 4 MiB": 1185.4,
+    "serveslotd-lossless-copy 4 MiB": 1150.7,
+    "unix-socket 4 MiB": 999.7
+   }
+  },
+  "6 media pipeline: ring and serveslotd vs socket and gRPC": {
+   "status": "pass",
+   "rows": [
+    {
+     "ours": "ring",
+     "rival": "unix-stream",
+     "cpu_ms_per_frame": [
+      17.749,
+      22.987
+     ],
+     "p50_us_30fps": [
+      33123.0,
+      37004.0
+     ],
+     "pass": true
+    },
+    {
+     "ours": "ring",
+     "rival": "grpc-unary",
+     "cpu_ms_per_frame": [
+      17.749,
+      38.271
+     ],
+     "p50_us_30fps": [
+      33123.0,
+      47750.0
+     ],
+     "pass": true
+    },
+    {
+     "ours": "ring",
+     "rival": "grpc-stream",
+     "cpu_ms_per_frame": [
+      17.749,
+      37.54
+     ],
+     "p50_us_30fps": [
+      33123.0,
+      50604.0
+     ],
+     "pass": true
+    },
+    {
+     "ours": "serveslotd-lossless",
+     "rival": "unix-stream",
+     "cpu_ms_per_frame": [
+      17.022,
+      22.741
+     ],
+     "p50_us_30fps": [
+      33998.0,
+      35473.0
+     ],
+     "pass": true
+    }
+   ],
+   "note": "pairs are [ours, rival]; serveslotd row compares with the Unix socket of the same run (media_serveslotd.py)"
+  },
+  "7 SDK ring vs Unix stream, pipe, gRPC (>=64 KiB)": {
+   "status": "pass",
+   "rows": [
+    {
+     "size": 65536,
+     "rival": "unix-stream",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 22709.3,
+     "rival_mb_s": 10465.9,
+     "speedup": 2.17,
+     "ring_cpu_s_per_gb": 0.0649,
+     "rival_cpu_s_per_gb": 0.1811,
+     "pass": true
+    },
+    {
+     "size": 65536,
+     "rival": "pipe",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 22709.3,
+     "rival_mb_s": 2558.7,
+     "speedup": 8.88,
+     "ring_cpu_s_per_gb": 0.0649,
+     "rival_cpu_s_per_gb": 0.4011,
+     "pass": true
+    },
+    {
+     "size": 65536,
+     "rival": "grpc-unary",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 22709.3,
+     "rival_mb_s": 387.9,
+     "speedup": 58.54,
+     "ring_cpu_s_per_gb": 0.0649,
+     "rival_cpu_s_per_gb": 3.2932,
+     "pass": true
+    },
+    {
+     "size": 65536,
+     "rival": "grpc-stream",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 22709.3,
+     "rival_mb_s": 1327.3,
+     "speedup": 17.11,
+     "ring_cpu_s_per_gb": 0.0649,
+     "rival_cpu_s_per_gb": 1.5486,
+     "pass": true
+    },
+    {
+     "size": 1048576,
+     "rival": "unix-stream",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 37417.8,
+     "rival_mb_s": 5474.8,
+     "speedup": 6.83,
+     "ring_cpu_s_per_gb": 0.0492,
+     "rival_cpu_s_per_gb": 0.3202,
+     "pass": true
+    },
+    {
+     "size": 1048576,
+     "rival": "pipe",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 37417.8,
+     "rival_mb_s": 2363.6,
+     "speedup": 15.83,
+     "ring_cpu_s_per_gb": 0.0492,
+     "rival_cpu_s_per_gb": 0.4503,
+     "pass": true
+    },
+    {
+     "size": 1048576,
+     "rival": "grpc-unary",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 37417.8,
+     "rival_mb_s": 1115.7,
+     "speedup": 33.54,
+     "ring_cpu_s_per_gb": 0.0492,
+     "rival_cpu_s_per_gb": 1.3594,
+     "pass": true
+    },
+    {
+     "size": 1048576,
+     "rival": "grpc-stream",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 37417.8,
+     "rival_mb_s": 1441.5,
+     "speedup": 25.96,
+     "ring_cpu_s_per_gb": 0.0492,
+     "rival_cpu_s_per_gb": 1.4112,
+     "pass": true
+    },
+    {
+     "size": 4194304,
+     "rival": "unix-stream",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 19751.8,
+     "rival_mb_s": 3371.1,
+     "speedup": 5.86,
+     "ring_cpu_s_per_gb": 0.0915,
+     "rival_cpu_s_per_gb": 0.5104,
+     "pass": true
+    },
+    {
+     "size": 4194304,
+     "rival": "pipe",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 19751.8,
+     "rival_mb_s": 1952.4,
+     "speedup": 10.12,
+     "ring_cpu_s_per_gb": 0.0915,
+     "rival_cpu_s_per_gb": 0.5441,
+     "pass": true
+    },
+    {
+     "size": 4194304,
+     "rival": "grpc-unary",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 19751.8,
+     "rival_mb_s": 1114.5,
+     "speedup": 17.72,
+     "ring_cpu_s_per_gb": 0.0915,
+     "rival_cpu_s_per_gb": 1.3983,
+     "pass": true
+    },
+    {
+     "size": 4194304,
+     "rival": "grpc-stream",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 19751.8,
+     "rival_mb_s": 1283.0,
+     "speedup": 15.4,
+     "ring_cpu_s_per_gb": 0.0915,
+     "rival_cpu_s_per_gb": 1.6584,
+     "pass": true
+    }
+   ]
+  },
+  "8 native compute vs wasmtime": {
+   "status": "pass",
+   "rows": [
+    {
+     "size": 4096,
+     "wasmtime_compute_ns": 238,
+     "native_ns": 178,
+     "speedup": 1.34,
+     "pass": true
+    },
+    {
+     "size": 65536,
+     "wasmtime_compute_ns": 3782,
+     "native_ns": 2839,
+     "speedup": 1.33,
+     "pass": true
+    },
+    {
+     "size": 1048576,
+     "wasmtime_compute_ns": 68009,
+     "native_ns": 47829,
+     "speedup": 1.42,
+     "pass": true
+    },
+    {
+     "size": 4194304,
+     "wasmtime_compute_ns": 357343,
+     "native_ns": 218638,
+     "speedup": 1.63,
+     "pass": true
+    }
+   ]
+  },
+  "9 docs run on a clean clone": {
+   "status": "pass",
+   "summary": "doc-check: 3/3 blocks ok",
+   "tail": ""
+  }
+ }
+}
