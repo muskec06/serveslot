@@ -23,7 +23,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 | Adım | Durum | Commit |
 | --- | --- | --- |
-| [01-surum-politikasi](steps/faz-4/01-surum-politikasi.md) | tamam | (bu commit) |
+| [01-surum-politikasi](steps/faz-4/01-surum-politikasi.md) | tamam | (20571ed) |
 | [02-bagimlilik-lisans-denetimi](steps/faz-4/02-bagimlilik-lisans-denetimi.md) | bekliyor | |
 | [03-linux-paketleri](steps/faz-4/03-linux-paketleri.md) | bekliyor | |
 | [04-macos-paketi](steps/faz-4/04-macos-paketi.md) | bekliyor | |
@@ -43,7 +43,7 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Devir notları (son 3)
 
-### faz-4/01-surum-politikasi — tamam (bu commit)
+### faz-4/01-surum-politikasi — tamam (20571ed)
 - Ne var: Cargo.toml sürüm 0.1.0, rust-version 1.85; CHANGELOG.md; docs/VERSIONING.md (semver, protokol/C ABI/manifest/paket kuralları); C `SSP_VERSION`, Python `__version__`; crates/serveslot-sdk/tests/version.rs; .github/workflows/linux.yml (MSRV derleme)
 - Sonraki adımın kullanacağı: `serveslot_sdk::version()`; ürün crate'leri = proto, sdk, core, serveslotd, serveslot, stage (bench hariç)
 - Çalıştır: `cargo +1.85 build -p serveslotd` · Actions "linux"
