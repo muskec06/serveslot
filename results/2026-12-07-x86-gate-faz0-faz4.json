@@ -1,0 +1,360 @@
+{
+ "gate": "faz-0",
+ "date": "2026-12-07",
+ "quick": false,
+ "passed": true,
+ "machine": {
+  "arch": "x86_64",
+  "kernel": "6.18.44-fc-v1300",
+  "cpus": 4
+ },
+ "criteria": {
+  "1 zero-copy ring vs std IPC (>=64 KiB)": {
+   "pass": true,
+   "rows": [
+    {
+     "size": 65536,
+     "rival": "unix-stream",
+     "ring_path": "ring",
+     "ring_mb_s": 7552.5,
+     "rival_mb_s": 3738.7,
+     "speedup": 2.02,
+     "ring_cpu_s_per_gb": 0.2315,
+     "rival_cpu_s_per_gb": 0.439,
+     "pass": true
+    },
+    {
+     "size": 65536,
+     "rival": "unix-seqpacket",
+     "ring_path": "ring",
+     "ring_mb_s": 7552.5,
+     "rival_mb_s": 5176.5,
+     "speedup": 1.46,
+     "ring_cpu_s_per_gb": 0.2315,
+     "rival_cpu_s_per_gb": 0.3187,
+     "pass": true
+    },
+    {
+     "size": 65536,
+     "rival": "pipe",
+     "ring_path": "ring",
+     "ring_mb_s": 7552.5,
+     "rival_mb_s": 1776.4,
+     "speedup": 4.25,
+     "ring_cpu_s_per_gb": 0.2315,
+     "rival_cpu_s_per_gb": 0.8325,
+     "pass": true
+    },
+    {
+     "size": 1048576,
+     "rival": "unix-stream",
+     "ring_path": "ring-copy",
+     "ring_mb_s": 7930.6,
+     "rival_mb_s": 4422.9,
+     "speedup": 1.79,
+     "ring_cpu_s_per_gb": 0.2042,
+     "rival_cpu_s_per_gb": 0.3644,
+     "pass": true
+    },
+    {
+     "size": 1048576,
+     "rival": "unix-seqpacket",
+     "status": "unsupported"
+    },
+    {
+     "size": 1048576,
+     "rival": "pipe",
+     "ring_path": "ring-copy",
+     "ring_mb_s": 7930.6,
+     "rival_mb_s": 1138.6,
+     "speedup": 6.97,
+     "ring_cpu_s_per_gb": 0.2042,
+     "rival_cpu_s_per_gb": 0.8096,
+     "pass": true
+    },
+    {
+     "size": 4194304,
+     "rival": "unix-stream",
+     "ring_path": "ring-copy",
+     "ring_mb_s": 5691.5,
+     "rival_mb_s": 4087.4,
+     "speedup": 1.39,
+     "ring_cpu_s_per_gb": 0.3317,
+     "rival_cpu_s_per_gb": 0.4194,
+     "pass": true
+    },
+    {
+     "size": 4194304,
+     "rival": "unix-seqpacket",
+     "status": "unsupported"
+    },
+    {
+     "size": 4194304,
+     "rival": "pipe",
+     "ring_path": "ring-copy",
+     "ring_mb_s": 5691.5,
+     "rival_mb_s": 1092.3,
+     "speedup": 5.21,
+     "ring_cpu_s_per_gb": 0.3317,
+     "rival_cpu_s_per_gb": 0.8922,
+     "pass": true
+    }
+   ]
+  },
+  "2 zero-copy ring vs gRPC (>=64 KiB)": {
+   "pass": true,
+   "rows": [
+    {
+     "size": 65536,
+     "rival": "grpc-unary",
+     "ring_path": "ring",
+     "ring_mb_s": 7552.5,
+     "rival_mb_s": 268.9,
+     "speedup": 28.09,
+     "ring_cpu_s_per_gb": 0.2315,
+     "rival_cpu_s_per_gb": 4.4976,
+     "pass": true
+    },
+    {
+     "size": 65536,
+     "rival": "grpc-stream",
+     "ring_path": "ring",
+     "ring_mb_s": 7552.5,
+     "rival_mb_s": 1355.0,
+     "speedup": 5.57,
+     "ring_cpu_s_per_gb": 0.2315,
+     "rival_cpu_s_per_gb": 1.5327,
+     "pass": true
+    },
+    {
+     "size": 1048576,
+     "rival": "grpc-unary",
+     "ring_path": "ring-copy",
+     "ring_mb_s": 7930.6,
+     "rival_mb_s": 978.1,
+     "speedup": 8.11,
+     "ring_cpu_s_per_gb": 0.2042,
+     "rival_cpu_s_per_gb": 1.3971,
+     "pass": true
+    },
+    {
+     "size": 1048576,
+     "rival": "grpc-stream",
+     "ring_path": "ring-copy",
+     "ring_mb_s": 7930.6,
+     "rival_mb_s": 1875.8,
+     "speedup": 4.23,
+     "ring_cpu_s_per_gb": 0.2042,
+     "rival_cpu_s_per_gb": 1.1893,
+     "pass": true
+    },
+    {
+     "size": 4194304,
+     "rival": "grpc-unary",
+     "ring_path": "ring-copy",
+     "ring_mb_s": 5691.5,
+     "rival_mb_s": 1076.5,
+     "speedup": 5.29,
+     "ring_cpu_s_per_gb": 0.3317,
+     "rival_cpu_s_per_gb": 1.2806,
+     "pass": true
+    },
+    {
+     "size": 4194304,
+     "rival": "grpc-stream",
+     "ring_path": "ring-copy",
+     "ring_mb_s": 5691.5,
+     "rival_mb_s": 1609.0,
+     "speedup": 3.54,
+     "ring_cpu_s_per_gb": 0.3317,
+     "rival_cpu_s_per_gb": 1.2156,
+     "pass": true
+    }
+   ]
+  },
+  "3 native compute vs WASM (same filter)": {
+   "pass": true,
+   "rows": [
+    {
+     "size": 4096,
+     "rounds": 5,
+     "wasmtime_compute_ns": 194,
+     "native_cpu_native_ns": 107,
+     "native_baseline_ns": 206,
+     "speedup_cpu_native": 1.81,
+     "speedup_baseline": 0.94,
+     "speedup_per_round": [
+      1.13,
+      5.28,
+      3.57,
+      1.76,
+      1.75
+     ],
+     "pass": true
+    },
+    {
+     "size": 65536,
+     "rounds": 5,
+     "wasmtime_compute_ns": 2712,
+     "native_cpu_native_ns": 1758,
+     "native_baseline_ns": 3274,
+     "speedup_cpu_native": 1.54,
+     "speedup_baseline": 0.83,
+     "speedup_per_round": [
+      1.04,
+      1.19,
+      3.16,
+      1.54,
+      1.57
+     ],
+     "pass": true
+    },
+    {
+     "size": 1048576,
+     "rounds": 5,
+     "wasmtime_compute_ns": 44054,
+     "native_cpu_native_ns": 34447,
+     "native_baseline_ns": 54435,
+     "speedup_cpu_native": 1.28,
+     "speedup_baseline": 0.81,
+     "speedup_per_round": [
+      1.1,
+      5.2,
+      1.31,
+      1.21,
+      1.35
+     ],
+     "pass": true
+    },
+    {
+     "size": 4194304,
+     "rounds": 5,
+     "wasmtime_compute_ns": 275778,
+     "native_cpu_native_ns": 212183,
+     "native_baseline_ns": 298988,
+     "speedup_cpu_native": 1.3,
+     "speedup_baseline": 0.92,
+     "speedup_per_round": [
+      1.08,
+      1.28,
+      1.37,
+      1.62,
+      0.93
+     ],
+     "pass": true
+    }
+   ],
+   "files": [
+    "/tmp/serveslot-gate/round1-2026-12-07-x86-wasm-kiyas.json",
+    "/tmp/serveslot-gate/round1-2026-12-07-x86-wasm-kiyas-cpu-native.json",
+    "/tmp/serveslot-gate/round2-2026-12-07-x86-wasm-kiyas.json",
+    "/tmp/serveslot-gate/round2-2026-12-07-x86-wasm-kiyas-cpu-native.json",
+    "/tmp/serveslot-gate/round3-2026-12-07-x86-wasm-kiyas.json",
+    "/tmp/serveslot-gate/round3-2026-12-07-x86-wasm-kiyas-cpu-native.json",
+    "/tmp/serveslot-gate/round4-2026-12-07-x86-wasm-kiyas.json",
+    "/tmp/serveslot-gate/round4-2026-12-07-x86-wasm-kiyas-cpu-native.json",
+    "/tmp/serveslot-gate/round5-2026-12-07-x86-wasm-kiyas.json",
+    "/tmp/serveslot-gate/round5-2026-12-07-x86-wasm-kiyas-cpu-native.json"
+   ]
+  },
+  "4 server mode: 100 plugins": {
+   "pass": true,
+   "start": {
+    "start_to_ready_ms": 214.6,
+    "start_to_all_running_ms": 215.1,
+    "processes": 101,
+    "tree_rss_kb": 130080,
+    "tree_pss_kb": 20013,
+    "serveslotd_rss_kb": 4136,
+    "serveslotd_threads": 111,
+    "serveslotd_fds": 348,
+    "plugin_rss_kb_avg": 1259.4
+   },
+   "crasher_restarts": 11,
+   "other_plugins_with_restarts": {},
+   "long_run_file": "results/2026-12-04-x86-sunucu-yuk.json"
+  },
+  "5 systemd service": {
+   "pass": true,
+   "checks": {
+    "start (Type=notify READY=1)": true,
+    "status text": true,
+    "watchdog pings": true,
+    "journal: ticker lines under its name": true,
+    "journal + restart: crasher restarted": true,
+    "runtime log: restarts reported": true,
+    "data through the bus (src -> sink)": true,
+    "package: signed v1 installed and running": true,
+    "package: crashing v2 rolled back to v1": true,
+    "package: untrusted signer refused": true,
+    "stop leaves no plugin process": true,
+    "stopped cleanly": true,
+    "runtime: starts from its installed slot": true,
+    "runtime: v2 exec'd in place (same pid, no restart)": true,
+    "runtime: crashing v3 rolled back to v2": true,
+    "runtime: plugins running after rollback": true
+   },
+   "info": {
+    "systemd": "systemd 255 (255.4-1ubuntu8.19)",
+    "cgroup": "tmpfs",
+    "start_to_ready_ms": 91.0,
+    "status_text": "5/5 plugins running",
+    "crasher_journal_lines": 5,
+    "sink_result": {
+     "first_unix_ms": 1796665890366.7,
+     "last_unix_ms": 1796665890865.8,
+     "records": 500,
+     "lost": 0,
+     "p50_us": 32,
+     "p99_us": 83,
+     "max_us": 149,
+     "checksum": 254625587,
+     "bad": 0,
+     "tags": "f3f3f3f3f3f3f3f3"
+    },
+    "cgroup_of_service": "13:perf_event:/\n12:net_cls,net_prio:/\n10:hugetlb:/",
+    "install_1": "pkg 1 installed into /var/lib/serveslot/slots (x86_64, signed: 159b8e73f54c3a1d)",
+    "install_2": "pkg 2 installed into /var/lib/serveslot/slots (x86_64, signed: 159b8e73f54c3a1d); previous 1",
+    "update_json": "{\"event\": \"rolled_back\", \"tried\": \"2\", \"running\": \"1\", \"reason\": \"crashed (Some(Code(3)))\", \"unix_time\": 1796665897}",
+    "stop_ms": 135.3,
+    "rt_install_1": "serveslotd 1 installed into /var/lib/serveslot/runtime (x86_64, signed: 159b8e73f54c3a1d)",
+    "rt_install_2": "serveslotd 2 installed into /var/lib/serveslot/runtime (x86_64, signed: 159b8e73f54c3a1d); previous 1",
+    "rt_update_json_2": "{\"event\": \"ok\", \"tried\": \"2\", \"running\": \"2\", \"reason\": \"healthy\", \"unix_time\": 1796665904}",
+    "rt_plugin_gap_ms": 33.2,
+    "rt_install_3": "serveslotd 3 installed into /var/lib/serveslot/runtime (any, signed: 159b8e73f54c3a1d); previous 2",
+    "rt_update_json_3": "{\"event\": \"rolled_back\", \"tried\": \"3\", \"running\": \"2\", \"reason\": \"the new runtime stopped during its trial\", \"unix_time\": 1796665906}",
+    "rt_restarts": "1"
+   }
+  },
+  "6 embedded mode: app survives plugin crashes": {
+   "pass": true,
+   "result": {
+    "bench": "embedded",
+    "frames": 5000,
+    "fps": 1000,
+    "size": 65536,
+    "crash_after": 1000,
+    "send_secs": 4.999,
+    "received": 4896,
+    "lost": 104,
+    "bad_output": 0,
+    "restarts": 4,
+    "gaps": 4,
+    "lost_per_restart": 26.0,
+    "downtime_ms": [
+     22.991349,
+     21.993003,
+     21.962125999999998,
+     23.004677
+    ],
+    "latency_us": {
+     "p50": 91,
+     "p99": 180,
+     "max": 1750
+    },
+    "subscriber_lost": 0,
+    "app_alive": true
+   }
+  }
+ }
+}
