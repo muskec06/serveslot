@@ -158,4 +158,6 @@ Serveslot is dual-licensed: besides the AGPL, a commercial license (for
 example, for closed-source embedding or plugins) is available from the
 copyright holder: open an issue on
 https://github.com/muskec06/serveslot. Contributions are accepted under the
-terms in [CONTRIBUTING.md](CONTRIBUTING.md).
+terms in [CONTRIBUTING.md](CONTRIBUTING.md). Third-party crates in the shipped
+programs and their licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+(all permissive, checked in CI with `scripts/license_audit.py`).
