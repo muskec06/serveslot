@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-4/06 yayın hattı (Linux).
-**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-4/07 kurulum belgeleri (Linux).
+**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-07 faz-4 ara](reports/2026-12-07-faz-4-ara.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049)
 
@@ -29,7 +29,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [03b-linux-paketleri-rpm-arm](steps/faz-4/03b-linux-paketleri-rpm-arm.md) | tamam | (0f97ca7) |
 | [04-macos-paketi](steps/faz-4/04-macos-paketi.md) | ertelendi (D-055) | |
 | [05-windows-paketi](steps/faz-4/05-windows-paketi.md) | ertelendi (D-055) | |
-| [06-yayin-hatti](steps/faz-4/06-yayin-hatti.md) | yarım | |
+| [06-yayin-hatti](steps/faz-4/06-yayin-hatti.md) | tamam | (54cd680) |
 | [07-kurulum-belgeleri](steps/faz-4/07-kurulum-belgeleri.md) | bekliyor | |
 | [08-faz4-kapisi](steps/faz-4/08-faz4-kapisi.md) | bekliyor | |
 
@@ -43,6 +43,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-4/06-yayin-hatti — tamam (54cd680)
+- Ne var: .github/workflows/release.yml (`v*` etiketi veya elle `tag` girdisi → 2 mimari × 2 derleme → `reproducible` → 10 kurulum sınaması → `draft`); package_linux.sh SOURCE_DATE_EPOCH ile tekrar üretilebilir; packaging/release-keys/README.md
+- Sonraki adımın kullanacağı: taslak Release dosya adları `serveslot_<v>_<debarch>.deb`, `serveslot-<v>-1.<arch>.rpm`, `serveslot-<v>-linux-<arch>.tar.gz`, `SHA256SUMS-linux-<arch>[.sig]`
+- Çalıştır: Actions "release", tag=v0.1.0-rc.1 (git etiketi oluşmaz)
+- Ölçüm: x86_64 ve aarch64'te iki bağımsız derlemenin paket özetleri aynı; 10/10 kurulum yeşil; taslak v0.1.0-rc.1, 8 dosya (run 47854234979, results/2026-12-07-yayin-hatti.json)
+- Karar: D-055 (macOS/Windows ertelendi; taslak, etiketsiz elle koşu, tekrar üretilebilirlik zorunlu)
+- Açık: SERVESLOT_RELEASE_KEY tanımlı değil → taslak imzasız (anahtar kullanıcıda; packaging/release-keys/README.md)
 
 ### faz-4/03b-linux-paketleri-rpm-arm — tamam (0f97ca7)
 - Ne var: package_linux.sh `.rpm` (rpmbuild, /usr/lib64) ve `--sign`; core sign.rs `sign_release`/`verify_release`; serveslotd `sign-sums`/`verify-sums` (tests/release_sums.rs); linux.yml x86_64 + aarch64 (ubuntu-24.04-arm)
@@ -59,12 +67,4 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm: deb 0,80 MB, tar.gz 1,12 MB; kur/çalıştır/kaldır debian:12, debian:13, ubuntu:24.04 yeşil (run 47841079247, results/2026-12-07-linux-paket.json)
 - Karar: D-053 (debian:12'de derleme, statik kütüphane yok, servis kendiliğinden başlamaz)
 - Açık: rpm, aarch64, imzalı SHA256SUMS → 03b; Ubuntu 22.04 desteklenmez
-
-### faz-4/02-bagimlilik-lisans-denetimi — tamam (184c1d0)
-- Ne var: scripts/license_audit.py (`cargo metadata` kapanışı, SPDX ifade denetimi, OSV querybatch, `--offline`); THIRD_PARTY_NOTICES.md; linux.yml `audit` işi
-- Sonraki adımın kullanacağı: paketlere THIRD_PARTY_NOTICES.md + LICENSE girer
-- Çalıştır: `python3 scripts/license_audit.py`
-- Ölçüm: 28 dış crate, izinsiz lisans 0, bilinen açık 0 (OSV, 2026-12-07; results/2026-12-07-lisans-denetimi.json)
-- Karar: D-052
-- Açık: ticari lisans metni ve CLA kullanıcıda (D-047)
 
