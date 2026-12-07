@@ -31,6 +31,7 @@ import socket
 import struct
 import time
 
+__version__ = "0.1.0"  # Serveslot version (docs/VERSIONING.md)
 PROTOCOL_VERSION = 3
 MAX_FRAME = 4096
 HEADER = 128

@@ -1,0 +1,27 @@
+# Linux: the shipped crates build with the minimum supported Rust version
+# (docs/VERSIONING.md, faz-4/01). The full Linux check runs in
+# scripts/check.sh.
+name: linux
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  msrv:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain (rust-version from Cargo.toml)
+        shell: bash
+        run: |
+          V=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
+          echo "MSRV=$V" >> "$GITHUB_ENV"
+          rustup toolchain install "$V" --profile minimal
+      - name: Build shipped crates with the MSRV
+        run: |
+          cargo +$MSRV build --all-targets -p serveslot-proto -p serveslot-sdk \
+            -p serveslot-core -p serveslotd -p serveslot -p serveslot-stage
+          cargo +$MSRV test -p serveslot-proto -p serveslot-sdk -p serveslot-core --lib

@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-4/01 Sürüm politikası ve değişiklik günlüğü.
-**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-4/02 Bağımlılık, lisans ve güvenlik denetimi.
+**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-07 faz-3 faz sonu](reports/2026-12-07-faz-3-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049)
 
@@ -23,7 +23,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 | Adım | Durum | Commit |
 | --- | --- | --- |
-| [01-surum-politikasi](steps/faz-4/01-surum-politikasi.md) | bekliyor | |
+| [01-surum-politikasi](steps/faz-4/01-surum-politikasi.md) | tamam | (bu commit) |
 | [02-bagimlilik-lisans-denetimi](steps/faz-4/02-bagimlilik-lisans-denetimi.md) | bekliyor | |
 | [03-linux-paketleri](steps/faz-4/03-linux-paketleri.md) | bekliyor | |
 | [04-macos-paketi](steps/faz-4/04-macos-paketi.md) | bekliyor | |
@@ -42,6 +42,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-4/01-surum-politikasi — tamam (bu commit)
+- Ne var: Cargo.toml sürüm 0.1.0, rust-version 1.85; CHANGELOG.md; docs/VERSIONING.md (semver, protokol/C ABI/manifest/paket kuralları); C `SSP_VERSION`, Python `__version__`; crates/serveslot-sdk/tests/version.rs; .github/workflows/linux.yml (MSRV derleme)
+- Sonraki adımın kullanacağı: `serveslot_sdk::version()`; ürün crate'leri = proto, sdk, core, serveslotd, serveslot, stage (bench hariç)
+- Çalıştır: `cargo +1.85 build -p serveslotd` · Actions "linux"
+- Ölçüm: MSRV 1.85 (1.84 bağımlılık manifestini okuyamaz; 1.85 Linux, Windows, macOS hedeflerinde check yeşil, bu VM)
+- Karar: D-051
+- Açık: aarch64 Linux sınanmadı (CHANGELOG'da yazıyor; 03'te CI'a girecek)
 
 ### faz-3/08a-windows-64k — tamam (c6ca2e9)
 - Ne var: proto windows.rs `wait` engellemeden önce 1000 yoklama (`SERVESLOT_WAIT_SPIN`), son beklemesi zaman aşan iş parçacığı yoklamaz; `wait_stats()` sayaçları; bench `wait-stats` iletimi; windows.yml girdileri `exp`, `gate`, `quick`

@@ -13,10 +13,10 @@ members = [
 exclude = ["crates/serveslot-bench/guest"]
 
 [workspace.package]
-version = "0.0.1"
+version = "0.1.0"
 edition = "2021"
 publish = false
-rust-version = "1.80"
+rust-version = "1.85"
 license = "AGPL-3.0-only"
 
 [workspace.lints.rust]

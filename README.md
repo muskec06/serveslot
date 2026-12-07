@@ -21,7 +21,9 @@ performance claims.
 
 ## Build
 
-Needs stable Rust (1.80+); every crate is in this repository.
+Needs stable Rust 1.85 or later (the minimum is checked in CI); every crate
+is in this repository. Versioning and compatibility: [docs/VERSIONING.md](docs/VERSIONING.md);
+changes: [CHANGELOG.md](CHANGELOG.md).
 
 ```sh
 cargo build --release                 # target/release/serveslotd

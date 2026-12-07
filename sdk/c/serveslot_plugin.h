@@ -31,6 +31,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Serveslot version this header belongs to (docs/VERSIONING.md). */
+#define SSP_VERSION "0.1.0"
 #define SSP_PROTOCOL_VERSION 3
 #define SSP_MAX_DEVICES 16
 #define SSP_NAME_MAX 128
