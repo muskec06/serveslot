@@ -63,6 +63,11 @@ default 30) is rolled back to the previous one; the outcome is in
 `/var/lib/serveslot/slots/<name>/update.json`. Packages signed by an
 untrusted key are refused.
 
+`sudo serveslotd uninstall meter` marks the slot; within a second the
+running daemon stops the plugin, cleans up its sandbox (on Windows the
+AppContainer profile and the ACL entries it was granted) and deletes
+`/var/lib/serveslot/slots/meter`. Its state folder (log, work folder) stays.
+
 serveslotd itself can be installed and updated the same way, into its own
 root, with the unit started from that root's `current` link:
 
@@ -153,7 +158,8 @@ to `serveslotd run`). As an administrator:
   x.slot --root C:\ProgramData\Serveslot\slots --trust <keys-folder>`;
   default trust folder `C:\ProgramData\Serveslot\trusted`). The slot
   pointers `current` and `previous` are small files holding the version
-  name instead of symbolic links.
+  name instead of symbolic links. `serveslotd uninstall <name> --root ...`
+  removes a plugin together with its AppContainer profile and ACL entries.
 - The runtime updates itself when the service runs it from its own slot:
   install the runtime package with `--root C:\ProgramData\Serveslot\runtime`,
   add `--runtime-root C:\ProgramData\Serveslot\runtime` to the service's

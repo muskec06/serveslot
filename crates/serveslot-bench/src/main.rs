@@ -780,6 +780,7 @@ fn other_cmd(cmd: &str, args: &[String]) -> Option<Result<(), String>> {
         "fanout" => fanout::run(args),
         "fanout-run" => fanout::run_one(args),
         "fanout-cons" => fanout::cons(args),
+        "idle" => fanout::idle(args),
         "pipe-sink" => pipeline::sink(args),
         "pipe-filter" => pipeline::filter(args),
         "pipe-src" => pipeline::src(args),

@@ -8,9 +8,11 @@
 //! `needs.net`. Handles the runtime hands over (control channel, log pipe,
 //! shared memory, events) need no ACL: they are already open.
 //!
-//! The ACL entries stay on the paths (they merge with an existing entry of
-//! the same SID, so restarts do not grow the ACL); granting a large folder
-//! tree takes as long as Windows needs to propagate the entry. When no
+//! The ACL entries stay on the paths while the plugin is installed (they
+//! merge with an existing entry of the same SID, so restarts do not grow
+//! the ACL); granting a large folder tree takes as long as Windows needs to
+//! propagate the entry. When a plugin is removed, [`forget`] takes its
+//! entries off the paths and deletes its AppContainer profile (faz-3/07d). When no
 //! AppContainer can be created, [`Support::missing`] says so and `strict`
 //! plugins do not start.
 
@@ -22,15 +24,15 @@ use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use windows_sys::Win32::Foundation::{
-    LocalFree, ERROR_ALREADY_EXISTS, ERROR_PATH_NOT_FOUND, ERROR_SUCCESS,
+    LocalFree, ERROR_ALREADY_EXISTS, ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, ERROR_SUCCESS,
 };
 use windows_sys::Win32::Security::Authorization::{
-    ConvertStringSidToSidW, GetNamedSecurityInfoW, SetEntriesInAclW, SetNamedSecurityInfoW,
-    EXPLICIT_ACCESS_W, GRANT_ACCESS, NO_MULTIPLE_TRUSTEE, SE_FILE_OBJECT, TRUSTEE_IS_SID,
-    TRUSTEE_IS_WELL_KNOWN_GROUP, TRUSTEE_W,
+    ConvertSidToStringSidW, ConvertStringSidToSidW, GetNamedSecurityInfoW, SetEntriesInAclW,
+    SetNamedSecurityInfoW, ACCESS_MODE, EXPLICIT_ACCESS_W, GRANT_ACCESS, NO_MULTIPLE_TRUSTEE,
+    REVOKE_ACCESS, SE_FILE_OBJECT, TRUSTEE_IS_SID, TRUSTEE_IS_WELL_KNOWN_GROUP, TRUSTEE_W,
 };
 use windows_sys::Win32::Security::Isolation::{
-    CreateAppContainerProfile, DeriveAppContainerSidFromAppContainerName,
+    CreateAppContainerProfile, DeleteAppContainerProfile, DeriveAppContainerSidFromAppContainerName,
 };
 use windows_sys::Win32::Security::{
     CopySid, FreeSid, GetLengthSid, ACL, DACL_SECURITY_INFORMATION, NO_INHERITANCE, PSID,
@@ -264,6 +266,64 @@ fn profile(name: &str) -> io::Result<Sid> {
     sid
 }
 
+/// The SID profile `name` has (or would have); creates nothing.
+fn derive(name: &str) -> io::Result<Sid> {
+    let w = wide(OsStr::new(name));
+    let mut p: PSID = std::ptr::null_mut();
+    // SAFETY: FFI boundary; NUL-terminated name, valid out-pointer.
+    let hr = unsafe { DeriveAppContainerSidFromAppContainerName(w.as_ptr(), &mut p) };
+    if hr < 0 {
+        return Err(io::Error::other(format!(
+            "DeriveAppContainerSidFromAppContainerName({name}): {hr:#x}"
+        )));
+    }
+    let sid = Sid::copy(p);
+    // SAFETY: allocated for FreeSid.
+    unsafe { FreeSid(p) };
+    sid
+}
+
+/// The AppContainer SID of a plugin's rules name, as `S-1-15-2-...`.
+pub fn container_sid(rules_name: &str) -> io::Result<String> {
+    let sid = derive(&profile_name(rules_name))?;
+    let mut s: *mut u16 = std::ptr::null_mut();
+    // SAFETY: FFI boundary; a valid SID, out-pointer freed with LocalFree.
+    if unsafe { ConvertSidToStringSidW(sid.as_psid(), &mut s) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: a NUL-terminated string from ConvertSidToStringSidW.
+    let len = (0..).take_while(|&i| unsafe { *s.add(i) } != 0).count();
+    // SAFETY: `len` u16s are valid, then the allocation is freed.
+    let out = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(s, len) });
+    unsafe { LocalFree(s.cast()) };
+    Ok(out)
+}
+
+/// A removed plugin: takes its SID's entries off every path of `rules`
+/// and deletes its AppContainer profile. Paths that are gone or whose ACL
+/// we may not change are skipped.
+pub fn forget(rules: &Rules) -> io::Result<()> {
+    let name = profile_name(&rules.name);
+    let sid = derive(&name)?;
+    for p in rules.read.iter().chain(&rules.write) {
+        match set_entry(p, &sid, 0, REVOKE_ACCESS) {
+            Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {}
+            r => r?,
+        }
+    }
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let w = wide(OsStr::new(&name));
+    // SAFETY: FFI boundary; NUL-terminated profile name.
+    let hr = unsafe { DeleteAppContainerProfile(w.as_ptr()) };
+    if hr < 0 && hr != hresult_from_win32(ERROR_FILE_NOT_FOUND) {
+        return Err(io::Error::other(format!(
+            "DeleteAppContainerProfile({name}): {hr:#x}"
+        )));
+    }
+    Ok(())
+}
+
 /// AppContainer folders live in `%LOCALAPPDATA%\Packages`, which a fresh
 /// account (a CI runner, a service account) may not have yet.
 fn ensure_packages_dir() {
@@ -291,6 +351,12 @@ fn grant_if_allowed(path: &Path, sid: &Sid, access: u32) -> io::Result<()> {
 /// everything below a folder). A path that does not exist is skipped: the
 /// plugin cannot reach it either way.
 fn grant(path: &Path, sid: &Sid, access: u32) -> io::Result<()> {
+    set_entry(path, sid, access, GRANT_ACCESS)
+}
+
+/// Grants `access` to `sid` on `path`, or (`REVOKE_ACCESS`) removes every
+/// entry of `sid` there.
+fn set_entry(path: &Path, sid: &Sid, access: u32, mode: ACCESS_MODE) -> io::Result<()> {
     if !path.exists() {
         return Ok(());
     }
@@ -316,7 +382,7 @@ fn grant(path: &Path, sid: &Sid, access: u32) -> io::Result<()> {
     }
     let entry = EXPLICIT_ACCESS_W {
         grfAccessPermissions: access,
-        grfAccessMode: GRANT_ACCESS,
+        grfAccessMode: mode,
         grfInheritance: if path.is_dir() {
             SUB_CONTAINERS_AND_OBJECTS_INHERIT
         } else {

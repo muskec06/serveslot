@@ -116,12 +116,17 @@ pub fn run_with_runtime(
     for m in msgs.drain(..) {
         log(&m);
     }
-    if let Some((rt, _)) = &runtime {
-        log(&format!(
-            "runtime {} running (pid {})",
-            rt.running().unwrap_or("?"),
-            std::process::id()
-        ));
+    if let Some((rt, action)) = &runtime {
+        // After a rollback this process hands over to the previous
+        // version at once: it does not run as that version (faz-3/07d).
+        let v = rt.running().unwrap_or("?");
+        let pid = std::process::id();
+        log(&match action {
+            selfupdate::Action::Exec(_) => {
+                format!("rolled back: handing over to runtime {v} (pid {pid})")
+            }
+            selfupdate::Action::Continue => format!("runtime {v} running (pid {pid})"),
+        });
         if let Some(e) = test_fail_hook(rt.running(), &cfg.state_dir) {
             return Err(vec![e]);
         }

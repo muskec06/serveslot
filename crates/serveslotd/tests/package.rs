@@ -1,7 +1,8 @@
 //! Signed packages and automatic rollback through the `serveslotd` binary
 //! (faz-1/06a): keygen, pack (signed), inspect, install into a slots root
 //! watched by a running `serveslotd run`; a crashing version is rolled back
-//! to the previous one, a healthy one passes probation. On Windows the
+//! to the previous one, a healthy one passes probation, `uninstall` removes
+//! the plugin and its slot. On Windows the
 //! slot pointers are files (D-041).
 
 use std::fs;
@@ -146,6 +147,14 @@ fn signed_install_and_rollback() {
         u.contains("\"event\": \"ok\"") && u.contains("\"3\"")
     });
     assert_eq!(current(), "3");
+
+    // Uninstall (faz-3/07d): the daemon stops the plugin and deletes the slot.
+    let (ok, text) = cli(&["uninstall", "nope", "--root", root.to_str().unwrap()]);
+    assert!(!ok, "{text}");
+    let (ok, text) = cli(&["uninstall", "src", "--root", root.to_str().unwrap()]);
+    assert!(ok, "{text}");
+    wait("removal of src", 20, || !root.join("src").exists());
+    wait("removal logged", 5, || logged("src: removed"));
     drop(_daemon);
     let _ = fs::remove_dir_all(&d);
 }

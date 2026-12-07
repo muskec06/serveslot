@@ -14,6 +14,13 @@ mod win;
 #[cfg(windows)]
 pub use win::*;
 
+/// CPU cycles this process used (Windows: QueryProcessCycleTime, exact
+/// where CPU times come in 15.6 ms ticks); none on Unix.
+#[cfg(unix)]
+pub fn cycles() -> Option<u64> {
+    None
+}
+
 #[cfg(unix)]
 /// CLOCK_MONOTONIC in ns (system-wide: comparable across processes).
 pub fn now_ns() -> u64 {

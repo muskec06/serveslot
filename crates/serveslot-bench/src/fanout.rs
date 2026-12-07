@@ -707,3 +707,112 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     Ok(())
 }
+
+/// One idle row (faz-3/07d): CPU seconds this process spends while one
+/// subscriber thread waits `secs` for a record that comes only at the end,
+/// the CPU cycles where the OS counts them (Windows) and the wake-up
+/// latency (ns) of that record. `None`: baseline, the process only sleeps.
+fn idle_row(path: Option<Path>, secs: f64) -> Result<(f64, Option<u64>, u64), String> {
+    let cpu = || {
+        let u = sys::usage();
+        (u.user_s + u.sys_s, sys::cycles())
+    };
+    let diff = |a: (f64, Option<u64>), b: (f64, Option<u64>)| {
+        (b.0 - a.0, a.1.zip(b.1).map(|(x, y)| y.saturating_sub(x)))
+    };
+    let wait = Duration::from_secs_f64(secs);
+    let size = 64;
+    let (fds, info) = match path {
+        None => {
+            let before = cpu();
+            std::thread::sleep(wait);
+            let (c, cy) = diff(before, cpu());
+            return Ok((c, cy, 0));
+        }
+        Some(Path::RingLossless) => (
+            lossless_setup(size, 1).map_err(err)?,
+            paths::lossless_info(size),
+        ),
+        Some(_) => (ring_setup(size).map_err(err)?, paths::topic_info(size)),
+    };
+    let (mut p, _ctl) = publisher(clones(&fds)?, info)?;
+    let (mut s, _sctl) = subscriber(fds, info)?;
+    let t = std::thread::spawn(move || {
+        let mut buf = vec![0u8; size];
+        s.recv(&mut buf);
+        sys::now_ns()
+    });
+    std::thread::sleep(Duration::from_millis(50));
+    let before = cpu();
+    std::thread::sleep(wait);
+    let (idle, cy) = diff(before, cpu());
+    let sent = sys::now_ns();
+    p.send(&[1u8; 64]).map_err(err)?;
+    let woke = t.join().map_err(|_| "subscriber panicked")?;
+    Ok((idle, cy, woke.saturating_sub(sent)))
+}
+
+/// `idle [--seconds S] [--reps R] [--out f.json]`: CPU of a subscriber
+/// waiting on an idle topic (core ring and lossless topic) against a
+/// process that only sleeps.
+pub fn idle(args: &[String]) -> Result<(), String> {
+    let (mut secs, mut reps, mut out) = (10.0f64, 3usize, None);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let mut v = || it.next().cloned().ok_or(format!("{a}: value missing"));
+        match a.as_str() {
+            "--seconds" => secs = v()?.parse().map_err(err)?,
+            "--reps" => reps = v()?.parse().map_err(err)?,
+            "--out" => out = Some(v()?),
+            _ => return Err(format!("idle: unknown argument {a}")),
+        }
+    }
+    let mut rows = String::new();
+    println!("path            cpu ms/s (median)   Mcycles/s   wake us (median)");
+    for (name, path) in [
+        ("sleep-baseline", None),
+        ("ring", Some(Path::Ring)),
+        ("ring-lossless", Some(Path::RingLossless)),
+    ] {
+        let mut cpu = Vec::new();
+        let mut wake = Vec::new();
+        let mut cycles = Vec::new();
+        for _ in 0..reps {
+            let (c, cy, w) = idle_row(path, secs)?;
+            cpu.push(c * 1e3 / secs);
+            cycles.extend(cy.map(|n| n as f64 / secs / 1e6));
+            wake.push(w as f64 / 1e3);
+        }
+        let (mc, mw) = (crate::median(cpu.clone()), crate::median(wake.clone()));
+        let my = if cycles.is_empty() {
+            "-".to_string()
+        } else {
+            format!("{:.3}", crate::median(cycles.clone()))
+        };
+        println!("{name:<15} {mc:>17.3} {my:>11} {mw:>18.1}");
+        let list = |v: &[f64]| {
+            v.iter()
+                .map(|x| format!("{x:.4}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let _ = write!(
+            rows,
+            "{}\n    {{\"path\": \"{name}\", \"cpu_ms_per_s\": [{}], \"cpu_ms_per_s_median\": {mc:.4}, \"mcycles_per_s\": [{}], \"wake_us\": [{}], \"wake_us_median\": {mw:.1}}}",
+            if rows.is_empty() { "" } else { "," },
+            list(&cpu),
+            list(&cycles),
+            list(&wake)
+        );
+    }
+    if let Some(out) = out {
+        let json = format!(
+            "{{\"bench\": \"idle-wait\", \"machine\": {}, \"seconds\": {secs}, \"reps\": {reps}, \
+             \"note\": \"one subscriber thread blocked in recv on an idle topic; process CPU while the main thread sleeps (Windows CPU times are 15.6 ms ticks: see mcycles_per_s, QueryProcessCycleTime); wake = one record sent after the wait\", \
+             \"rows\": [{rows}\n  ]}}\n",
+            crate::machine_json()
+        );
+        std::fs::write(&out, json).map_err(err)?;
+    }
+    Ok(())
+}

@@ -167,6 +167,12 @@ pub fn try_seatbelt() -> Result<(), String> {
     }
 }
 
+/// A removed plugin's sandbox leaves nothing behind here (the Windows
+/// sandbox deletes its AppContainer profile and ACL entries).
+pub fn forget(_rules: &Rules) -> io::Result<()> {
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

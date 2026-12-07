@@ -28,7 +28,9 @@ use windows_sys::Win32::System::Pipes::{
     PIPE_TYPE_BYTE, PIPE_WAIT,
 };
 use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
-use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+use windows_sys::Win32::System::Threading::{
+    GetCurrentProcess, GetProcessTimes, QueryProcessCycleTime,
+};
 
 use super::{sockbuf, Usage};
 use serveslot_proto::os::OwnedFd;
@@ -78,6 +80,14 @@ pub fn usage() -> Usage {
         sys_s: secs(k),
         maxrss_kb: m.PeakWorkingSetSize as u64 / 1024,
     }
+}
+
+/// CPU cycles this process used, all threads (exact; CPU times are ticks).
+#[allow(unsafe_code)]
+pub fn cycles() -> Option<u64> {
+    let mut c = 0u64;
+    // SAFETY: FFI boundary; the pseudo handle of this process, one u64.
+    (unsafe { QueryProcessCycleTime(GetCurrentProcess(), &mut c) } != 0).then_some(c)
 }
 
 #[allow(unsafe_code)]

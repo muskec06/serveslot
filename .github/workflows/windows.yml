@@ -6,6 +6,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      quick:
+        description: skip the long comparisons (IPC, fan-out, Wasm, media)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -34,7 +39,7 @@ jobs:
           python scripts/windows_service_check.py --bin target/debug/serveslotd.exe \
             --stage target/debug/serveslot-stage.exe --out windows-service.json
       - name: IPC comparison (faz-3/07a; default and 4 MiB buffers, D-031)
-        if: always()
+        if: ${{ always() && !inputs.quick }}
         shell: bash
         run: |
           cargo test --release -p serveslot-bench -- --nocapture
@@ -43,7 +48,7 @@ jobs:
           $B --paths $P --out win-ipc.json
           SERVESLOT_BENCH_SOCKBUF=4194304 $B --max-only --paths afunix-stream,tcp-loopback,named-pipe,grpc-stream --out win-ipc-buf.json
       - name: Fan-out and Wasm (faz-3/07b)
-        if: always()
+        if: ${{ always() && !inputs.quick }}
         shell: bash
         run: |
           B=target/release/serveslot-bench.exe
@@ -57,7 +62,7 @@ jobs:
             mv results/$D-x86-wasm-kiyas-cpu-native.json win-wasm-cpu-native-$i.json
           done
       - name: Media pipeline (faz-3/07c)
-        if: always()
+        if: ${{ always() && !inputs.quick }}
         shell: bash
         run: |
           B=target/release/serveslot-bench.exe
@@ -65,6 +70,13 @@ jobs:
           $B pipeline --reps 3 --fps 0,30 --out win-medya.json
           SERVESLOT_BENCH_SOCKBUF=4194304 $B pipeline --reps 3 --fps 0,30 \
             --paths afunix-stream,named-pipe,grpc-unary,grpc-stream --out win-medya-buf.json
+      - name: Idle wait and Docker (faz-3/07d)
+        if: always()
+        shell: bash
+        run: |
+          cargo build --release -p serveslot-bench
+          target/release/serveslot-bench.exe idle --seconds 20 --reps 3 --out win-idle.json
+          python scripts/docker_probe.py --out win-docker.json
       - name: Build probe (each crate, errors as annotations)
         if: always()
         continue-on-error: true
@@ -97,3 +109,5 @@ jobs:
             win-fanout-buf.json
             win-wasm-*.json
             win-medya*.json
+            win-idle.json
+            win-docker.json

@@ -90,7 +90,7 @@ fn main() -> ExitCode {
         }
         Some("run") => run(&args[1..]),
         Some("service") if args.get(1).map(String::as_str) == Some("run") => service(&args[2..]),
-        Some("keygen" | "pack" | "inspect" | "unpack" | "install") => {
+        Some("keygen" | "pack" | "inspect" | "unpack" | "install" | "uninstall") => {
             match serveslotd::package::command(&args) {
                 None => usage(),
                 Some(Ok(text)) => {

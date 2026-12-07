@@ -20,7 +20,7 @@ pub const DEFAULT_TRUST_DIR: &str = "/etc/serveslot/trusted";
 #[cfg(windows)]
 pub const DEFAULT_TRUST_DIR: &str = r"C:\ProgramData\Serveslot\trusted";
 
-pub const USAGE: &str = "       serveslotd keygen <name> [--comment <text>]   (writes <name>.key and <name>.pub)\n       serveslotd pack <plugin-folder> -o <file.slot> [--bin <executable>]... [--sign <name.key>]\n       serveslotd inspect <file.slot>\n       serveslotd unpack <file.slot> <new-folder> [--arch <arch>] [--trust <dir> | --allow-unsigned]\n       serveslotd install <file.slot> [--root <slots-folder>] [--trust <dir> | --allow-unsigned]";
+pub const USAGE: &str = "       serveslotd keygen <name> [--comment <text>]   (writes <name>.key and <name>.pub)\n       serveslotd pack <plugin-folder> -o <file.slot> [--bin <executable>]... [--sign <name.key>]\n       serveslotd inspect <file.slot>\n       serveslotd unpack <file.slot> <new-folder> [--arch <arch>] [--trust <dir> | --allow-unsigned]\n       serveslotd install <file.slot> [--root <slots-folder>] [--trust <dir> | --allow-unsigned]\n       serveslotd uninstall <name> [--root <slots-folder>]   (a running serveslotd stops the plugin and deletes the slot)";
 
 /// Runs one package command (`args[0]` is its name). `None`: bad usage;
 /// otherwise the text to print or the error.
@@ -92,6 +92,15 @@ pub fn command(args: &[String]) -> Option<Result<String, String>> {
                 )
             })
         }),
+        ("uninstall", [name], None) => {
+            let root = root.unwrap_or_else(|| PathBuf::from(DEFAULT_ROOT));
+            serveslot_core::install::mark_removed(&root, &name.to_string_lossy()).map(|slot| {
+                format!(
+                    "{} marked for removal; a running serveslotd stops it and deletes the folder",
+                    slot.display()
+                )
+            })
+        }
         ("unpack", [file, dest], None) => trust()
             .and_then(|t| package::extract(file, dest, arch.as_deref(), &t))
             .map(|(p, a, by)| {

@@ -292,8 +292,8 @@ def main():
         mark = len(read(log))
         info["rt_install_3"] = run(exe, "install", rpk[2], "--root", rt, "--trust", trusted, check=False)
         upd = wait_file(os.path.join(rt, "serveslotd", "update.json"), lambda t: "rolled_back" in t, 60)
-        # A v2 that runs from its slot (an earlier pid may already be gone:
-        # every v2 start after the install is recorded for diagnosis).
+        # A v2 that runs from its slot. The v3 process that rolled back logs
+        # "handing over" (before 07d it logged "runtime 2 running" too).
         def live_v2():
             pid = runtime_pid(log, "2", mark)
             path = exe_path(pid) if pid else ""
@@ -303,9 +303,11 @@ def main():
         info["rt_current"] = pointer(os.path.join(rt, "serveslotd"))
         info["rt_exe_3"] = r2b[1] if r2b else ""
         info["rt_v2_starts_after_v3"] = re.findall(r"runtime 2 running \(pid (\d+)\)", read(log)[mark:])
+        info["rt_handovers_after_v3"] = re.findall(r"handing over to runtime 2 \(pid (\d+)\)", read(log)[mark:])
         checks["runtime: v3 failing its first start rolled back to v2"] = (
             "rolled_back" in upd and info["rt_current"] == "2"
-            and "\\runtime\\serveslotd\\2\\" in info["rt_exe_3"])
+            and "\\runtime\\serveslotd\\2\\" in info["rt_exe_3"]
+            and len(info["rt_v2_starts_after_v3"]) == 1)
         t = wait("ticker after rollback", 20, lambda: plugin_pid(log, "ticker", mark))
         time.sleep(1)
         checks["runtime: plugins running after rollback"] = t is not None and alive(t)

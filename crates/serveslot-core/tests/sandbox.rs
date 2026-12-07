@@ -203,3 +203,52 @@ fn sandbox_can_be_switched_off() {
     assert!(log.contains("read=ok"), "{log}");
     sup.shutdown();
 }
+
+/// Removing a plugin leaves no trace of its AppContainer (faz-3/07d): its
+/// SID is off the ACL of the paths it was granted and its profile is gone.
+#[cfg(windows)]
+#[test]
+fn removed_plugin_leaves_no_acl_entries_or_profile() {
+    use std::process::Command;
+    let d = tmp("forget");
+    let granted = d.join("granted");
+    fs::create_dir_all(&granted).unwrap();
+    let g = granted.to_str().unwrap();
+    let p = plugin(
+        &d,
+        "gone",
+        &["fs-probe", g, g],
+        &format!("[needs]\nwrite = [{g:?}]\n"),
+    );
+    let (mut sup, lines) = probe(&d, vec![p]);
+    assert_eq!(field(&lines[0], "write"), "ok", "{}", lines[0]);
+    let work = d.join("state").join("gone").join("work");
+    let sid = serveslot_core::sandbox::container_sid(&format!("gone:{}", work.display())).unwrap();
+    let acl = || {
+        // SDDL names an AppContainer by its SID string.
+        let script = format!("(Get-Acl -LiteralPath '{g}').Sddl");
+        let out = Command::new("powershell")
+            .args(["-NoProfile", "-Command", &script])
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    };
+    let mapping = format!(
+        r"HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppContainer\Mappings\{sid}"
+    );
+    let profile = || {
+        Command::new("reg")
+            .args(["query", &mapping])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    };
+    assert!(acl().contains(&sid), "granted: {}", acl());
+    assert!(profile(), "profile {sid} missing while running");
+    sup.remove("gone").unwrap();
+    assert!(!acl().contains(&sid), "after remove: {}", acl());
+    assert!(!profile(), "profile {sid} left behind");
+    assert!(sup.status().is_empty());
+    sup.shutdown();
+}

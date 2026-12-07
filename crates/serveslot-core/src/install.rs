@@ -271,9 +271,53 @@ pub fn recover(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The version folder `current` names, for a managed slot folder.
+/// File that marks a slot as uninstalled: the runtime stops its plugin,
+/// cleans up its sandbox and deletes the folder (a running executable
+/// keeps its folder from being deleted on Windows).
+pub const REMOVED: &str = "removed";
+
+/// `serveslotd uninstall`: marks slot `name` under `root` as removed.
+/// Returns the slot folder.
+pub fn mark_removed(root: &Path, name: &str) -> Result<PathBuf, String> {
+    let slot = root.join(name);
+    if !slot.join(MARKER).is_file() {
+        return Err(format!("{}: not an installed slot", slot.display()));
+    }
+    File::create(slot.join(REMOVED))
+        .and_then(|f| f.sync_all())
+        .map_err(|e| format!("{}: {e}", slot.display()))?;
+    Ok(slot)
+}
+
+/// Deletes a slot marked removed, the mark last: a folder that cannot be
+/// deleted yet (a file still in use) stays marked and is tried again.
+pub fn delete_removed(slot: &Path) -> std::io::Result<()> {
+    for e in fs::read_dir(slot)? {
+        let e = e?;
+        if e.file_name() == REMOVED {
+            continue;
+        }
+        if e.file_type()?.is_dir() {
+            fs::remove_dir_all(e.path())?;
+        } else {
+            fs::remove_file(e.path())?;
+        }
+    }
+    fs::remove_dir_all(slot)
+}
+
+/// True for a slot `serveslotd uninstall` marked.
+pub fn is_removed(slot: &Path) -> bool {
+    slot.join(REMOVED).exists()
+}
+
+/// The version folder `current` names, for a managed slot folder (none
+/// for a slot marked removed).
 pub fn current_dir(slot: &Path) -> Option<PathBuf> {
     slot.join(MARKER).is_file().then_some(())?;
+    if is_removed(slot) {
+        return None;
+    }
     read_link(slot, CURRENT).map(|v| slot.join(v))
 }
 

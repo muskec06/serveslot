@@ -411,6 +411,33 @@ impl Supervisor {
         Ok(())
     }
 
+    /// Stops plugin `name` and forgets it: it is no longer supervised and
+    /// its sandbox leaves nothing behind (Windows: the AppContainer profile
+    /// and the ACL entries on its paths, faz-3/07d). Its state folder
+    /// (log, work folder) stays.
+    pub fn remove(&mut self, name: &str) -> Result<(), String> {
+        let i = self
+            .slots
+            .iter()
+            .position(|s| s.loaded.manifest.name == name)
+            .ok_or(format!("no plugin {name}"))?;
+        self.stop(i);
+        let mut slot = self.slots.remove(i);
+        // Its processes are gone before the caller deletes its files.
+        let end = Instant::now() + Duration::from_secs(2);
+        while !slot.dead_groups.is_empty() && Instant::now() < end {
+            slot.dead_groups.retain(|g| g.reap(false).is_some());
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        if self.cfg.sandbox && self.isolation.sandbox.missing().is_none() {
+            let work = self.cfg.state_dir.join(name).join("work");
+            sandbox_rules(&slot.loaded, &work)
+                .and_then(|r| crate::sandbox::forget(&r))
+                .map_err(|e| format!("{name}: sandbox cleanup: {e}"))?;
+        }
+        Ok(())
+    }
+
     /// Stops one plugin: SIGTERM to its group, SIGKILL after the grace
     /// period; leftovers are reaped by [`tick`](Self::tick).
     fn stop(&mut self, i: usize) {
@@ -443,10 +470,38 @@ impl Supervisor {
     /// happened, for the log.
     pub fn sync_installed(&mut self, dir: &Path) -> Vec<String> {
         let mut out = self.check_trials();
+        // A slot folder deleted or marked by `serveslotd uninstall`: its
+        // plugin is removed, then the marked folder deleted.
+        if let Ok(root) = fs::canonicalize(dir) {
+            let gone: Vec<String> = self
+                .slots
+                .iter()
+                .filter(|s| {
+                    let slot_dir = s.loaded.file.parent().and_then(Path::parent);
+                    slot_dir.is_some_and(|d| {
+                        d.parent() == Some(&root) && (!d.exists() || crate::install::is_removed(d))
+                    })
+                })
+                .map(|s| s.loaded.manifest.name.clone())
+                .collect();
+            for name in gone {
+                out.push(match self.remove(&name) {
+                    Ok(()) => format!("{name}: removed"),
+                    Err(e) => format!("{name}: removed with an error: {e}"),
+                });
+            }
+        }
         let Ok(entries) = fs::read_dir(dir) else {
             return out;
         };
-        for e in entries.flatten() {
+        let entries: Vec<_> = entries.flatten().collect();
+        for e in &entries {
+            let p = e.path();
+            if crate::install::is_removed(&p) && crate::install::delete_removed(&p).is_ok() {
+                out.push(format!("{}: slot deleted", p.display()));
+            }
+        }
+        for e in entries {
             let Ok(slot_dir) = fs::canonicalize(e.path()) else {
                 continue;
             };
@@ -934,7 +989,7 @@ fn sandbox_for(
     slot: &Slot,
     work: &Path,
 ) -> io::Result<crate::sandbox::Prepared> {
-    use crate::sandbox::{Prepared, Rules, DEV_RW, SYSTEM_READ};
+    use crate::sandbox::Prepared;
     if !env.cfg.sandbox {
         return Ok(Prepared::default());
     }
@@ -943,23 +998,29 @@ fn sandbox_for(
     if let Some(missing) = support.missing().filter(|_| m.strict) {
         return Err(io::Error::other(format!("strict: kernel lacks {missing}")));
     }
-    let exec = std::path::absolute(slot.loaded.exec_path())?;
+    Prepared::build(support, &sandbox_rules(&slot.loaded, work)?)
+}
+
+/// The paths and rights a plugin's sandbox grants.
+fn sandbox_rules(loaded: &Loaded, work: &Path) -> io::Result<crate::sandbox::Rules> {
+    use crate::sandbox::{Rules, DEV_RW, SYSTEM_READ};
+    let m = &loaded.manifest;
+    let exec = std::path::absolute(loaded.exec_path())?;
     let mut read: Vec<PathBuf> = SYSTEM_READ.iter().map(PathBuf::from).collect();
-    read.push(std::path::absolute(slot.loaded.dir())?);
+    read.push(std::path::absolute(loaded.dir())?);
     read.push(exec);
     read.extend(m.needs.read.iter().map(PathBuf::from));
     let mut write: Vec<PathBuf> = DEV_RW.iter().map(PathBuf::from).collect();
     write.push(work.to_path_buf());
     write.extend(m.needs.write.iter().map(PathBuf::from));
-    let rules = Rules {
+    Ok(Rules {
         // Name and work folder: two runtimes' plugins of one name differ.
         name: format!("{}:{}", m.name, work.display()),
         list: vec!["/dev".into()],
         read,
         write,
         net: m.needs.net != Net::None,
-    };
-    Prepared::build(support, &rules)
+    })
 }
 
 /// What this kernel and process can enforce, as JSON (`serveslotd features`).
