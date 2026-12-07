@@ -597,6 +597,11 @@ fn main() -> ExitCode {
         Some(cmd) => other_cmd(cmd, &args[1..]),
         _ => None,
     };
+    #[cfg(windows)]
+    if internal.is_some() && std::env::var_os("SERVESLOT_WAIT_STATS").is_some() {
+        let [w, b, t] = serveslot_proto::platform::wait_stats();
+        eprintln!("wait-stats {}: waits {w} blocked {b} timeouts {t}", args[0]);
+    }
     if let Some(r) = internal {
         return match r {
             Ok(()) => ExitCode::SUCCESS,

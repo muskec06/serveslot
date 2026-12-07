@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
+use windows_sys::Win32::Foundation::WAIT_TIMEOUT;
 use windows_sys::Win32::Foundation::{
     DuplicateHandle, GetLastError, DUPLICATE_SAME_ACCESS, ERROR_PIPE_CONNECTED, GENERIC_READ,
     GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE,
@@ -340,6 +341,27 @@ fn waker(word: &AtomicU32) -> Option<Arc<OwnedHandle>> {
         .cloned()
 }
 
+/// Wait counters of this process (faz-3/08a): calls, calls that blocked
+/// in the kernel, blocks that ended by the slice running out.
+static WAITS: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+
+/// (waits, kernel blocks, slice timeouts) since the process started.
+pub fn wait_stats() -> [u64; 3] {
+    WAITS.each_ref().map(|c| c.load(Ordering::Relaxed))
+}
+
+/// Spins before blocking: `SERVESLOT_WAIT_SPIN` checks of the word
+/// (default 0, faz-3/08a experiment).
+fn spin_budget() -> u32 {
+    static N: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *N.get_or_init(|| {
+        std::env::var("SERVESLOT_WAIT_SPIN")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0)
+    })
+}
+
 /// Blocks while `word` holds `expected`, at most `timeout` (no limit with
 /// `None`). Spurious wake-ups are possible: callers re-check their state.
 #[allow(unsafe_code)]
@@ -347,6 +369,13 @@ pub fn wait(word: &AtomicU32, expected: u32, timeout: Option<Duration>) {
     let Some(ev) = waker(word) else {
         return poll(word, expected, timeout);
     };
+    WAITS[0].fetch_add(1, Ordering::Relaxed);
+    for _ in 0..spin_budget() {
+        if word.load(Ordering::Acquire) != expected {
+            return;
+        }
+        std::hint::spin_loop();
+    }
     let h = ev.as_raw_handle() as HANDLE;
     // Clear an old wake first, then look: a wake after this point leaves
     // the event set, a wake before it is visible in the word.
@@ -355,9 +384,12 @@ pub fn wait(word: &AtomicU32, expected: u32, timeout: Option<Duration>) {
     if word.load(Ordering::SeqCst) != expected {
         return;
     }
+    WAITS[1].fetch_add(1, Ordering::Relaxed);
     let slice = timeout.map_or(WAIT_SLICE, |t| t.min(WAIT_SLICE));
     // SAFETY: as above.
-    unsafe { WaitForSingleObject(h, slice.as_millis().max(1) as u32) };
+    if unsafe { WaitForSingleObject(h, slice.as_millis().max(1) as u32) } == WAIT_TIMEOUT {
+        WAITS[2].fetch_add(1, Ordering::Relaxed);
+    }
 }
 
 /// Wakes every process waiting on `word` (through its event).
