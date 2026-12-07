@@ -164,8 +164,9 @@ jobs:
           B=target/release/serveslot-bench.exe
           powershell -NoProfile -Command "(Get-CimInstance Win32_Processor).Name" | tee cpu.txt
           for round in 1 2; do
-            for spin in 0 1000 4000; do
-              SERVESLOT_WAIT_SPIN=$spin $B --max-only --reps 3 --sizes 64k \
+            for spin in default 0; do
+              if [ $spin = default ]; then unset SERVESLOT_WAIT_SPIN; else export SERVESLOT_WAIT_SPIN=$spin; fi
+              $B --max-only --reps 3 --sizes 64k \
                 --paths afunix-stream,ring,ring-copy,ring-lossless \
                 --out exp-$round-spin$spin.json 2> stats-$round-spin$spin.txt | tee table-$round-spin$spin.txt
               grep wait-stats stats-$round-spin$spin.txt | head -40 || true
