@@ -70,6 +70,17 @@ def programs(names):
     return found
 
 
+def running_under(folder):
+    """True if a process runs an executable from inside folder."""
+    for e in Path("/proc").glob("[0-9]*/exe"):
+        try:
+            if str(e.resolve()).startswith(str(folder) + "/"):
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def procs(pattern):
     """pids whose command line matches the regex."""
     found = []
@@ -230,7 +241,8 @@ def c_signed(stage, info):
         return sh(f"cat {upd}", root=True)[1] if sh(f"test -e {upd}", root=True)[0] == 0 else ""
 
     rc1, out1 = sh(f"serveslotd install {files['1']}", root=True)
-    ok1 = wait(lambda: '"ok"' in update(), 20)
+    # A first install is not a switch: no update.json yet, the plugin just starts.
+    ok1 = wait(lambda: sh(f"ls {SLOTS}/pkg/current/", root=True)[0] == 0 and running_under(SLOTS / "pkg"), 20)
     info["install_v1"] = out1
     rc2, out2 = sh(f"serveslotd install {files['2']}", root=True)
     rolled = wait(lambda: "rolled_back" in update(), 30)
@@ -270,8 +282,15 @@ def c_audit(info):
     return rc == 0 and same
 
 
-def c_docs(pkg, info):
-    rc1, out1 = sh(f"sh {ROOT}/scripts/install_doc_check.sh deb {pkg}", root=True, timeout=900)
+def c_docs(pkg, arch, info):
+    # What a user downloads: this architecture's files only (docs/INSTALL.md 1.).
+    mine = Path(tempfile.mkdtemp(prefix="gate4-dl-"))
+    sums = pkg / f"SHA256SUMS-linux-{arch}"
+    for f in [sums] + [pkg / l.split()[-1] for l in sums.read_text().splitlines() if l.strip()]:
+        shutil.copy(f, mine)
+    sh(f"chmod -R a+rX {mine}")
+    rc1, out1 = sh(f"sh {ROOT}/scripts/install_doc_check.sh deb {mine}", root=True, timeout=900)
+    shutil.rmtree(mine)
     rc2, out2 = sh(f"python3 {ROOT}/scripts/doc_check.py", timeout=1800)
     info.update(install_doc=out1, doc_check=out2[-800:])
     return rc1 == 0 and rc2 == 0
@@ -314,7 +333,7 @@ def main():
     crit["6 signed install, rollback, untrusted refused"] = run("signed", c_signed, stage)
     crit["7 purge leaves nothing"] = run("remove", c_remove)
     crit["8 license and advisory audit"] = run("audit", c_audit)
-    crit["9 docs as written (INSTALL.md, clean clone)"] = run("docs", c_docs, pkg)
+    crit["9 docs as written (INSTALL.md, clean clone)"] = run("docs", c_docs, pkg, arch)
     passed = all(crit.values())
     for k, v in crit.items():
         print(f"{'ok  ' if v else 'FAIL'}  {k}")
