@@ -1,0 +1,1392 @@
+{
+ "bench": "win-64k-wait-spin",
+ "step": "faz-3/08a",
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47805599473",
+ "method": "8 parallel windows-2025 jobs; per job 2 rounds x spin 0/1000/4000 (SERVESLOT_WAIT_SPIN); serveslot-bench --max-only --reps 3 --sizes 64k, 4 MiB socket buffers (D-031); MB/s and CPU s/GB medians",
+ "jobs": [
+  {
+   "cpu": "AMD EPYC 9V45 96-Core Processor",
+   "rows": [
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "afunix-stream",
+     "mb_s": 20277.8,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring",
+     "mb_s": 26439.2,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring-copy",
+     "mb_s": 29217.9,
+     "cpu_s_per_gb": 0.0291
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring-lossless",
+     "mb_s": 52571.5,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "afunix-stream",
+     "mb_s": 20014.4,
+     "cpu_s_per_gb": 0.0873
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring",
+     "mb_s": 32965.6,
+     "cpu_s_per_gb": 0.0291
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring-copy",
+     "mb_s": 30676.9,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring-lossless",
+     "mb_s": 55289.9,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "afunix-stream",
+     "mb_s": 20373.2,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring",
+     "mb_s": 32506.7,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring-copy",
+     "mb_s": 32040.5,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring-lossless",
+     "mb_s": 61106.7,
+     "cpu_s_per_gb": 0.0291
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "afunix-stream",
+     "mb_s": 21404.2,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring",
+     "mb_s": 26022.9,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring-copy",
+     "mb_s": 28214.9,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring-lossless",
+     "mb_s": 51910.2,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "afunix-stream",
+     "mb_s": 19904.6,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring",
+     "mb_s": 32507.9,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring-copy",
+     "mb_s": 30701.0,
+     "cpu_s_per_gb": 0.0873
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring-lossless",
+     "mb_s": 61111.5,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "afunix-stream",
+     "mb_s": 20223.3,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring",
+     "mb_s": 32790.6,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring-copy",
+     "mb_s": 32518.1,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring-lossless",
+     "mb_s": 48884.7,
+     "cpu_s_per_gb": 0.0
+    }
+   ]
+  },
+  {
+   "cpu": "AMD EPYC 7763 64-Core Processor",
+   "rows": [
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "afunix-stream",
+     "mb_s": 10963.0,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring",
+     "mb_s": 16234.6,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring-copy",
+     "mb_s": 15990.4,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring-lossless",
+     "mb_s": 16689.8,
+     "cpu_s_per_gb": 0.0873
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "afunix-stream",
+     "mb_s": 10667.6,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring",
+     "mb_s": 18482.6,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring-copy",
+     "mb_s": 13928.0,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring-lossless",
+     "mb_s": 29439.5,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "afunix-stream",
+     "mb_s": 10143.7,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring",
+     "mb_s": 20455.2,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring-copy",
+     "mb_s": 19900.2,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring-lossless",
+     "mb_s": 17321.3,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "afunix-stream",
+     "mb_s": 9138.9,
+     "cpu_s_per_gb": 0.2037
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring",
+     "mb_s": 16587.8,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring-copy",
+     "mb_s": 15575.2,
+     "cpu_s_per_gb": 0.0873
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring-lossless",
+     "mb_s": 16214.5,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "afunix-stream",
+     "mb_s": 10161.0,
+     "cpu_s_per_gb": 0.2037
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring",
+     "mb_s": 19076.8,
+     "cpu_s_per_gb": 0.0873
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring-copy",
+     "mb_s": 17240.0,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring-lossless",
+     "mb_s": 22934.0,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "afunix-stream",
+     "mb_s": 10015.1,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring",
+     "mb_s": 18881.6,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring-copy",
+     "mb_s": 17146.0,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring-lossless",
+     "mb_s": 18271.5,
+     "cpu_s_per_gb": 0.1164
+    }
+   ]
+  },
+  {
+   "cpu": "AMD EPYC 7763 64-Core Processor",
+   "rows": [
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "afunix-stream",
+     "mb_s": 10201.9,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring",
+     "mb_s": 16030.4,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring-copy",
+     "mb_s": 16976.0,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring-lossless",
+     "mb_s": 15419.6,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "afunix-stream",
+     "mb_s": 10244.8,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring",
+     "mb_s": 20359.2,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring-copy",
+     "mb_s": 19661.7,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring-lossless",
+     "mb_s": 25678.1,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "afunix-stream",
+     "mb_s": 9969.5,
+     "cpu_s_per_gb": 0.2037
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring",
+     "mb_s": 19321.6,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring-copy",
+     "mb_s": 15531.8,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring-lossless",
+     "mb_s": 17919.9,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "afunix-stream",
+     "mb_s": 9828.8,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring",
+     "mb_s": 16524.9,
+     "cpu_s_per_gb": 0.0873
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring-copy",
+     "mb_s": 15467.2,
+     "cpu_s_per_gb": 0.0873
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring-lossless",
+     "mb_s": 12490.0,
+     "cpu_s_per_gb": 0.1455
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "afunix-stream",
+     "mb_s": 10827.4,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring",
+     "mb_s": 18406.9,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring-copy",
+     "mb_s": 15907.6,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring-lossless",
+     "mb_s": 30194.4,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "afunix-stream",
+     "mb_s": 9391.6,
+     "cpu_s_per_gb": 0.2037
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring",
+     "mb_s": 20190.7,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring-copy",
+     "mb_s": 16937.5,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring-lossless",
+     "mb_s": 16906.0,
+     "cpu_s_per_gb": 0.1164
+    }
+   ]
+  },
+  {
+   "cpu": "AMD EPYC 9V45 96-Core Processor",
+   "rows": [
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "afunix-stream",
+     "mb_s": 19159.9,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring",
+     "mb_s": 26674.6,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring-copy",
+     "mb_s": 27364.7,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring-lossless",
+     "mb_s": 43841.2,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "afunix-stream",
+     "mb_s": 19380.9,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring",
+     "mb_s": 33320.6,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring-copy",
+     "mb_s": 30179.1,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring-lossless",
+     "mb_s": 53506.2,
+     "cpu_s_per_gb": 0.0291
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "afunix-stream",
+     "mb_s": 19041.5,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring",
+     "mb_s": 32889.0,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring-copy",
+     "mb_s": 30502.5,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring-lossless",
+     "mb_s": 43613.3,
+     "cpu_s_per_gb": 0.0291
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "afunix-stream",
+     "mb_s": 19026.6,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring",
+     "mb_s": 25908.1,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring-copy",
+     "mb_s": 28411.9,
+     "cpu_s_per_gb": 0.0291
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring-lossless",
+     "mb_s": 55470.5,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "afunix-stream",
+     "mb_s": 18867.2,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring",
+     "mb_s": 32207.0,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring-copy",
+     "mb_s": 30160.4,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring-lossless",
+     "mb_s": 37129.5,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "afunix-stream",
+     "mb_s": 19217.1,
+     "cpu_s_per_gb": 0.0873
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring",
+     "mb_s": 31988.2,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring-copy",
+     "mb_s": 30672.9,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring-lossless",
+     "mb_s": 37625.5,
+     "cpu_s_per_gb": 0.0582
+    }
+   ]
+  },
+  {
+   "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "rows": [
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "afunix-stream",
+     "mb_s": 7700.7,
+     "cpu_s_per_gb": 0.2328
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring",
+     "mb_s": 10052.1,
+     "cpu_s_per_gb": 0.1455
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring-copy",
+     "mb_s": 12672.3,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring-lossless",
+     "mb_s": 15788.3,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "afunix-stream",
+     "mb_s": 8226.9,
+     "cpu_s_per_gb": 0.2328
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring",
+     "mb_s": 12820.0,
+     "cpu_s_per_gb": 0.1455
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring-copy",
+     "mb_s": 12476.3,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring-lossless",
+     "mb_s": 20629.0,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "afunix-stream",
+     "mb_s": 6994.5,
+     "cpu_s_per_gb": 0.2619
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring",
+     "mb_s": 12614.9,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring-copy",
+     "mb_s": 12538.5,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring-lossless",
+     "mb_s": 16361.4,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "afunix-stream",
+     "mb_s": 7366.5,
+     "cpu_s_per_gb": 0.2619
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring",
+     "mb_s": 10051.0,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring-copy",
+     "mb_s": 12510.3,
+     "cpu_s_per_gb": 0.1455
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring-lossless",
+     "mb_s": 15571.0,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "afunix-stream",
+     "mb_s": 7818.2,
+     "cpu_s_per_gb": 0.2328
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring",
+     "mb_s": 13047.1,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring-copy",
+     "mb_s": 12866.1,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring-lossless",
+     "mb_s": 24388.0,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "afunix-stream",
+     "mb_s": 7427.5,
+     "cpu_s_per_gb": 0.2328
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring",
+     "mb_s": 12850.9,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring-copy",
+     "mb_s": 12828.7,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring-lossless",
+     "mb_s": 16357.2,
+     "cpu_s_per_gb": 0.1164
+    }
+   ]
+  },
+  {
+   "cpu": "AMD EPYC 7763 64-Core Processor",
+   "rows": [
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "afunix-stream",
+     "mb_s": 9948.0,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring",
+     "mb_s": 16567.9,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring-copy",
+     "mb_s": 16517.1,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring-lossless",
+     "mb_s": 16468.5,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "afunix-stream",
+     "mb_s": 10046.8,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring",
+     "mb_s": 19581.8,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring-copy",
+     "mb_s": 14941.8,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring-lossless",
+     "mb_s": 29026.8,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "afunix-stream",
+     "mb_s": 9616.7,
+     "cpu_s_per_gb": 0.2037
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring",
+     "mb_s": 17904.9,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring-copy",
+     "mb_s": 14840.4,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring-lossless",
+     "mb_s": 31483.6,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "afunix-stream",
+     "mb_s": 10684.0,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring",
+     "mb_s": 16224.5,
+     "cpu_s_per_gb": 0.0873
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring-copy",
+     "mb_s": 15571.3,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring-lossless",
+     "mb_s": 16116.9,
+     "cpu_s_per_gb": 0.0873
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "afunix-stream",
+     "mb_s": 10255.7,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring",
+     "mb_s": 17971.4,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring-copy",
+     "mb_s": 16103.0,
+     "cpu_s_per_gb": 0.1455
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring-lossless",
+     "mb_s": 19781.5,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "afunix-stream",
+     "mb_s": 9669.7,
+     "cpu_s_per_gb": 0.2037
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring",
+     "mb_s": 19072.5,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring-copy",
+     "mb_s": 18390.8,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring-lossless",
+     "mb_s": 18331.4,
+     "cpu_s_per_gb": 0.0582
+    }
+   ]
+  },
+  {
+   "cpu": "AMD EPYC 9V74 80-Core Processor",
+   "rows": [
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "afunix-stream",
+     "mb_s": 11045.8,
+     "cpu_s_per_gb": 0.1455
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring",
+     "mb_s": 5940.1,
+     "cpu_s_per_gb": 0.2328
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring-copy",
+     "mb_s": 5573.0,
+     "cpu_s_per_gb": 0.2619
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring-lossless",
+     "mb_s": 5519.6,
+     "cpu_s_per_gb": 0.2328
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "afunix-stream",
+     "mb_s": 11316.6,
+     "cpu_s_per_gb": 0.1455
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring",
+     "mb_s": 11631.8,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring-copy",
+     "mb_s": 8665.7,
+     "cpu_s_per_gb": 0.2037
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring-lossless",
+     "mb_s": 29401.3,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "afunix-stream",
+     "mb_s": 7184.5,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring",
+     "mb_s": 11800.6,
+     "cpu_s_per_gb": 0.1455
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring-copy",
+     "mb_s": 7944.8,
+     "cpu_s_per_gb": 0.2328
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring-lossless",
+     "mb_s": 12430.3,
+     "cpu_s_per_gb": 0.1455
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "afunix-stream",
+     "mb_s": 6787.7,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring",
+     "mb_s": 6200.5,
+     "cpu_s_per_gb": 0.2328
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring-copy",
+     "mb_s": 5366.3,
+     "cpu_s_per_gb": 0.2328
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring-lossless",
+     "mb_s": 5496.8,
+     "cpu_s_per_gb": 0.2037
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "afunix-stream",
+     "mb_s": 11005.9,
+     "cpu_s_per_gb": 0.1455
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring",
+     "mb_s": 20219.3,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring-copy",
+     "mb_s": 13077.5,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring-lossless",
+     "mb_s": 37113.4,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "afunix-stream",
+     "mb_s": 8300.7,
+     "cpu_s_per_gb": 0.2037
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring",
+     "mb_s": 8446.8,
+     "cpu_s_per_gb": 0.2328
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring-copy",
+     "mb_s": 7819.8,
+     "cpu_s_per_gb": 0.2328
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring-lossless",
+     "mb_s": 19511.8,
+     "cpu_s_per_gb": 0.1164
+    }
+   ]
+  },
+  {
+   "cpu": "AMD EPYC 7763 64-Core Processor",
+   "rows": [
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "afunix-stream",
+     "mb_s": 11025.0,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring",
+     "mb_s": 16280.3,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring-copy",
+     "mb_s": 15492.5,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 0,
+     "path": "ring-lossless",
+     "mb_s": 16460.1,
+     "cpu_s_per_gb": 0.0873
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "afunix-stream",
+     "mb_s": 10524.1,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring",
+     "mb_s": 19296.1,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring-copy",
+     "mb_s": 17842.7,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 1000,
+     "path": "ring-lossless",
+     "mb_s": 23307.4,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "afunix-stream",
+     "mb_s": 10568.1,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring",
+     "mb_s": 21879.1,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring-copy",
+     "mb_s": 17928.6,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 1,
+     "spin": 4000,
+     "path": "ring-lossless",
+     "mb_s": 18590.3,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "afunix-stream",
+     "mb_s": 9774.9,
+     "cpu_s_per_gb": 0.1455
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring",
+     "mb_s": 16259.0,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring-copy",
+     "mb_s": 16660.7,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 0,
+     "path": "ring-lossless",
+     "mb_s": 16329.7,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "afunix-stream",
+     "mb_s": 10052.2,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring",
+     "mb_s": 18398.3,
+     "cpu_s_per_gb": 0.0873
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring-copy",
+     "mb_s": 14408.8,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 1000,
+     "path": "ring-lossless",
+     "mb_s": 31478.6,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "afunix-stream",
+     "mb_s": 9643.7,
+     "cpu_s_per_gb": 0.1746
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring",
+     "mb_s": 20808.6,
+     "cpu_s_per_gb": 0.0582
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring-copy",
+     "mb_s": 19491.3,
+     "cpu_s_per_gb": 0.1164
+    },
+    {
+     "round": 2,
+     "spin": 4000,
+     "path": "ring-lossless",
+     "mb_s": 19067.0,
+     "cpu_s_per_gb": 0.1164
+    }
+   ]
+  }
+ ]
+}
