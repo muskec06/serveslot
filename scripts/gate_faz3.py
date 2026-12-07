@@ -39,6 +39,7 @@ import argparse
 import datetime
 import json
 import os
+import shutil
 import statistics
 import subprocess
 import sys
@@ -165,7 +166,7 @@ def main():
         for f in sorted(res.glob(f"{TODAY}-*-wasm-kiyas*.json")):
             for r in json.loads(f.read_text())["rows"]:
                 per.setdefault((r["variant"], r["size"]), []).append(r["ns_per_record"])
-            f.replace(tmp / f"round{i + 1}-{f.name}")
+            shutil.move(f, tmp / f"round{i + 1}-{f.name}")  # temp may be on another drive
     for f, data in published.items():
         f.write_bytes(data)
     ok, rows = True, []
