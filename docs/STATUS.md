@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-3/07c Windows'ta medya hattı; ACL temizliği; boşta uyandırma.
-**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-3/07d Windows'ta ACL temizliği, boşta uyandırma, Docker.
+**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-06 faz-3 ara-3](reports/2026-12-06-faz-3-ara-3.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032)
 
@@ -16,7 +16,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | 0 | Kanıt (Linux x86_64) | 9 | tamam |
 | 1 | Linux sunucu ve masaüstü ürünü | 14 | tamam |
 | 2 | macOS | 12 | tamam |
-| 3 | Windows | 14 | aktif |
+| 3 | Windows | 15 | aktif |
 
 ## Faz 3
 
@@ -36,7 +36,8 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [06c-windows-kendini-guncelleme](steps/faz-3/06c-windows-kendini-guncelleme.md) | tamam | 79de9a9 |
 | [07a-windows-ipc-kiyas](steps/faz-3/07a-windows-ipc-kiyas.md) | tamam | 6d313bb |
 | [07b-windows-dagitim-wasm](steps/faz-3/07b-windows-dagitim-wasm.md) | tamam | 8c30c17 |
-| [07c-windows-medya-acl](steps/faz-3/07c-windows-medya-acl.md) | bekliyor | |
+| [07c-windows-medya](steps/faz-3/07c-windows-medya.md) | tamam | 1eea92c |
+| [07d-windows-acl-uyandirma](steps/faz-3/07d-windows-acl-uyandirma.md) | bekliyor | |
 | [08-faz3-kapisi](steps/faz-3/08-faz3-kapisi.md) | bekliyor | |
 
 Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
@@ -48,6 +49,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Seatbelt'te kök dizin (`/`) okunamazsa her program dyld'de SIGABRT ile, çıktısız ölür; /private/var/db ve /private/preboot eklemek çözmez, `(literal "/")` çözer (CI ikiye bölme, results/2026-12-05-arm64-macos-sandbox.json)
 
 ## Devir notları (son 3)
+
+### faz-3/07c-windows-medya — tamam (1eea92c)
+- Ne var: paths `Setup::consumer`/`Setup::child_args`/`paths::producer` (adresli ve handle'lı yollar tek yerden); pipeline/plugin Windows'ta (varsayılan yollar AF_UNIX, adlandırılmış boru, halkalar, gRPC); tests/media_plugins.rs Windows'ta; scripts/media_serveslotd.py Windows'ta (Get-Process CPU, Win32_Process); CI adımı "Media pipeline"
+- Sonraki adımın kullanacağı: bench'in tamamı Windows'ta; servis denetiminde `rt_v2_starts_after_v3` = iki v2 başlangıcı (3464, 3596)
+- Çalıştır: Actions "windows"
+- Ölçüm: EPYC 9V45 4 vCPU Server 2025, 1080p, 30 fps: serveslotd eklentileri 1,61 ms CPU/kare, p50 1,77 ms; AF_UNIX 3,33 ms, 2,89 ms; gRPC akış 12,5 ms, 7,74 ms; azami 636 / 569 fps (run 47745316275, results/2026-12-07-x86-win-medya{,-serveslotd,-buf}.json)
+- Karar: 07c → 07c/07d bölündü
+- Açık: Windows CPU zamanı 15,6 ms adımlı (sütun kaba); azami hızda kayıpsız satırlar kuyrukta bekler (p50 24 ms)
 
 ### faz-3/07b-windows-dagitim-wasm — tamam (8c30c17)
 - Ne var: fanout.rs Windows'ta (AF_UNIX, TCP üzerinden gRPC, olaylı halka; `ring_setup`/`lossless_setup`/`publisher`/`subscriber`), yeni `ring-lossless` dağıtım yolu (K imleç, üretici `joins` ≥ K bekler; tüm platformlar); wasm komutu Windows'ta (süreç satırı `serveslot-process-lossless`); CI adımı "Fan-out and Wasm"
@@ -64,11 +73,3 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm: EPYC 7763 4 vCPU Server 2025: kayıpsız konu 1 MiB 41482 MB/s / AF_UNIX 7368 (5,6×), 4 MiB 17297 / 8240 (2,1×), 64 KiB 1,7×; CPU/GB 34 %–4× az; gRPC'ye 19–47× (run 47691435223, results/2026-12-06-x86-win-ipc{,-buf}.json)
 - Karar: D-043; 07 → 07a/07b bölündü
 - Açık: 1 kopyalı halka 4 MiB'de AF_UNIX düzeyinde (7856/8240); servis denetiminde v3 geri alma beklemesi 30→60 s (SCM zinciri uzun sürdü, geri alma doğru)
-
-### faz-3/06c-windows-kendini-guncelleme — tamam (79de9a9)
-- Ne var: serveslotd handoff.rs (`launch`, `current_bin`, `is_child`, `watch_stop_event`, `HANDOFF_EXIT`=75, kill-on-close Job); lib.rs Windows başlatıcı dalı, `exec_self` çocukta 75 ile çıkar, `test_fail_hook` (SERVESLOT_TEST_FAIL_VERSION); selfupdate `bin_name()`, `running()`; winservice `file_logger`; prune Windows'ta çalışan sürüm klasörünü atlar
-- Sonraki adımın kullanacağı: servis denetimi `scripts/windows_service_check.py` (17 denetim); bench Windows'ta hâlâ derlenmiyor (42 hata, 07)
-- Çalıştır: Actions "windows"
-- Ölçüm: Windows Server 2025: servis denetimleri 17/17 (v1 slottan, v2 SCM yeniden başlatmadan devralır, ilk başlangıçta düşen v3 v2'ye geri alınır, sc stop başlatıcı+çalışma zamanı+eklentileri bitirir) (run 47687918236, results/2026-12-06-x86-windows-guncelleme.json); güncellemede eklenti boşluğu ölçülmedi
-- Karar: D-042; ACL/profil temizliği 07'ye taşındı
-- Açık: SERVESLOT_TEST_FAIL_VERSION ürün kodunda test kancası; konsolda Ctrl+C hâlâ sınanmadı

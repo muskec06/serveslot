@@ -1,0 +1,185 @@
+{
+ "bench": "media-pipeline-serveslotd",
+ "frame_bytes": 6220800,
+ "reps": 3,
+ "machine": {
+  "arch": "AMD64",
+  "kernel": "2025Server",
+  "cpus": 4,
+  "cpu": "AMD EPYC 9V45 96-Core Processor",
+  "os": "Windows 10.0.26100",
+  "runner": "GitHub Actions windows-2025"
+ },
+ "workload": "source fills a 1080p RGB frame -> filter (gain 1.5, native) -> sink (256-bin histogram of every byte, sampled check); three processes; latency = source stamp to summary done",
+ "settings": "serveslotd-lossless: plugins under serveslotd run (default sandbox; as root as nobody), manifest topics capacity 8, lossless = true, filter and sink read in place (recv_with), CPU from /proc (macOS: ps, 10 ms resolution) over 3 s after 2 s, frames from the sink (max: skip 30, 300 frames; 30 fps: skip 15, 150 frames); others: serveslot-bench pipeline (memfds handed to child processes, getrusage over the run, 300 frames at max), same binary (static on Linux)",
+ "socket_buffers": "default",
+ "rows": [
+  {
+   "path": "serveslotd-lossless",
+   "fps_target": "max",
+   "median": {
+    "fps": 635.7,
+    "cpu_ms_per_frame": 2.326,
+    "cores": 1.466,
+    "p50_us": 24416.0,
+    "p99_us": 29208.0
+   },
+   "clean": true,
+   "runs": [
+    {
+     "fps": 664.07,
+     "cpu_ms_per_frame": 2.173,
+     "cores": 1.443,
+     "p50_us": 23518.3,
+     "p99_us": 25016.6,
+     "gaps": 0,
+     "bad": 0,
+     "lost": 0,
+     "in_place": true
+    },
+    {
+     "fps": 635.7,
+     "cpu_ms_per_frame": 2.333,
+     "cores": 1.483,
+     "p50_us": 24416.0,
+     "p99_us": 29208.0,
+     "gaps": 0,
+     "bad": 0,
+     "lost": 0,
+     "in_place": true
+    },
+    {
+     "fps": 630.31,
+     "cpu_ms_per_frame": 2.326,
+     "cores": 1.466,
+     "p50_us": 24550.6,
+     "p99_us": 29227.6,
+     "gaps": 0,
+     "bad": 0,
+     "lost": 0,
+     "in_place": true
+    }
+   ]
+  },
+  {
+   "path": "serveslotd-lossless",
+   "fps_target": "30",
+   "median": {
+    "fps": 30.0,
+    "cpu_ms_per_frame": 1.605,
+    "cores": 0.048,
+    "p50_us": 1773.3,
+    "p99_us": 2163.1
+   },
+   "clean": true,
+   "runs": [
+    {
+     "fps": 30.0,
+     "cpu_ms_per_frame": 1.599,
+     "cores": 0.048,
+     "p50_us": 1773.3,
+     "p99_us": 2166.5,
+     "gaps": 0,
+     "bad": 0,
+     "lost": 0,
+     "in_place": true
+    },
+    {
+     "fps": 30.0,
+     "cpu_ms_per_frame": 1.765,
+     "cores": 0.053,
+     "p50_us": 1771.5,
+     "p99_us": 1920.6,
+     "gaps": 0,
+     "bad": 0,
+     "lost": 0,
+     "in_place": true
+    },
+    {
+     "fps": 29.99,
+     "cpu_ms_per_frame": 1.605,
+     "cores": 0.048,
+     "p50_us": 1791.3,
+     "p99_us": 2163.1,
+     "gaps": 0,
+     "bad": 0,
+     "lost": 0,
+     "in_place": true
+    }
+   ]
+  },
+  {
+   "path": "afunix-stream",
+   "fps_target": "max",
+   "median": {
+    "fps": 572.97,
+    "p50_us": 8053.6,
+    "p99_us": 8934.1,
+    "cpu_ms_per_frame": 2.865,
+    "cores": 1.642
+   },
+   "clean": true
+  },
+  {
+   "path": "afunix-stream",
+   "fps_target": "30",
+   "median": {
+    "fps": 30.09,
+    "p50_us": 2974.6,
+    "p99_us": 3635.2,
+    "cpu_ms_per_frame": 3.333,
+    "cores": 0.1
+   },
+   "clean": true
+  },
+  {
+   "path": "ring",
+   "fps_target": "max",
+   "median": {
+    "fps": 518.0,
+    "p50_us": 28742.1,
+    "p99_us": 30186.3,
+    "cpu_ms_per_frame": 3.073,
+    "cores": 1.592
+   },
+   "clean": true
+  },
+  {
+   "path": "ring",
+   "fps_target": "30",
+   "median": {
+    "fps": 30.1,
+    "p50_us": 2232.2,
+    "p99_us": 6708.7,
+    "cpu_ms_per_frame": 2.344,
+    "cores": 0.071
+   },
+   "clean": true
+  },
+  {
+   "path": "ring-lossless",
+   "fps_target": "max",
+   "median": {
+    "fps": 625.76,
+    "p50_us": 23629.2,
+    "p99_us": 24680.5,
+    "cpu_ms_per_frame": 2.135,
+    "cores": 1.335
+   },
+   "clean": true
+  },
+  {
+   "path": "ring-lossless",
+   "fps_target": "30",
+   "median": {
+    "fps": 30.1,
+    "p50_us": 1768.4,
+    "p99_us": 6274.8,
+    "cpu_ms_per_frame": 2.083,
+    "cores": 0.063
+   },
+   "clean": true
+  }
+ ],
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47745316275"
+}

@@ -352,11 +352,41 @@ As on Linux: native code built for the CPU is 1.8–4.4× faster than
 wasmtime; the portable baseline build is level with it (0.93–1.05×).
 Extism stays near 900 MB/s.
 
+### Media pipeline on Windows
+
+Run [47745316275](https://github.com/muskec06/serveslot/actions/runs/47745316275),
+windows-2025 runner (AMD EPYC 9V45, 4 vCPU, Server 2025), one job. Same
+1080p pipeline as on Linux, median of 3. Plugins under serveslotd run in
+their AppContainer and job object (D-035). Rivals were also run with
+4 MiB buffers (D-031, `results/2026-12-07-x86-win-medya-buf.json`):
+AF_UNIX 583 fps, named pipe 578, gRPC stream 196, i.e. the same as with
+default buffers.
+
+| per link | max fps | CPU ms/frame at 30 fps | p50 latency at 30 fps |
+| --- | --- | --- | --- |
+| AF_UNIX stream | 569 | 3.33 | 2.89 ms |
+| named pipe | 566 | 3.33 | 3.05 ms |
+| gRPC stream (TCP) | 193 | 12.5 | 7.74 ms |
+| gRPC unary (TCP) | 162 | 15.6 | 10.6 ms |
+| Core ring, SDK today (1 copy) | 529 | 2.87 | 2.21 ms |
+| SDK lossless topic, in place | 632 | 2.19 | 1.76 ms |
+| **plugins under serveslotd, lossless manifest topics** | **636** | **1.61** | **1.77 ms** |
+
+Files: `results/2026-12-07-x86-win-medya-serveslotd.json` (serveslotd
+rows and back-to-back AF_UNIX/ring rows), `results/2026-12-07-x86-win-medya.json`
+(every path). At 30 fps, plugins under serveslotd use half the CPU of
+AF_UNIX per frame and deliver a frame 39 % sooner (4.4× sooner than gRPC
+stream); at full speed they run 12 % more frames per second. CPU times on
+Windows come in 15.6 ms ticks (GetProcessTimes), so the CPU column is
+coarse. At full speed the lossless rows queue up to the ring's capacity
+(p50 24 ms against 8 ms for AF_UNIX): throughput, not latency, is the
+measure there.
+
 ## Not measured
 
 - Bare metal (all numbers are from one VM).
 - ARM64 Linux servers; macOS outside CI VMs.
-- Windows: media pipeline (faz-3/07c); Docker.
+- Windows: Docker (faz-3/07d); wake-up CPU of an idle subscriber.
 - Fan-out through the lossless topic on Linux and macOS.
 - Docker/Podman on macOS (no nested virtualization on the CI runner).
 - cgroup v2 timings (the v2 run is emulated).

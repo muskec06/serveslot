@@ -1,0 +1,1367 @@
+{
+ "bench": "media-pipeline",
+ "machine": {
+  "arch": "x86_64",
+  "cpu": "AMD EPYC 9V45 96-Core Processor",
+  "cpus": 4,
+  "os": "Microsoft Windows [Version 10.0.26100.33828]",
+  "image": "win25-vs2026 20261129.326.1",
+  "virtualized": true,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "runner": "GitHub Actions windows-2025"
+ },
+ "frame_bytes": 6220800,
+ "frames_max_mode": 300,
+ "reps": 3,
+ "quick": false,
+ "workload": "source fills a frame -> filter (gain 1.5, native) -> sink (256-bin histogram of every byte, sampled check); three processes; lossless (credit flow control on memfd paths); latency = source stamp to summary done; median of reps after 1 warm-up",
+ "note": "ring paths use the core ring directly (memfds), not serveslotd manifests (64 KiB record limit until E-1); shm-inplace reads slots in place, which the SDK cannot yet (E-2)",
+ "socket_buffers": "default",
+ "points": [
+  {
+   "path": "afunix-stream",
+   "copies_per_link": "2 (user->kernel->user)",
+   "fps_target": "max",
+   "status": "ok",
+   "median": {
+    "fps": 569.46,
+    "p50_us": 8080.3,
+    "p99_us": 8601.1,
+    "cpu_ms_per_frame": 2.812,
+    "cores": 1.602
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 0.5323,
+     "fps": 563.56,
+     "p50_us": 8199.1,
+     "p99_us": 8601.1,
+     "max_us": 8635.3,
+     "cpu_ms_per_frame": 3.438,
+     "cores": 1.937,
+     "stages": {
+      "src": {
+       "user_s": 0.0156,
+       "sys_s": 0.125,
+       "maxrss_kb": 13008
+      },
+      "filter": {
+       "user_s": 0.1562,
+       "sys_s": 0.1875,
+       "maxrss_kb": 19456
+      },
+      "sink": {
+       "user_s": 0.4844,
+       "sys_s": 0.0625,
+       "maxrss_kb": 13360
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 0.5268,
+     "fps": 569.46,
+     "p50_us": 8042.4,
+     "p99_us": 9585.9,
+     "max_us": 10326.5,
+     "cpu_ms_per_frame": 2.812,
+     "cores": 1.602,
+     "stages": {
+      "src": {
+       "user_s": 0.0156,
+       "sys_s": 0.0938,
+       "maxrss_kb": 13008
+      },
+      "filter": {
+       "user_s": 0.1094,
+       "sys_s": 0.125,
+       "maxrss_kb": 19460
+      },
+      "sink": {
+       "user_s": 0.4219,
+       "sys_s": 0.0781,
+       "maxrss_kb": 13364
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 0.5254,
+     "fps": 570.95,
+     "p50_us": 8080.3,
+     "p99_us": 8481.2,
+     "max_us": 8491.4,
+     "cpu_ms_per_frame": 1.927,
+     "cores": 1.1,
+     "stages": {
+      "src": {
+       "user_s": 0.0,
+       "sys_s": 0.0,
+       "maxrss_kb": 13008
+      },
+      "filter": {
+       "user_s": 0.0312,
+       "sys_s": 0.0156,
+       "maxrss_kb": 19456
+      },
+      "sink": {
+       "user_s": 0.4531,
+       "sys_s": 0.0781,
+       "maxrss_kb": 13360
+      }
+     }
+    }
+   ]
+  },
+  {
+   "path": "afunix-stream",
+   "copies_per_link": "2 (user->kernel->user)",
+   "fps_target": "30",
+   "status": "ok",
+   "median": {
+    "fps": 30.09,
+    "p50_us": 2885.5,
+    "p99_us": 3279.7,
+    "cpu_ms_per_frame": 3.333,
+    "cores": 0.1
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 9.9692,
+     "fps": 30.09,
+     "p50_us": 2885.5,
+     "p99_us": 3276.4,
+     "max_us": 6227.8,
+     "cpu_ms_per_frame": 3.333,
+     "cores": 0.1,
+     "stages": {
+      "src": {
+       "user_s": 0.0938,
+       "sys_s": 0.125,
+       "maxrss_kb": 13088
+      },
+      "filter": {
+       "user_s": 0.0625,
+       "sys_s": 0.1719,
+       "maxrss_kb": 19512
+      },
+      "sink": {
+       "user_s": 0.5156,
+       "sys_s": 0.0312,
+       "maxrss_kb": 13416
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 9.9693,
+     "fps": 30.09,
+     "p50_us": 2884.4,
+     "p99_us": 3320.3,
+     "max_us": 5756.0,
+     "cpu_ms_per_frame": 3.49,
+     "cores": 0.105,
+     "stages": {
+      "src": {
+       "user_s": 0.0781,
+       "sys_s": 0.1562,
+       "maxrss_kb": 13072
+      },
+      "filter": {
+       "user_s": 0.1562,
+       "sys_s": 0.2031,
+       "maxrss_kb": 19512
+      },
+      "sink": {
+       "user_s": 0.4375,
+       "sys_s": 0.0156,
+       "maxrss_kb": 13420
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 9.9693,
+     "fps": 30.09,
+     "p50_us": 2890.5,
+     "p99_us": 3279.7,
+     "max_us": 3685.4,
+     "cpu_ms_per_frame": 3.229,
+     "cores": 0.097,
+     "stages": {
+      "src": {
+       "user_s": 0.0469,
+       "sys_s": 0.25,
+       "maxrss_kb": 13076
+      },
+      "filter": {
+       "user_s": 0.1094,
+       "sys_s": 0.1406,
+       "maxrss_kb": 19512
+      },
+      "sink": {
+       "user_s": 0.375,
+       "sys_s": 0.0469,
+       "maxrss_kb": 13416
+      }
+     }
+    }
+   ]
+  },
+  {
+   "path": "named-pipe",
+   "copies_per_link": "2 (user->kernel->user)",
+   "fps_target": "max",
+   "status": "ok",
+   "median": {
+    "fps": 565.56,
+    "p50_us": 4710.0,
+    "p99_us": 5156.7,
+    "cpu_ms_per_frame": 2.812,
+    "cores": 1.591
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 0.5281,
+     "fps": 568.02,
+     "p50_us": 4678.5,
+     "p99_us": 5033.8,
+     "max_us": 5417.4,
+     "cpu_ms_per_frame": 3.229,
+     "cores": 1.834,
+     "stages": {
+      "src": {
+       "user_s": 0.0312,
+       "sys_s": 0.0938,
+       "maxrss_kb": 12704
+      },
+      "filter": {
+       "user_s": 0.1406,
+       "sys_s": 0.1719,
+       "maxrss_kb": 19140
+      },
+      "sink": {
+       "user_s": 0.5,
+       "sys_s": 0.0312,
+       "maxrss_kb": 13048
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 0.5304,
+     "fps": 565.56,
+     "p50_us": 4710.0,
+     "p99_us": 5156.7,
+     "max_us": 5256.4,
+     "cpu_ms_per_frame": 2.812,
+     "cores": 1.591,
+     "stages": {
+      "src": {
+       "user_s": 0.0312,
+       "sys_s": 0.0625,
+       "maxrss_kb": 12708
+      },
+      "filter": {
+       "user_s": 0.0781,
+       "sys_s": 0.125,
+       "maxrss_kb": 19128
+      },
+      "sink": {
+       "user_s": 0.4688,
+       "sys_s": 0.0781,
+       "maxrss_kb": 13044
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 0.533,
+     "fps": 562.86,
+     "p50_us": 4710.6,
+     "p99_us": 5244.3,
+     "max_us": 5655.3,
+     "cpu_ms_per_frame": 2.656,
+     "cores": 1.495,
+     "stages": {
+      "src": {
+       "user_s": 0.0,
+       "sys_s": 0.0625,
+       "maxrss_kb": 12704
+      },
+      "filter": {
+       "user_s": 0.0781,
+       "sys_s": 0.125,
+       "maxrss_kb": 19132
+      },
+      "sink": {
+       "user_s": 0.4688,
+       "sys_s": 0.0625,
+       "maxrss_kb": 13044
+      }
+     }
+    }
+   ]
+  },
+  {
+   "path": "named-pipe",
+   "copies_per_link": "2 (user->kernel->user)",
+   "fps_target": "30",
+   "status": "ok",
+   "median": {
+    "fps": 30.09,
+    "p50_us": 3052.5,
+    "p99_us": 5956.1,
+    "cpu_ms_per_frame": 3.333,
+    "cores": 0.1
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 9.97,
+     "fps": 30.09,
+     "p50_us": 3074.9,
+     "p99_us": 5956.1,
+     "max_us": 9222.6,
+     "cpu_ms_per_frame": 3.333,
+     "cores": 0.1,
+     "stages": {
+      "src": {
+       "user_s": 0.1094,
+       "sys_s": 0.1719,
+       "maxrss_kb": 12720
+      },
+      "filter": {
+       "user_s": 0.0938,
+       "sys_s": 0.1875,
+       "maxrss_kb": 19140
+      },
+      "sink": {
+       "user_s": 0.375,
+       "sys_s": 0.0625,
+       "maxrss_kb": 13048
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 9.9696,
+     "fps": 30.09,
+     "p50_us": 3052.5,
+     "p99_us": 6065.8,
+     "max_us": 8427.4,
+     "cpu_ms_per_frame": 3.438,
+     "cores": 0.103,
+     "stages": {
+      "src": {
+       "user_s": 0.0312,
+       "sys_s": 0.2344,
+       "maxrss_kb": 12732
+      },
+      "filter": {
+       "user_s": 0.1094,
+       "sys_s": 0.2031,
+       "maxrss_kb": 19128
+      },
+      "sink": {
+       "user_s": 0.3594,
+       "sys_s": 0.0938,
+       "maxrss_kb": 13048
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 9.9694,
+     "fps": 30.09,
+     "p50_us": 3008.4,
+     "p99_us": 3623.0,
+     "max_us": 7919.8,
+     "cpu_ms_per_frame": 3.229,
+     "cores": 0.097,
+     "stages": {
+      "src": {
+       "user_s": 0.0469,
+       "sys_s": 0.2188,
+       "maxrss_kb": 12720
+      },
+      "filter": {
+       "user_s": 0.1406,
+       "sys_s": 0.1406,
+       "maxrss_kb": 19128
+      },
+      "sink": {
+       "user_s": 0.375,
+       "sys_s": 0.0469,
+       "maxrss_kb": 13048
+      }
+     }
+    }
+   ]
+  },
+  {
+   "path": "ring-copy",
+   "copies_per_link": "2 (buf->shm->buf)",
+   "fps_target": "max",
+   "status": "ok",
+   "median": {
+    "fps": 521.15,
+    "p50_us": 28479.8,
+    "p99_us": 30275.2,
+    "cpu_ms_per_frame": 3.125,
+    "cores": 1.626
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 0.5764,
+     "fps": 520.47,
+     "p50_us": 28479.8,
+     "p99_us": 31077.0,
+     "max_us": 31274.2,
+     "cpu_ms_per_frame": 3.125,
+     "cores": 1.626,
+     "stages": {
+      "src": {
+       "user_s": 0.0781,
+       "sys_s": 0.0156,
+       "maxrss_kb": 61348
+      },
+      "filter": {
+       "user_s": 0.2656,
+       "sys_s": 0.0156,
+       "maxrss_kb": 116356
+      },
+      "sink": {
+       "user_s": 0.5469,
+       "sys_s": 0.0156,
+       "maxrss_kb": 61652
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 0.5673,
+     "fps": 528.85,
+     "p50_us": 28050.5,
+     "p99_us": 29081.0,
+     "max_us": 29257.6,
+     "cpu_ms_per_frame": 2.76,
+     "cores": 1.46,
+     "stages": {
+      "src": {
+       "user_s": 0.0312,
+       "sys_s": 0.0156,
+       "maxrss_kb": 61340
+      },
+      "filter": {
+       "user_s": 0.1875,
+       "sys_s": 0.0469,
+       "maxrss_kb": 116356
+      },
+      "sink": {
+       "user_s": 0.5312,
+       "sys_s": 0.0156,
+       "maxrss_kb": 61652
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 0.5756,
+     "fps": 521.15,
+     "p50_us": 28739.3,
+     "p99_us": 30275.2,
+     "max_us": 30400.7,
+     "cpu_ms_per_frame": 3.281,
+     "cores": 1.71,
+     "stages": {
+      "src": {
+       "user_s": 0.1406,
+       "sys_s": 0.0,
+       "maxrss_kb": 61340
+      },
+      "filter": {
+       "user_s": 0.2656,
+       "sys_s": 0.0312,
+       "maxrss_kb": 116356
+      },
+      "sink": {
+       "user_s": 0.5312,
+       "sys_s": 0.0156,
+       "maxrss_kb": 61648
+      }
+     }
+    }
+   ]
+  },
+  {
+   "path": "ring-copy",
+   "copies_per_link": "2 (buf->shm->buf)",
+   "fps_target": "30",
+   "status": "ok",
+   "median": {
+    "fps": 30.09,
+    "p50_us": 2622.2,
+    "p99_us": 9366.9,
+    "cpu_ms_per_frame": 2.396,
+    "cores": 0.072
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 9.9688,
+     "fps": 30.09,
+     "p50_us": 2616.2,
+     "p99_us": 9349.4,
+     "max_us": 10581.4,
+     "cpu_ms_per_frame": 2.396,
+     "cores": 0.072,
+     "stages": {
+      "src": {
+       "user_s": 0.0156,
+       "sys_s": 0.0156,
+       "maxrss_kb": 61356
+      },
+      "filter": {
+       "user_s": 0.0938,
+       "sys_s": 0.1562,
+       "maxrss_kb": 116352
+      },
+      "sink": {
+       "user_s": 0.4375,
+       "sys_s": 0.0,
+       "maxrss_kb": 61652
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 9.9691,
+     "fps": 30.09,
+     "p50_us": 2623.3,
+     "p99_us": 9380.0,
+     "max_us": 10660.7,
+     "cpu_ms_per_frame": 2.396,
+     "cores": 0.072,
+     "stages": {
+      "src": {
+       "user_s": 0.0156,
+       "sys_s": 0.0469,
+       "maxrss_kb": 61348
+      },
+      "filter": {
+       "user_s": 0.1875,
+       "sys_s": 0.1094,
+       "maxrss_kb": 116352
+      },
+      "sink": {
+       "user_s": 0.3281,
+       "sys_s": 0.0312,
+       "maxrss_kb": 61648
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 9.9688,
+     "fps": 30.09,
+     "p50_us": 2622.2,
+     "p99_us": 9366.9,
+     "max_us": 10860.3,
+     "cpu_ms_per_frame": 3.385,
+     "cores": 0.102,
+     "stages": {
+      "src": {
+       "user_s": 0.1875,
+       "sys_s": 0.0312,
+       "maxrss_kb": 61348
+      },
+      "filter": {
+       "user_s": 0.1562,
+       "sys_s": 0.0469,
+       "maxrss_kb": 116356
+      },
+      "sink": {
+       "user_s": 0.5625,
+       "sys_s": 0.0312,
+       "maxrss_kb": 61648
+      }
+     }
+    }
+   ]
+  },
+  {
+   "path": "ring",
+   "copies_per_link": "1 (shm->buf)",
+   "fps_target": "max",
+   "status": "ok",
+   "median": {
+    "fps": 529.4,
+    "p50_us": 28028.5,
+    "p99_us": 29726.7,
+    "cpu_ms_per_frame": 3.021,
+    "cores": 1.599
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 0.5682,
+     "fps": 527.95,
+     "p50_us": 28156.9,
+     "p99_us": 30215.3,
+     "max_us": 30410.9,
+     "cpu_ms_per_frame": 3.229,
+     "cores": 1.705,
+     "stages": {
+      "src": {
+       "user_s": 0.0938,
+       "sys_s": 0.0312,
+       "maxrss_kb": 55276
+      },
+      "filter": {
+       "user_s": 0.25,
+       "sys_s": 0.0312,
+       "maxrss_kb": 110284
+      },
+      "sink": {
+       "user_s": 0.5,
+       "sys_s": 0.0625,
+       "maxrss_kb": 61656
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 0.5631,
+     "fps": 532.78,
+     "p50_us": 27780.0,
+     "p99_us": 29203.7,
+     "max_us": 29273.6,
+     "cpu_ms_per_frame": 2.917,
+     "cores": 1.554,
+     "stages": {
+      "src": {
+       "user_s": 0.0625,
+       "sys_s": 0.0156,
+       "maxrss_kb": 55264
+      },
+      "filter": {
+       "user_s": 0.2344,
+       "sys_s": 0.0156,
+       "maxrss_kb": 110280
+      },
+      "sink": {
+       "user_s": 0.5156,
+       "sys_s": 0.0312,
+       "maxrss_kb": 61652
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 0.5667,
+     "fps": 529.4,
+     "p50_us": 28028.5,
+     "p99_us": 29726.7,
+     "max_us": 29861.2,
+     "cpu_ms_per_frame": 3.021,
+     "cores": 1.599,
+     "stages": {
+      "src": {
+       "user_s": 0.0625,
+       "sys_s": 0.0156,
+       "maxrss_kb": 55268
+      },
+      "filter": {
+       "user_s": 0.2188,
+       "sys_s": 0.0625,
+       "maxrss_kb": 110284
+      },
+      "sink": {
+       "user_s": 0.4844,
+       "sys_s": 0.0625,
+       "maxrss_kb": 61648
+      }
+     }
+    }
+   ]
+  },
+  {
+   "path": "ring",
+   "copies_per_link": "1 (shm->buf)",
+   "fps_target": "30",
+   "status": "ok",
+   "median": {
+    "fps": 30.1,
+    "p50_us": 2212.2,
+    "p99_us": 6779.0,
+    "cpu_ms_per_frame": 2.865,
+    "cores": 0.086
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 9.9675,
+     "fps": 30.1,
+     "p50_us": 2212.2,
+     "p99_us": 6790.5,
+     "max_us": 7647.1,
+     "cpu_ms_per_frame": 2.448,
+     "cores": 0.074,
+     "stages": {
+      "src": {
+       "user_s": 0.0469,
+       "sys_s": 0.0156,
+       "maxrss_kb": 55276
+      },
+      "filter": {
+       "user_s": 0.0469,
+       "sys_s": 0.0156,
+       "maxrss_kb": 110284
+      },
+      "sink": {
+       "user_s": 0.5625,
+       "sys_s": 0.0469,
+       "maxrss_kb": 61648
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 9.9674,
+     "fps": 30.1,
+     "p50_us": 2230.3,
+     "p99_us": 6754.4,
+     "max_us": 7838.4,
+     "cpu_ms_per_frame": 2.865,
+     "cores": 0.086,
+     "stages": {
+      "src": {
+       "user_s": 0.1094,
+       "sys_s": 0.0156,
+       "maxrss_kb": 55284
+      },
+      "filter": {
+       "user_s": 0.0625,
+       "sys_s": 0.125,
+       "maxrss_kb": 110284
+      },
+      "sink": {
+       "user_s": 0.5,
+       "sys_s": 0.0469,
+       "maxrss_kb": 61652
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 9.9672,
+     "fps": 30.1,
+     "p50_us": 2190.2,
+     "p99_us": 6779.0,
+     "max_us": 7974.0,
+     "cpu_ms_per_frame": 2.917,
+     "cores": 0.088,
+     "stages": {
+      "src": {
+       "user_s": 0.0938,
+       "sys_s": 0.0469,
+       "maxrss_kb": 55276
+      },
+      "filter": {
+       "user_s": 0.0938,
+       "sys_s": 0.0312,
+       "maxrss_kb": 110284
+      },
+      "sink": {
+       "user_s": 0.5625,
+       "sys_s": 0.0469,
+       "maxrss_kb": 61648
+      }
+     }
+    }
+   ]
+  },
+  {
+   "path": "ring-lossless",
+   "copies_per_link": "0",
+   "fps_target": "max",
+   "status": "ok",
+   "median": {
+    "fps": 632.0,
+    "p50_us": 23379.8,
+    "p99_us": 24622.7,
+    "cpu_ms_per_frame": 1.927,
+    "cores": 1.218
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 0.4747,
+     "fps": 632.0,
+     "p50_us": 23506.9,
+     "p99_us": 24493.5,
+     "max_us": 27210.5,
+     "cpu_ms_per_frame": 1.927,
+     "cores": 1.218,
+     "stages": {
+      "src": {
+       "user_s": 0.0312,
+       "sys_s": 0.0,
+       "maxrss_kb": 55264
+      },
+      "filter": {
+       "user_s": 0.0312,
+       "sys_s": 0.0469,
+       "maxrss_kb": 104200
+      },
+      "sink": {
+       "user_s": 0.4375,
+       "sys_s": 0.0312,
+       "maxrss_kb": 55572
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 0.4729,
+     "fps": 634.33,
+     "p50_us": 23379.8,
+     "p99_us": 24622.7,
+     "max_us": 26763.8,
+     "cpu_ms_per_frame": 1.875,
+     "cores": 1.189,
+     "stages": {
+      "src": {
+       "user_s": 0.0,
+       "sys_s": 0.0312,
+       "maxrss_kb": 55264
+      },
+      "filter": {
+       "user_s": 0.0156,
+       "sys_s": 0.0625,
+       "maxrss_kb": 104200
+      },
+      "sink": {
+       "user_s": 0.4062,
+       "sys_s": 0.0469,
+       "maxrss_kb": 55564
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 0.4778,
+     "fps": 627.88,
+     "p50_us": 23350.9,
+     "p99_us": 27485.9,
+     "max_us": 27528.1,
+     "cpu_ms_per_frame": 2.031,
+     "cores": 1.275,
+     "stages": {
+      "src": {
+       "user_s": 0.0312,
+       "sys_s": 0.0,
+       "maxrss_kb": 55272
+      },
+      "filter": {
+       "user_s": 0.0781,
+       "sys_s": 0.0312,
+       "maxrss_kb": 104208
+      },
+      "sink": {
+       "user_s": 0.4219,
+       "sys_s": 0.0469,
+       "maxrss_kb": 55564
+      }
+     }
+    }
+   ]
+  },
+  {
+   "path": "ring-lossless",
+   "copies_per_link": "0",
+   "fps_target": "30",
+   "status": "ok",
+   "median": {
+    "fps": 30.1,
+    "p50_us": 1762.0,
+    "p99_us": 6255.3,
+    "cpu_ms_per_frame": 2.188,
+    "cores": 0.066
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 9.9671,
+     "fps": 30.1,
+     "p50_us": 1760.7,
+     "p99_us": 6255.3,
+     "max_us": 6836.7,
+     "cpu_ms_per_frame": 2.24,
+     "cores": 0.067,
+     "stages": {
+      "src": {
+       "user_s": 0.0,
+       "sys_s": 0.0156,
+       "maxrss_kb": 55284
+      },
+      "filter": {
+       "user_s": 0.0469,
+       "sys_s": 0.0625,
+       "maxrss_kb": 104204
+      },
+      "sink": {
+       "user_s": 0.5156,
+       "sys_s": 0.0312,
+       "maxrss_kb": 55576
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 9.9667,
+     "fps": 30.1,
+     "p50_us": 1767.5,
+     "p99_us": 6389.5,
+     "max_us": 6956.0,
+     "cpu_ms_per_frame": 1.927,
+     "cores": 0.058,
+     "stages": {
+      "src": {
+       "user_s": 0.0312,
+       "sys_s": 0.0312,
+       "maxrss_kb": 55276
+      },
+      "filter": {
+       "user_s": 0.0156,
+       "sys_s": 0.0156,
+       "maxrss_kb": 104208
+      },
+      "sink": {
+       "user_s": 0.4688,
+       "sys_s": 0.0156,
+       "maxrss_kb": 55576
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 9.9671,
+     "fps": 30.1,
+     "p50_us": 1762.0,
+     "p99_us": 6126.2,
+     "max_us": 6609.6,
+     "cpu_ms_per_frame": 2.188,
+     "cores": 0.066,
+     "stages": {
+      "src": {
+       "user_s": 0.0,
+       "sys_s": 0.0312,
+       "maxrss_kb": 55276
+      },
+      "filter": {
+       "user_s": 0.0625,
+       "sys_s": 0.0312,
+       "maxrss_kb": 104204
+      },
+      "sink": {
+       "user_s": 0.5156,
+       "sys_s": 0.0156,
+       "maxrss_kb": 55580
+      }
+     }
+    }
+   ]
+  },
+  {
+   "path": "grpc-unary",
+   "copies_per_link": ">=4 (buf->message, encode->frame, user->kernel->user, decode)",
+   "fps_target": "max",
+   "status": "ok",
+   "median": {
+    "fps": 161.99,
+    "p50_us": 25853.9,
+    "p99_us": 37288.4,
+    "cpu_ms_per_frame": 18.49,
+    "cores": 3.004
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 1.9295,
+     "fps": 155.48,
+     "p50_us": 13859.7,
+     "p99_us": 37288.4,
+     "max_us": 37987.9,
+     "cpu_ms_per_frame": 19.323,
+     "cores": 3.004,
+     "stages": {
+      "src": {
+       "user_s": 0.5312,
+       "sys_s": 0.9375,
+       "maxrss_kb": 26672
+      },
+      "filter": {
+       "user_s": 1.1094,
+       "sys_s": 1.75,
+       "maxrss_kb": 59748
+      },
+      "sink": {
+       "user_s": 0.875,
+       "sys_s": 0.5938,
+       "maxrss_kb": 21296
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 1.852,
+     "fps": 161.99,
+     "p50_us": 31570.9,
+     "p99_us": 42287.8,
+     "max_us": 43075.9,
+     "cpu_ms_per_frame": 18.49,
+     "cores": 2.995,
+     "stages": {
+      "src": {
+       "user_s": 0.3906,
+       "sys_s": 1.0469,
+       "maxrss_kb": 26676
+      },
+      "filter": {
+       "user_s": 1.0,
+       "sys_s": 1.6875,
+       "maxrss_kb": 59992
+      },
+      "sink": {
+       "user_s": 0.7812,
+       "sys_s": 0.6406,
+       "maxrss_kb": 16040
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 1.8137,
+     "fps": 165.41,
+     "p50_us": 25853.9,
+     "p99_us": 33980.5,
+     "max_us": 37331.2,
+     "cpu_ms_per_frame": 18.49,
+     "cores": 3.058,
+     "stages": {
+      "src": {
+       "user_s": 0.4219,
+       "sys_s": 1.0156,
+       "maxrss_kb": 26676
+      },
+      "filter": {
+       "user_s": 0.9531,
+       "sys_s": 1.8594,
+       "maxrss_kb": 57780
+      },
+      "sink": {
+       "user_s": 0.6875,
+       "sys_s": 0.6094,
+       "maxrss_kb": 22080
+      }
+     }
+    }
+   ]
+  },
+  {
+   "path": "grpc-unary",
+   "copies_per_link": ">=4 (buf->message, encode->frame, user->kernel->user, decode)",
+   "fps_target": "30",
+   "status": "ok",
+   "median": {
+    "fps": 30.07,
+    "p50_us": 10635.2,
+    "p99_us": 24831.4,
+    "cpu_ms_per_frame": 15.625,
+    "cores": 0.47
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 9.9768,
+     "fps": 30.07,
+     "p50_us": 10127.6,
+     "p99_us": 24831.4,
+     "max_us": 56315.5,
+     "cpu_ms_per_frame": 15.312,
+     "cores": 0.46,
+     "stages": {
+      "src": {
+       "user_s": 0.3594,
+       "sys_s": 0.9531,
+       "maxrss_kb": 26692
+      },
+      "filter": {
+       "user_s": 0.6719,
+       "sys_s": 1.375,
+       "maxrss_kb": 35684
+      },
+      "sink": {
+       "user_s": 0.5781,
+       "sys_s": 0.6562,
+       "maxrss_kb": 17036
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 9.9785,
+     "fps": 30.06,
+     "p50_us": 11094.0,
+     "p99_us": 32318.4,
+     "max_us": 37337.9,
+     "cpu_ms_per_frame": 16.354,
+     "cores": 0.492,
+     "stages": {
+      "src": {
+       "user_s": 0.25,
+       "sys_s": 0.9219,
+       "maxrss_kb": 26676
+      },
+      "filter": {
+       "user_s": 0.8594,
+       "sys_s": 1.625,
+       "maxrss_kb": 35112
+      },
+      "sink": {
+       "user_s": 0.7812,
+       "sys_s": 0.4688,
+       "maxrss_kb": 17084
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 9.9772,
+     "fps": 30.07,
+     "p50_us": 10635.2,
+     "p99_us": 16046.9,
+     "max_us": 22488.2,
+     "cpu_ms_per_frame": 15.625,
+     "cores": 0.47,
+     "stages": {
+      "src": {
+       "user_s": 0.3906,
+       "sys_s": 0.9219,
+       "maxrss_kb": 26684
+      },
+      "filter": {
+       "user_s": 0.6875,
+       "sys_s": 1.4531,
+       "maxrss_kb": 35256
+      },
+      "sink": {
+       "user_s": 0.7969,
+       "sys_s": 0.4375,
+       "maxrss_kb": 17028
+      }
+     }
+    }
+   ]
+  },
+  {
+   "path": "grpc-stream",
+   "copies_per_link": ">=4 (buf->message, encode->frame, user->kernel->user, decode)",
+   "fps_target": "max",
+   "status": "ok",
+   "median": {
+    "fps": 192.92,
+    "p50_us": 101264.6,
+    "p99_us": 126680.2,
+    "cpu_ms_per_frame": 19.062,
+    "cores": 3.749
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 1.555,
+     "fps": 192.92,
+     "p50_us": 113759.0,
+     "p99_us": 126680.2,
+     "max_us": 126892.0,
+     "cpu_ms_per_frame": 19.062,
+     "cores": 3.678,
+     "stages": {
+      "src": {
+       "user_s": 0.2656,
+       "sys_s": 1.2188,
+       "maxrss_kb": 68988
+      },
+      "filter": {
+       "user_s": 0.8906,
+       "sys_s": 1.9531,
+       "maxrss_kb": 105488
+      },
+      "sink": {
+       "user_s": 0.8125,
+       "sys_s": 0.5781,
+       "maxrss_kb": 48824
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 1.5711,
+     "fps": 190.95,
+     "p50_us": 101264.6,
+     "p99_us": 136559.3,
+     "max_us": 139507.5,
+     "cpu_ms_per_frame": 19.635,
+     "cores": 3.749,
+     "stages": {
+      "src": {
+       "user_s": 0.3281,
+       "sys_s": 1.1094,
+       "maxrss_kb": 68996
+      },
+      "filter": {
+       "user_s": 1.0156,
+       "sys_s": 1.9062,
+       "maxrss_kb": 103888
+      },
+      "sink": {
+       "user_s": 0.8125,
+       "sys_s": 0.7188,
+       "maxrss_kb": 50876
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 1.503,
+     "fps": 199.6,
+     "p50_us": 85454.6,
+     "p99_us": 108571.3,
+     "max_us": 112832.7,
+     "cpu_ms_per_frame": 18.906,
+     "cores": 3.774,
+     "stages": {
+      "src": {
+       "user_s": 0.4688,
+       "sys_s": 1.1562,
+       "maxrss_kb": 68996
+      },
+      "filter": {
+       "user_s": 0.8906,
+       "sys_s": 1.6719,
+       "maxrss_kb": 103524
+      },
+      "sink": {
+       "user_s": 0.7969,
+       "sys_s": 0.6875,
+       "maxrss_kb": 46972
+      }
+     }
+    }
+   ]
+  },
+  {
+   "path": "grpc-stream",
+   "copies_per_link": ">=4 (buf->message, encode->frame, user->kernel->user, decode)",
+   "fps_target": "30",
+   "status": "ok",
+   "median": {
+    "fps": 30.07,
+    "p50_us": 7741.4,
+    "p99_us": 19010.4,
+    "cpu_ms_per_frame": 12.5,
+    "cores": 0.375
+   },
+   "runs": [
+    {
+     "frames": 300,
+     "secs": 9.9929,
+     "fps": 30.02,
+     "p50_us": 7741.4,
+     "p99_us": 18771.3,
+     "max_us": 26418.5,
+     "cpu_ms_per_frame": 12.5,
+     "cores": 0.375,
+     "stages": {
+      "src": {
+       "user_s": 0.25,
+       "sys_s": 0.7656,
+       "maxrss_kb": 26408
+      },
+      "filter": {
+       "user_s": 0.5156,
+       "sys_s": 1.1094,
+       "maxrss_kb": 34564
+      },
+      "sink": {
+       "user_s": 0.75,
+       "sys_s": 0.3594,
+       "maxrss_kb": 16828
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 9.9769,
+     "fps": 30.07,
+     "p50_us": 7654.3,
+     "p99_us": 19010.4,
+     "max_us": 25043.7,
+     "cpu_ms_per_frame": 12.396,
+     "cores": 0.373,
+     "stages": {
+      "src": {
+       "user_s": 0.3438,
+       "sys_s": 0.5938,
+       "maxrss_kb": 26408
+      },
+      "filter": {
+       "user_s": 0.625,
+       "sys_s": 1.1094,
+       "maxrss_kb": 34672
+      },
+      "sink": {
+       "user_s": 0.7344,
+       "sys_s": 0.3125,
+       "maxrss_kb": 16860
+      }
+     }
+    },
+    {
+     "frames": 300,
+     "secs": 9.9757,
+     "fps": 30.07,
+     "p50_us": 7782.6,
+     "p99_us": 21263.6,
+     "max_us": 26429.2,
+     "cpu_ms_per_frame": 12.969,
+     "cores": 0.39,
+     "stages": {
+      "src": {
+       "user_s": 0.3281,
+       "sys_s": 0.7812,
+       "maxrss_kb": 26408
+      },
+      "filter": {
+       "user_s": 0.4844,
+       "sys_s": 1.125,
+       "maxrss_kb": 35592
+      },
+      "sink": {
+       "user_s": 0.7344,
+       "sys_s": 0.4375,
+       "maxrss_kb": 16840
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47745316275"
+}
