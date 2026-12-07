@@ -17,14 +17,14 @@ and work in that folder.
 
 <!-- install-check all -->
 ```sh
-sha256sum -c --ignore-missing SHA256SUMS-linux-*
+sha256sum -c --ignore-missing SHA256SUMS-linux-$(uname -m)
 ```
 
 If you already run a trusted `serveslotd` and have the release public key
 (`packaging/release-keys/`), also check the signature:
 
 ```sh
-serveslotd verify-sums SHA256SUMS-linux-x86_64 --trust <folder with the release .pub>
+serveslotd verify-sums SHA256SUMS-linux-$(uname -m) --trust <folder with the release .pub>
 ```
 
 ## 2. Install
