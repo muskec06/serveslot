@@ -4,7 +4,7 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** kullanıcı kararı bekleniyor: Faz 5 yönü ve v0.1.0 yayını (Faz 4 kapısı geçti).
+**Sıradaki adım:** faz-5/01 Yükseltme yolu.
 **Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-07 faz-4 faz sonu](reports/2026-12-07-faz-4-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056)
@@ -17,25 +17,19 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | 1 | Linux sunucu ve masaüstü ürünü | 14 | tamam |
 | 2 | macOS | 12 | tamam |
 | 3 | Windows | 16 | tamam |
-| 4 | Yayın hazırlığı | 9 | aktif |
+| 4 | Yayın hazırlığı (Linux; macOS/Windows paketleri ertelendi) | 10 | tamam |
+| 5 | Linux üretim sağlamlığı | 6 | aktif |
 
-## Faz 4
+## Faz 5
 
 | Adım | Durum | Commit |
 | --- | --- | --- |
-| [01-surum-politikasi](steps/faz-4/01-surum-politikasi.md) | tamam | (20571ed) |
-| [02-bagimlilik-lisans-denetimi](steps/faz-4/02-bagimlilik-lisans-denetimi.md) | tamam | (184c1d0) |
-| [03a-linux-paketleri-deb](steps/faz-4/03a-linux-paketleri-deb.md) | tamam | (2ef675e) |
-| [03b-linux-paketleri-rpm-arm](steps/faz-4/03b-linux-paketleri-rpm-arm.md) | tamam | (0f97ca7) |
-| [04-macos-paketi](steps/faz-4/04-macos-paketi.md) | ertelendi (D-055) | |
-| [05-windows-paketi](steps/faz-4/05-windows-paketi.md) | ertelendi (D-055) | |
-| [06-yayin-hatti](steps/faz-4/06-yayin-hatti.md) | tamam | (54cd680) |
-| [07-kurulum-belgeleri](steps/faz-4/07-kurulum-belgeleri.md) | tamam | (c2952eb) |
-| [08a-faz4-kapisi](steps/faz-4/08a-faz4-kapisi.md) | tamam | (2c5dc4f) |
-| [08b-faz4-kapanis](steps/faz-4/08b-faz4-kapanis.md) | tamam | (56b669e) |
-
-Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
-
+| [01-yukseltme-yolu](steps/faz-5/01-yukseltme-yolu.md) | bekliyor | |
+| [02-dayaniklilik](steps/faz-5/02-dayaniklilik.md) | bekliyor | |
+| [03-gozlemlenebilirlik](steps/faz-5/03-gozlemlenebilirlik.md) | bekliyor | |
+| [04-fuzz](steps/faz-5/04-fuzz.md) | bekliyor | |
+| [05-guvenlik-gozden-gecirme](steps/faz-5/05-guvenlik-gozden-gecirme.md) | bekliyor | |
+| [06-faz5-kapisi](steps/faz-5/06-faz5-kapisi.md) | bekliyor | |
 ## Kullanıcıdan beklenen
 - Kararlar devredildi (2026-12-04). Repo public, lisans çift: AGPL-3.0-only + ticari (D-047); ticari sözleşme metni, CLA ve marka tescili kullanıcıda.
 

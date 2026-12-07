@@ -35,4 +35,4 @@ Kaynak: results/2026-12-07-{x86,arm64}-gate-faz4.json, results/2026-12-07-x86-ga
 - Faz 2–3 kapıları (macOS, Windows) bu fazda yeniden koşulmadı; kod değişikliği Linux paketleme ve CLI ile sınırlı.
 
 ## Sıradaki
-- Kullanıcıdan beklenen: v0.1.0'ı yayınlamak (taslağı yayınla + etiket); yayın anahtarı; Faz 5'in yönü (devam / yön değiştir / dur).
+- Kullanıcı kararı (sonradan): Faz 5 = Linux üretim sağlamlığı; v0.1.0 şimdilik yayınlanmaz (D-057).
