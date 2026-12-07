@@ -86,7 +86,7 @@ every record and reports the tags the relays wrote). Run from the
 repository root after `cargo build --release`, with `target/release` on
 `PATH`. As root, plugins run as `nobody`, hence the `chmod`s.
 
-<!-- doc-check expect="records": 200, "lost": 0, .*"bad": 0, "tags": "c1b2 -->
+<!-- doc-check os=unix expect="records": 200, "lost": 0, .*"bad": 0, "tags": "c1b2 -->
 ```sh
 SDK=sdk
 STAGE=$(command -v serveslot-stage)

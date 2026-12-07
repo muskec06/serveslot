@@ -11,10 +11,15 @@ on:
         description: skip the long comparisons (IPC, fan-out, Wasm, media)
         type: boolean
         default: false
+      gate:
+        description: run only the phase-3 gate (scripts/gate_faz3.py)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   build:
+    if: ${{ !inputs.gate }}
     runs-on: windows-2025
     timeout-minutes: 90
     steps:
@@ -111,3 +116,23 @@ jobs:
             win-medya*.json
             win-idle.json
             win-docker.json
+  # Phase 3 gate (faz-3/08): scripts/gate_faz3.py, manual runs only.
+  gate:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.gate }}
+    runs-on: windows-2025
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add wasm32-unknown-unknown
+      - name: Gate
+        shell: bash
+        run: python scripts/gate_faz3.py --out x86-gate-faz3.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-gate
+          path: x86-gate-faz3.json

@@ -141,6 +141,13 @@ to `serveslotd run`). As an administrator:
     sc.exe failure serveslotd reset= 60 actions= restart/1000/restart/1000/restart/1000
     sc.exe start serveslotd
 
+To see what this machine can enforce:
+
+<!-- doc-check os=windows expect="appcontainer": true -->
+```sh
+serveslotd features
+```
+
 - The failure actions restart serveslotd when it dies; `sc.exe stop
   serveslotd` stops its plugins first. Each plugin is in a job object that
   ends with the serveslotd process, so a killed serveslotd leaves no

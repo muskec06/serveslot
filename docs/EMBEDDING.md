@@ -51,7 +51,7 @@ the error on the calling thread. Events come as a `serveslot_event`
 `examples/embedding/app.c` starts a host, sends frames to a filter plugin
 and prints what comes back and the plugin events:
 
-<!-- doc-check expect=sent 200 received [1-9][0-9]* -->
+<!-- doc-check os=unix expect=sent 200 received [1-9][0-9]* -->
 ```sh
 mkdir -p slots/relay && chmod 755 . slots
 printf 'name = "relay"\nversion = "1"\nexec = "%s"\nargs = ["app/frames", "fx/out", "0"]\n\n[[subscribe]]\ntopic = "app/frames"\nrecord_size = 64\n\n[[publish]]\ntopic = "fx/out"\nrecord_size = 64\n' \

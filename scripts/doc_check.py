@@ -5,6 +5,8 @@ clean copy of the repository (faz-1/09).
 A block is checked when the line before its ```sh fence is
     <!-- doc-check -->               the block must exit 0
     <!-- doc-check expect=REGEX -->  ... and its output must match REGEX
+    <!-- doc-check os=unix ... -->   only on Linux/macOS (os=windows: only on
+                                     Windows, run by Git Bash; faz-3/08)
 The committed tree (HEAD) is cloned to a temp folder and built with
 `cargo build --release` (reusing this checkout's target/ as cache unless
 --fresh). Each block runs with `bash -e` in its own scratch folder holding
@@ -23,7 +25,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ["README.md", "docs/PLUGINS.md", "docs/EMBEDDING.md", "docs/SERVER.md", "docs/BENCHMARKS.md"]
-MARK = re.compile(r"^<!-- doc-check(?: expect=(.*?))? -->$")
+MARK = re.compile(r"^<!-- doc-check(?: os=(unix|windows))?(?: expect=(.*?))? -->$")
+WIN = sys.platform == "win32"
 TIMEOUT = 180
 
 
@@ -33,12 +36,40 @@ def blocks(path):
         m = MARK.match(line.strip())
         if not m or i + 1 >= len(lines) or lines[i + 1].strip() != "```sh":
             continue
+        if m.group(1) and m.group(1) != ("windows" if WIN else "unix"):
+            continue
         body = []
         for l in lines[i + 2:]:
             if l.strip() == "```":
                 break
             body.append(l)
-        yield i + 1, m.group(1), "\n".join(body) + "\n"
+        yield i + 1, m.group(2), "\n".join(body) + "\n"
+
+
+def link(dst, src):
+    """dst -> src; Windows: a junction for folders (no symlink right needed)."""
+    if WIN and src.is_dir():
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(dst), str(src)], check=True, stdout=subprocess.DEVNULL)
+    elif WIN:
+        import shutil
+        shutil.copy(src, dst)
+    else:
+        dst.symlink_to(src)
+
+
+def bash():
+    git = Path(r"C:\Program Files\Git\bin\bash.exe")
+    return str(git) if WIN and git.exists() else "bash"
+
+
+def kill(p):
+    try:
+        if WIN:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
+        else:
+            os.killpg(p.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
 
 
 def main():
@@ -54,7 +85,7 @@ def main():
         env = dict(os.environ, CARGO_TARGET_DIR=str(target))
         print("building the clone (release)...", flush=True)
         subprocess.run(["cargo", "build", "--release", "-q", "--workspace"], cwd=clone, env=env, check=True)
-        env["PATH"] = f"{target / 'release'}:{env['PATH']}"
+        env["PATH"] = f"{target / 'release'}{os.pathsep}{env['PATH']}"
         for k in ("NOTIFY_SOCKET", "JOURNAL_STREAM"):
             env.pop(k, None)
         failed = 0
@@ -66,21 +97,18 @@ def main():
                 work.mkdir()
                 os.chmod(work, 0o755)
                 for name in ("crates", "examples", "scripts", "sdk", "Cargo.toml", "Cargo.lock"):
-                    (work / name).symlink_to(clone / name)
-                (work / "target").symlink_to(target)
-                p = subprocess.Popen(["bash", "-e", "-c", body + "\nkill $(jobs -p) 2>/dev/null || true\n"],
+                    link(work / name, clone / name)
+                link(work / "target", target)
+                p = subprocess.Popen([bash(), "-e", "-c", body + "\nkill $(jobs -p) 2>/dev/null || true\n"],
                                      cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                     text=True, start_new_session=True)
+                                     text=True, start_new_session=not WIN)
                 try:
                     out, _ = p.communicate(timeout=TIMEOUT)
                 except subprocess.TimeoutExpired:
-                    os.killpg(p.pid, signal.SIGKILL)
+                    kill(p)
                     out, _ = p.communicate()
                     out += f"\n(timed out after {TIMEOUT} s)"
-                try:
-                    os.killpg(p.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
+                kill(p)
                 ok = p.returncode == 0 and (expect is None or re.search(expect, out))
                 print(f"  {'ok  ' if ok else 'FAIL'}  {f}:{line}")
                 if not ok:
