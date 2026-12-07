@@ -9,7 +9,7 @@ Faz 4 (yayın hazırlığı) Linux için tamam. Kullanıcı kararıyla macOS ve 
 | 06-yayin-hatti | 54cd680 | release.yml: tekrar üretilebilir paketler, 10 kurulum sınaması, taslak Release |
 | 07-kurulum-belgeleri | c2952eb | docs/INSTALL.md CI'da yazıldığı gibi koşar; README Linux hızlı başlangıç |
 | 08a-faz4-kapisi | 2c5dc4f | gate_faz4.py: taslaktan kurulan ürün, systemd'li koşucuda |
-| 08b-faz4-kapanis | bu commit | Faz 0–1 kapıları yeniden; bu rapor |
+| 08b-faz4-kapanis | 56b669e | Faz 0–1 kapıları yeniden; bu rapor |
 
 ## Ölçümler
 | Metrik | Değer | Önceki | Hedef |

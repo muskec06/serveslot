@@ -32,7 +32,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [06-yayin-hatti](steps/faz-4/06-yayin-hatti.md) | tamam | (54cd680) |
 | [07-kurulum-belgeleri](steps/faz-4/07-kurulum-belgeleri.md) | tamam | (c2952eb) |
 | [08a-faz4-kapisi](steps/faz-4/08a-faz4-kapisi.md) | tamam | (2c5dc4f) |
-| [08b-faz4-kapanis](steps/faz-4/08b-faz4-kapanis.md) | tamam | |
+| [08b-faz4-kapanis](steps/faz-4/08b-faz4-kapanis.md) | tamam | (56b669e) |
 
 Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
@@ -45,7 +45,7 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Devir notları (son 3)
 
-### faz-4/08b-faz4-kapanis — tamam (HASH)
+### faz-4/08b-faz4-kapanis — tamam (56b669e)
 - Ne var: Faz 0 (6/6) ve Faz 1 (9/9) kapıları bu sürümle yeniden geçti; faz sonu raporu
 - Sonraki adımın kullanacağı: Faz 5 tanımlı değil; kullanıcı kararı
 - Çalıştır: `sudo python3 scripts/gate_faz0.py`, `sudo python3 scripts/gate_faz1.py`
