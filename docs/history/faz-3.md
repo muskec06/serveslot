@@ -103,3 +103,11 @@
 - Ölçüm: EPYC 7763 4 vCPU Server 2025: kayıpsız konu 1 MiB 41482 MB/s / AF_UNIX 7368 (5,6×), 4 MiB 17297 / 8240 (2,1×), 64 KiB 1,7×; CPU/GB 34 %–4× az; gRPC'ye 19–47× (run 47691435223, results/2026-12-06-x86-win-ipc{,-buf}.json)
 - Karar: D-043; 07 → 07a/07b bölündü
 - Açık: 1 kopyalı halka 4 MiB'de AF_UNIX düzeyinde (7856/8240); servis denetiminde v3 geri alma beklemesi 30→60 s (SCM zinciri uzun sürdü, geri alma doğru)
+
+### faz-3/07b-windows-dagitim-wasm — tamam (8c30c17)
+- Ne var: fanout.rs Windows'ta (AF_UNIX, TCP üzerinden gRPC, olaylı halka; `ring_setup`/`lossless_setup`/`publisher`/`subscriber`), yeni `ring-lossless` dağıtım yolu (K imleç, üretici `joins` ≥ K bekler; tüm platformlar); wasm komutu Windows'ta (süreç satırı `serveslot-process-lossless`); CI adımı "Fan-out and Wasm"
+- Sonraki adımın kullanacağı: pipeline/plugin hâlâ `#[cfg(unix)]` (main.rs `other_cmd`); 07a Setup/Listener düzeni
+- Çalıştır: Actions "windows"
+- Ölçüm: dağıtım 1 MB K=4: kayıpsız konu 34214 MB/s / AF_UNIX 9900 (3,5×, CPU/GB %27), gRPC 2256 (run 47698831699, EPYC 9V74); Wasm: target-cpu=native wasmtime'dan 1,8–4,4× hızlı, taban derleme denk (run 47702022004, EPYC 9V45) (results/2026-12-06-x86-win-{dagitim,dagitim-buf,wasm}.json)
+- Karar: D-044; 07b → 07b/07c bölündü
+- Açık: servis denetimi v3 geri alma: ilk "runtime 2" pid'i sorguda ölü çıkıyor (geri alma doğru); denetim artık canlı v2 bekler ve tüm v2 başlangıçlarını kaydeder (`rt_v2_starts_after_v3`) — kısa ömürlü v2'nin nedeni 07c'de incelenecek; dağıtımda K=2 düşüşü açıklanmadı
