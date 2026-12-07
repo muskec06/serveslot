@@ -19,12 +19,17 @@ on:
       tag:
         description: "Tag name for the draft release, e.g. v0.1.0-rc.1 (no git tag is created)"
         required: true
+      gate_only:
+        description: "Only run the phase-4 gate against the existing draft"
+        type: boolean
+        default: false
 permissions:
   contents: read
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
 jobs:
   package:
+    if: ${{ !inputs.gate_only }}
     strategy:
       fail-fast: false
       matrix:
@@ -144,3 +149,47 @@ jobs:
           pre=; case "$TAG" in *-*) pre=--prerelease ;; esac
           gh release create "$TAG" --draft $pre --target "$GITHUB_SHA" --title "Serveslot $TAG" --notes-file notes.md pkg/*/dist/*
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | \"draft=\(.draft) assets=\(.assets | length) \(.html_url)\"" | tee -a "$GITHUB_STEP_SUMMARY"
+  gate:
+    # Phase-4 gate (scripts/gate_faz4.py) on the runner itself, which boots
+    # systemd: the draft's packages installed as a user would.
+    needs: draft
+    if: ${{ always() && (needs.draft.result == 'success' || inputs.gate_only) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04, tag: x86 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm, tag: arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p pkg
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\" and .draft) | .id")
+          [ -n "$id" ] || { echo "::error::no draft release $TAG"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets?per_page=100" --jq '.[] | "\(.id) \(.name)"' |
+            while read -r aid name; do
+              gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$aid" > "pkg/$name"
+            done
+          ls -l pkg
+      - name: Rust plugin for the gate (serveslot-stage)
+        run: |
+          command -v cargo || { curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; }
+          . "$HOME/.cargo/env" 2>/dev/null || true
+          cargo build --release --locked -p serveslot-stage
+      - name: Gate
+        run: |
+          . "$HOME/.cargo/env" 2>/dev/null || true
+          python3 scripts/gate_faz4.py --pkg pkg --stage target/release/serveslot-stage --tag "$TAG" \
+            --out gate-${{ matrix.tag }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-faz4-${{ matrix.arch }}
+          path: gate-*.json

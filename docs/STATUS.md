@@ -4,7 +4,7 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-4/08 Faz 4 kapısı (Linux).
+**Sıradaki adım:** faz-4/08a Faz 4 kapısı (Linux).
 **Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-07 faz-4 ara](reports/2026-12-07-faz-4-ara.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049)
@@ -31,7 +31,8 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [05-windows-paketi](steps/faz-4/05-windows-paketi.md) | ertelendi (D-055) | |
 | [06-yayin-hatti](steps/faz-4/06-yayin-hatti.md) | tamam | (54cd680) |
 | [07-kurulum-belgeleri](steps/faz-4/07-kurulum-belgeleri.md) | tamam | (c2952eb) |
-| [08-faz4-kapisi](steps/faz-4/08-faz4-kapisi.md) | bekliyor | |
+| [08a-faz4-kapisi](steps/faz-4/08a-faz4-kapisi.md) | yarım | |
+| [08b-faz4-kapanis](steps/faz-4/08b-faz4-kapanis.md) | bekliyor | |
 
 Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
