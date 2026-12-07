@@ -71,13 +71,15 @@ def programs(names):
 
 
 def running_under(folder):
-    """True if a process runs an executable from inside folder."""
-    for e in Path("/proc").glob("[0-9]*/exe"):
+    """True if a process was started from an executable inside folder
+    (argv[0]; /proc/<pid>/exe of a plugin user's process is not readable)."""
+    for c in Path("/proc").glob("[0-9]*/cmdline"):
         try:
-            if str(e.resolve()).startswith(str(folder) + "/"):
-                return True
+            argv0 = c.read_bytes().split(b"\0")[0].decode(errors="replace")
         except OSError:
             continue
+        if argv0.startswith(str(folder) + "/"):
+            return True
     return False
 
 
@@ -244,6 +246,7 @@ def c_signed(stage, info):
     # A first install is not a switch: no update.json yet, the plugin just starts.
     ok1 = wait(lambda: sh(f"ls {SLOTS}/pkg/current/", root=True)[0] == 0 and running_under(SLOTS / "pkg"), 20)
     info["install_v1"] = out1
+    info["v1_running"] = ok1
     rc2, out2 = sh(f"serveslotd install {files['2']}", root=True)
     rolled = wait(lambda: "rolled_back" in update(), 30)
     info["install_v2"] = out2
