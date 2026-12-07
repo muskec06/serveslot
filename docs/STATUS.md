@@ -4,7 +4,7 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-4/03 Linux paketleri.
+**Sıradaki adım:** faz-4/03a Linux paketleri: tar.gz ve deb.
 **Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-07 faz-3 faz sonu](reports/2026-12-07-faz-3-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049)
@@ -17,7 +17,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | 1 | Linux sunucu ve masaüstü ürünü | 14 | tamam |
 | 2 | macOS | 12 | tamam |
 | 3 | Windows | 16 | tamam |
-| 4 | Yayın hazırlığı | 8 | aktif |
+| 4 | Yayın hazırlığı | 9 | aktif |
 
 ## Faz 4
 
@@ -25,7 +25,8 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | --- | --- | --- |
 | [01-surum-politikasi](steps/faz-4/01-surum-politikasi.md) | tamam | (20571ed) |
 | [02-bagimlilik-lisans-denetimi](steps/faz-4/02-bagimlilik-lisans-denetimi.md) | tamam | (184c1d0) |
-| [03-linux-paketleri](steps/faz-4/03-linux-paketleri.md) | bekliyor | |
+| [03a-linux-paketleri-deb](steps/faz-4/03a-linux-paketleri-deb.md) | yarım | |
+| [03b-linux-paketleri-rpm-arm](steps/faz-4/03b-linux-paketleri-rpm-arm.md) | bekliyor | |
 | [04-macos-paketi](steps/faz-4/04-macos-paketi.md) | bekliyor | |
 | [05-windows-paketi](steps/faz-4/05-windows-paketi.md) | bekliyor | |
 | [06-yayin-hatti](steps/faz-4/06-yayin-hatti.md) | bekliyor | |

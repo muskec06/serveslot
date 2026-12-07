@@ -39,3 +39,41 @@ jobs:
         with:
           name: license-audit
           path: audit.json
+  # faz-4/03a: .tar.gz and .deb built on debian:12 (glibc 2.36, D-053),
+  # installed, run and removed on clean containers.
+  package:
+    runs-on: ubuntu-24.04
+    container: debian:12
+    timeout-minutes: 40
+    steps:
+      - name: Build tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq curl ca-certificates build-essential git
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+      - uses: actions/checkout@v4
+      - name: Package
+        run: |
+          . "$HOME/.cargo/env"
+          bash scripts/package_linux.sh --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages-x86_64
+          path: dist/
+  package-check:
+    needs: package
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:12", "debian:13", "ubuntu:24.04"]
+    container: ${{ matrix.image }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-packages-x86_64
+          path: dist
+      - name: Install, run a plugin, remove
+        run: sh scripts/linux_package_check.sh dist/serveslot_*_amd64.deb
