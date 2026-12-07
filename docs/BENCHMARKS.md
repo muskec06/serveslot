@@ -399,6 +399,30 @@ EPYC 7763's clock. GetProcessTimes shows 0–1.6 ms/s, because it counts
 in 15.6 ms ticks. Cycles come from QueryProcessCycleTime. File:
 `results/2026-12-07-x86-win-uyandirma.json`.
 
+With the spin before blocking (D-048, run 47808861231, EPYC 7763): core
+ring 1.10 M cycles/s, lossless topic 1.09 M, wake-up 30–40 µs
+(`results/2026-12-07-x86-win-uyandirma-spin.json`). A thread whose last
+wait timed out blocks at once, so an idle topic costs no more than before.
+
+### 64 KiB records and the wait spin on Windows
+
+Before the spin, the waiting side slept in the kernel for nearly every
+record. On EPYC 9V74 runners that held all three rings to 5.2–6.2 GB/s at
+64 KiB, below AF_UNIX (6.8–11.0 GB/s): the phase-3 gate failed there
+(run 47787542016). The 2 ms slice was not the cause: timeouts were ~0.
+Eight runners per run, two rounds each, 4 MiB socket buffers, 64 KiB
+(run 47805599473, `results/2026-12-07-x86-win-64k-spin.json`):
+
+| CPU | AF_UNIX | lossless topic, no spin | lossless topic, 1000 checks |
+| --- | --- | --- | --- |
+| EPYC 9V74 | 6.8–11.3 GB/s | 5.5 GB/s | 29.4–37.1 GB/s |
+| EPYC 7763 | 9.1–11.0 GB/s | 12.5–16.7 GB/s | 19.8–31.5 GB/s |
+| EPYC 9V45 | 18.9–21.4 GB/s | 43.8–55.5 GB/s | 37.1–61.1 GB/s |
+| Xeon 8573C | 7.0–8.2 GB/s | 15.6–15.8 GB/s | 20.6–24.4 GB/s |
+
+4000 checks were not better than 1000. AF_UNIX does not use the spin:
+it is the SDK's own wait, part of the product.
+
 Docker on the runner serves only Windows containers (server
 windows/amd64 29.7.2, process isolation). `docker run --platform
 linux/amd64` fails: "no matching manifest". A Linux container cannot
