@@ -350,16 +350,26 @@ pub fn wait_stats() -> [u64; 3] {
     WAITS.each_ref().map(|c| c.load(Ordering::Relaxed))
 }
 
-/// Spins before blocking: `SERVESLOT_WAIT_SPIN` checks of the word
-/// (default 0, faz-3/08a experiment).
+/// Checks of the word before blocking: a wake-up through the kernel costs
+/// up to a few times the record on some hosts (EPYC 9V74: 64 KiB records
+/// 5.5 GB/s without, 29-37 GB/s with 1000; faz-3/08a, D-048).
+/// `SERVESLOT_WAIT_SPIN` overrides it (0: never spin).
+const DEFAULT_SPIN: u32 = 1000;
+
 fn spin_budget() -> u32 {
     static N: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
     *N.get_or_init(|| {
         std::env::var("SERVESLOT_WAIT_SPIN")
             .ok()
             .and_then(|v| v.parse().ok())
-            .unwrap_or(0)
+            .unwrap_or(DEFAULT_SPIN)
     })
+}
+
+thread_local! {
+    /// The last wait of this thread ran out its slice: the topic is idle,
+    /// so the next wait blocks at once instead of spinning every slice.
+    static IDLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Blocks while `word` holds `expected`, at most `timeout` (no limit with
@@ -370,11 +380,13 @@ pub fn wait(word: &AtomicU32, expected: u32, timeout: Option<Duration>) {
         return poll(word, expected, timeout);
     };
     WAITS[0].fetch_add(1, Ordering::Relaxed);
-    for _ in 0..spin_budget() {
-        if word.load(Ordering::Acquire) != expected {
-            return;
+    if !IDLE.get() {
+        for _ in 0..spin_budget() {
+            if word.load(Ordering::Acquire) != expected {
+                return;
+            }
+            std::hint::spin_loop();
         }
-        std::hint::spin_loop();
     }
     let h = ev.as_raw_handle() as HANDLE;
     // Clear an old wake first, then look: a wake after this point leaves
@@ -387,9 +399,12 @@ pub fn wait(word: &AtomicU32, expected: u32, timeout: Option<Duration>) {
     WAITS[1].fetch_add(1, Ordering::Relaxed);
     let slice = timeout.map_or(WAIT_SLICE, |t| t.min(WAIT_SLICE));
     // SAFETY: as above.
-    if unsafe { WaitForSingleObject(h, slice.as_millis().max(1) as u32) } == WAIT_TIMEOUT {
+    let timed_out =
+        unsafe { WaitForSingleObject(h, slice.as_millis().max(1) as u32) } == WAIT_TIMEOUT;
+    if timed_out {
         WAITS[2].fetch_add(1, Ordering::Relaxed);
     }
+    IDLE.set(timed_out);
 }
 
 /// Wakes every process waiting on `word` (through its event).
