@@ -28,9 +28,8 @@ use windows_sys::Win32::System::Pipes::{
     PIPE_TYPE_BYTE, PIPE_WAIT,
 };
 use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
-use windows_sys::Win32::System::Threading::{
-    GetCurrentProcess, GetProcessTimes, QueryProcessCycleTime,
-};
+use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+use windows_sys::Win32::System::WindowsProgramming::QueryProcessCycleTime;
 
 use super::{sockbuf, Usage};
 use serveslot_proto::os::OwnedFd;

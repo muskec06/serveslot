@@ -33,7 +33,7 @@ rustix = { version = "1.1.6", features = ["fs", "net", "pipe", "thread", "time"]
 
 [target.'cfg(windows)'.dependencies]
 # Already in the tree via serveslot-core / -proto.
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_Performance", "Win32_System_Pipes", "Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_Networking_WinSock"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_Performance", "Win32_System_Pipes", "Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_Networking_WinSock"] }
 
 [build-dependencies]
 tonic-build = "0.14"
