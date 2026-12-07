@@ -1,18 +1,20 @@
 {
- "step": "faz-4/03a",
+ "step": "faz-4/03a, faz-4/03b",
  "date": "2026-12-07",
- "machine": "GitHub Actions ubuntu-latest x86_64, container debian:12 (build)",
- "ci_run": "https://github.com/muskec06/serveslot/actions/runs/47841079247",
- "packages": {
-  "serveslot_0.1.0_amd64.deb": 801880,
-  "serveslot-0.1.0-linux-x86_64.tar.gz": 1115985
+ "machine": "GitHub Actions ubuntu-24.04 (x86_64) and ubuntu-24.04-arm (aarch64), build container debian:12",
+ "ci_runs": {
+  "03a": "https://github.com/muskec06/serveslot/actions/runs/47841079247",
+  "03b": "https://github.com/muskec06/serveslot/actions/runs/47847668673"
  },
+ "packages_bytes": {
+  "x86_64": {"deb": 807860, "rpm": 1124811, "tar.gz": 1122739},
+  "aarch64": {"deb": 680720, "rpm": 1040874, "tar.gz": 1035444}
+ },
+ "checksums": "SHA256SUMS-linux-<arch> signed with serveslotd sign-sums (CI throwaway key) and checked with verify-sums",
  "install_check": {
   "script": "scripts/linux_package_check.sh",
-  "checks": 11,
-  "debian:12": "pass",
-  "debian:13": "pass",
-  "ubuntu:24.04": "pass"
+  "x86_64": {"debian:12": "pass", "debian:13": "pass", "ubuntu:24.04": "pass", "fedora:42": "pass", "almalinux:10": "pass"},
+  "aarch64": {"debian:12": "pass", "debian:13": "pass", "ubuntu:24.04": "pass", "fedora:42": "pass", "almalinux:10": "pass"}
  },
- "not_measured": ["rpm", "aarch64", "signed SHA256SUMS (03b)"]
+ "not_measured": ["full test suite on Linux aarch64 (packages only)", "real systemd boot (containers have no systemd)"]
 }

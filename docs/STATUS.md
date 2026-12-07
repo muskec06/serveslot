@@ -4,7 +4,7 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-4/03b Linux paketleri: rpm, aarch64, imzalı özetler.
+**Sıradaki adım:** faz-4/04 macOS paketi.
 **Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-07 faz-3 faz sonu](reports/2026-12-07-faz-3-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049)
@@ -25,8 +25,8 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | --- | --- | --- |
 | [01-surum-politikasi](steps/faz-4/01-surum-politikasi.md) | tamam | (20571ed) |
 | [02-bagimlilik-lisans-denetimi](steps/faz-4/02-bagimlilik-lisans-denetimi.md) | tamam | (184c1d0) |
-| [03a-linux-paketleri-deb](steps/faz-4/03a-linux-paketleri-deb.md) | tamam | |
-| [03b-linux-paketleri-rpm-arm](steps/faz-4/03b-linux-paketleri-rpm-arm.md) | bekliyor | |
+| [03a-linux-paketleri-deb](steps/faz-4/03a-linux-paketleri-deb.md) | tamam | (2ef675e) |
+| [03b-linux-paketleri-rpm-arm](steps/faz-4/03b-linux-paketleri-rpm-arm.md) | tamam | (0f97ca7) |
 | [04-macos-paketi](steps/faz-4/04-macos-paketi.md) | bekliyor | |
 | [05-windows-paketi](steps/faz-4/05-windows-paketi.md) | bekliyor | |
 | [06-yayin-hatti](steps/faz-4/06-yayin-hatti.md) | bekliyor | |
@@ -44,6 +44,14 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Devir notları (son 3)
 
+### faz-4/03b-linux-paketleri-rpm-arm — tamam (0f97ca7)
+- Ne var: package_linux.sh `.rpm` (rpmbuild, /usr/lib64) ve `--sign`; core sign.rs `sign_release`/`verify_release`; serveslotd `sign-sums`/`verify-sums` (tests/release_sums.rs); linux.yml x86_64 + aarch64 (ubuntu-24.04-arm)
+- Sonraki adımın kullanacağı: `serveslotd sign-sums <SHA256SUMS> --sign <key>` → `<SHA256SUMS>.sig`; 04/05 aynı biçimi kullanır
+- Çalıştır: `bash scripts/package_linux.sh --sign k.key && serveslotd verify-sums dist/SHA256SUMS-linux-x86_64 --trust <dir>`
+- Ölçüm: x86_64 deb/rpm/tar.gz 0,81/1,12/1,12 MB, aarch64 0,68/1,04/1,04 MB; 2 mimari × 5 imajda (debian:12/13, ubuntu:24.04, fedora:42, almalinux:10) kur/çalıştır/kaldır yeşil (run 47847668673, results/2026-12-07-linux-paket.json)
+- Karar: D-054 (rpm yolları, sürüm-özeti imza alanı, CI geçici anahtar)
+- Açık: aarch64'te yalnız paket sınaması (test takımı x86_64); konteynerde systemd yok, birim gerçek açılışta sınanmadı
+
 ### faz-4/03a-linux-paketleri-deb — tamam (2ef675e)
 - Ne var: scripts/package_linux.sh (tar.gz + deb, postinst/prerm/postrm, SHA256SUMS), scripts/linux_package_check.sh (11 denetim), linux.yml `package` + `package-check`
 - Sonraki adımın kullanacağı: `bash scripts/package_linux.sh [--out dist] [--no-build]` → dist/serveslot_<v>_<debarch>.deb, serveslot-<v>-linux-<arch>.tar.gz
@@ -59,12 +67,4 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 - Ölçüm: 28 dış crate, izinsiz lisans 0, bilinen açık 0 (OSV, 2026-12-07; results/2026-12-07-lisans-denetimi.json)
 - Karar: D-052
 - Açık: ticari lisans metni ve CLA kullanıcıda (D-047)
-
-### faz-4/01-surum-politikasi — tamam (20571ed)
-- Ne var: Cargo.toml sürüm 0.1.0, rust-version 1.85; CHANGELOG.md; docs/VERSIONING.md (semver, protokol/C ABI/manifest/paket kuralları); C `SSP_VERSION`, Python `__version__`; crates/serveslot-sdk/tests/version.rs; .github/workflows/linux.yml (MSRV derleme)
-- Sonraki adımın kullanacağı: `serveslot_sdk::version()`; ürün crate'leri = proto, sdk, core, serveslotd, serveslot, stage (bench hariç)
-- Çalıştır: `cargo +1.85 build -p serveslotd` · Actions "linux"
-- Ölçüm: MSRV 1.85 (1.84 bağımlılık manifestini okuyamaz; 1.85 Linux, Windows, macOS hedeflerinde check yeşil, bu VM)
-- Karar: D-051
-- Açık: aarch64 Linux sınanmadı (CHANGELOG'da yazıyor; 03'te CI'a girecek)
 

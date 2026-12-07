@@ -30,7 +30,8 @@ they were measured on are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
   (`sdk/python/serveslot_plugin.py`); embedded mode for applications through
   the `serveslot` crate and its C ABI (`crates/serveslot/include/serveslot.h`).
 - Platforms: Linux (x86_64), macOS (Apple Silicon), Windows (x86_64). Linux on
-  aarch64 is not tested yet.
+  aarch64: packages are built and install-checked in CI; the test suite
+  runs on x86_64.
 - Linux packages: `.deb`, `.rpm` and `.tar.gz` for x86_64 and aarch64, with a
   systemd unit; `serveslotd sign-sums` / `verify-sums` sign and check a
   release's SHA256SUMS.
