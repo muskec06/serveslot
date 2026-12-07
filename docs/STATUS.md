@@ -24,7 +24,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | Adım | Durum | Commit |
 | --- | --- | --- |
 | [01-surum-politikasi](steps/faz-4/01-surum-politikasi.md) | tamam | (20571ed) |
-| [02-bagimlilik-lisans-denetimi](steps/faz-4/02-bagimlilik-lisans-denetimi.md) | tamam | (bu commit) |
+| [02-bagimlilik-lisans-denetimi](steps/faz-4/02-bagimlilik-lisans-denetimi.md) | tamam | (184c1d0) |
 | [03-linux-paketleri](steps/faz-4/03-linux-paketleri.md) | bekliyor | |
 | [04-macos-paketi](steps/faz-4/04-macos-paketi.md) | bekliyor | |
 | [05-windows-paketi](steps/faz-4/05-windows-paketi.md) | bekliyor | |
@@ -43,7 +43,7 @@ Durum değerleri: bekliyor · yarım · tamam · atlandı · ertelendi
 
 ## Devir notları (son 3)
 
-### faz-4/02-bagimlilik-lisans-denetimi — tamam (bu commit)
+### faz-4/02-bagimlilik-lisans-denetimi — tamam (184c1d0)
 - Ne var: scripts/license_audit.py (`cargo metadata` kapanışı, SPDX ifade denetimi, OSV querybatch, `--offline`); THIRD_PARTY_NOTICES.md; linux.yml `audit` işi
 - Sonraki adımın kullanacağı: paketlere THIRD_PARTY_NOTICES.md + LICENSE girer
 - Çalıştır: `python3 scripts/license_audit.py`
