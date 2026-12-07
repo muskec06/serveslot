@@ -1,0 +1,362 @@
+{
+ "gate": "faz-3",
+ "date": "2026-12-07",
+ "quick": false,
+ "verdict": "passed",
+ "machine": {
+  "arch": "AMD64",
+  "kernel": "2025Server",
+  "cpus": 4,
+  "cpu": "AMD EPYC 9V45 96-Core Processor",
+  "os": "Windows 10.0.26100"
+ },
+ "run": "https://github.com/muskec06/serveslot/actions/runs/47808864554",
+ "socket_buffers": "4194304",
+ "criteria": {
+  "1 C, Python and Rust plugins, C ABI": {
+   "status": "pass",
+   "tests": {
+    "serveslot-core/sdks": true,
+    "serveslot-stage/polyglot": true,
+    "serveslot/embedded": true
+   }
+  },
+  "2 crash isolation": {
+   "status": "pass",
+   "tests": {
+    "serveslotd/smoke": true,
+    "serveslot/embedded": true
+   },
+   "service": {
+    "taskkill plugin: only it restarts": true,
+    "taskkill serveslotd: the SCM restarts it": true,
+    "no plugin of the killed runtime left running": true,
+    "runtime log: crasher restarts reported": true
+   }
+  },
+  "3 AppContainer sandbox, cleanup, job limits": {
+   "status": "pass",
+   "tests": {
+    "serveslot-core/sandbox": true,
+    "serveslot-core/limits": true,
+    "serveslotd/package": true
+   }
+  },
+  "4 Windows service, packages, runtime self-update": {
+   "status": "pass",
+   "checks": {
+    "start: the SCM runs serveslotd": true,
+    "plugins running": true,
+    "event log: plugin lines under their name": true,
+    "runtime log: crasher restarts reported": true,
+    "taskkill plugin: only it restarts": true,
+    "service entry outside the SCM refused": true,
+    "taskkill serveslotd: the SCM restarts it": true,
+    "no plugin of the killed runtime left running": true,
+    "package: signed v1 installed and running": true,
+    "package: crashing v2 rolled back to v1": true,
+    "package: untrusted signer refused": true,
+    "sc stop stops serveslotd and its plugins": true,
+    "runtime: starts from its installed slot": true,
+    "runtime: v2 takes over, the SCM sees no restart": true,
+    "runtime: v3 failing its first start rolled back to v2": true,
+    "runtime: plugins running after rollback": true,
+    "runtime: sc stop ends launcher, runtime and plugins": true
+   }
+  },
+  "5 large records, lossless reads": {
+   "status": "pass",
+   "checks": {
+    "serveslot-stage/large four_mib_records_flow_under_serveslotd": true,
+    "serveslot-stage/large lossless_topic_at_full_speed_loses_nothing": true,
+    "1 MiB: lossless topic MB/s > AF_UNIX": true,
+    "4 MiB: lossless topic MB/s > AF_UNIX": true
+   },
+   "mb_s": {
+    "afunix-stream 1 MiB": 11667.3,
+    "ring-lossless 1 MiB": 47054.3,
+    "afunix-stream 4 MiB": 12391.5,
+    "ring-lossless 4 MiB": 25996.1
+   }
+  },
+  "6 media pipeline: SDK path and serveslotd vs AF_UNIX, pipe, gRPC": {
+   "status": "pass",
+   "rows": [
+    {
+     "ours": "ring-lossless",
+     "rival": "afunix-stream",
+     "cpu_ms_per_frame": [
+      2.083,
+      2.656
+     ],
+     "p50_us_30fps": [
+      1749.1,
+      2904.6
+     ],
+     "pass": true
+    },
+    {
+     "ours": "ring-lossless",
+     "rival": "named-pipe",
+     "cpu_ms_per_frame": [
+      2.083,
+      3.177
+     ],
+     "p50_us_30fps": [
+      1749.1,
+      3185.4
+     ],
+     "pass": true
+    },
+    {
+     "ours": "ring-lossless",
+     "rival": "grpc-unary",
+     "cpu_ms_per_frame": [
+      2.083,
+      18.75
+     ],
+     "p50_us_30fps": [
+      1749.1,
+      10464.7
+     ],
+     "pass": true
+    },
+    {
+     "ours": "ring-lossless",
+     "rival": "grpc-stream",
+     "cpu_ms_per_frame": [
+      2.083,
+      19.635
+     ],
+     "p50_us_30fps": [
+      1749.1,
+      7520.0
+     ],
+     "pass": true
+    },
+    {
+     "ours": "serveslotd-lossless",
+     "rival": "afunix-stream",
+     "cpu_ms_per_frame": [
+      2.409,
+      3.438
+     ],
+     "p50_us_30fps": [
+      1751.4,
+      2639.0
+     ],
+     "pass": true
+    }
+   ],
+   "note": "pairs are [ours, rival]; the SDK path is the one with the least CPU per frame at full speed; the serveslotd row compares with AF_UNIX of the same run"
+  },
+  "7 SDK ring vs AF_UNIX, TCP, named pipe, gRPC (>=64 KiB)": {
+   "status": "pass",
+   "rows": [
+    {
+     "size": 65536,
+     "rival": "afunix-stream",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 45276.5,
+     "rival_mb_s": 19500.7,
+     "speedup": 2.32,
+     "ring_cpu_s_per_gb": 0.0582,
+     "rival_cpu_s_per_gb": 0.1164,
+     "pass": true
+    },
+    {
+     "size": 65536,
+     "rival": "tcp-loopback",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 45276.5,
+     "rival_mb_s": 6948.9,
+     "speedup": 6.52,
+     "ring_cpu_s_per_gb": 0.0582,
+     "rival_cpu_s_per_gb": 0.2328,
+     "pass": true
+    },
+    {
+     "size": 65536,
+     "rival": "named-pipe",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 45276.5,
+     "rival_mb_s": 13344.0,
+     "speedup": 3.39,
+     "ring_cpu_s_per_gb": 0.0582,
+     "rival_cpu_s_per_gb": 0.1164,
+     "pass": true
+    },
+    {
+     "size": 65536,
+     "rival": "grpc-unary",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 45276.5,
+     "rival_mb_s": 607.9,
+     "speedup": 74.48,
+     "ring_cpu_s_per_gb": 0.0582,
+     "rival_cpu_s_per_gb": 2.3865,
+     "pass": true
+    },
+    {
+     "size": 65536,
+     "rival": "grpc-stream",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 45276.5,
+     "rival_mb_s": 1253.8,
+     "speedup": 36.11,
+     "ring_cpu_s_per_gb": 0.0582,
+     "rival_cpu_s_per_gb": 1.6298,
+     "pass": true
+    },
+    {
+     "size": 1048576,
+     "rival": "afunix-stream",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 47054.3,
+     "rival_mb_s": 11667.3,
+     "speedup": 4.03,
+     "ring_cpu_s_per_gb": 0.0582,
+     "rival_cpu_s_per_gb": 0.1455,
+     "pass": true
+    },
+    {
+     "size": 1048576,
+     "rival": "tcp-loopback",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 47054.3,
+     "rival_mb_s": 10062.2,
+     "speedup": 4.68,
+     "ring_cpu_s_per_gb": 0.0582,
+     "rival_cpu_s_per_gb": 0.1746,
+     "pass": true
+    },
+    {
+     "size": 1048576,
+     "rival": "named-pipe",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 47054.3,
+     "rival_mb_s": 10089.9,
+     "speedup": 4.66,
+     "ring_cpu_s_per_gb": 0.0582,
+     "rival_cpu_s_per_gb": 0.1746,
+     "pass": true
+    },
+    {
+     "size": 1048576,
+     "rival": "grpc-unary",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 47054.3,
+     "rival_mb_s": 1051.1,
+     "speedup": 44.77,
+     "ring_cpu_s_per_gb": 0.0582,
+     "rival_cpu_s_per_gb": 1.2806,
+     "pass": true
+    },
+    {
+     "size": 1048576,
+     "rival": "grpc-stream",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 47054.3,
+     "rival_mb_s": 1450.9,
+     "speedup": 32.43,
+     "ring_cpu_s_per_gb": 0.0582,
+     "rival_cpu_s_per_gb": 1.3388,
+     "pass": true
+    },
+    {
+     "size": 4194304,
+     "rival": "afunix-stream",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 25996.1,
+     "rival_mb_s": 12391.5,
+     "speedup": 2.1,
+     "ring_cpu_s_per_gb": 0.0559,
+     "rival_cpu_s_per_gb": 0.1304,
+     "pass": true
+    },
+    {
+     "size": 4194304,
+     "rival": "tcp-loopback",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 25996.1,
+     "rival_mb_s": 9657.3,
+     "speedup": 2.69,
+     "ring_cpu_s_per_gb": 0.0559,
+     "rival_cpu_s_per_gb": 0.149,
+     "pass": true
+    },
+    {
+     "size": 4194304,
+     "rival": "named-pipe",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 25996.1,
+     "rival_mb_s": 11936.2,
+     "speedup": 2.18,
+     "ring_cpu_s_per_gb": 0.0559,
+     "rival_cpu_s_per_gb": 0.1304,
+     "pass": true
+    },
+    {
+     "size": 4194304,
+     "rival": "grpc-unary",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 25996.1,
+     "rival_mb_s": 1295.7,
+     "speedup": 20.06,
+     "ring_cpu_s_per_gb": 0.0559,
+     "rival_cpu_s_per_gb": 1.1735,
+     "pass": true
+    },
+    {
+     "size": 4194304,
+     "rival": "grpc-stream",
+     "ring_path": "ring-lossless",
+     "ring_mb_s": 25996.1,
+     "rival_mb_s": 1622.4,
+     "speedup": 16.02,
+     "ring_cpu_s_per_gb": 0.0559,
+     "rival_cpu_s_per_gb": 1.1548,
+     "pass": true
+    }
+   ]
+  },
+  "8 native compute vs wasmtime": {
+   "status": "pass",
+   "rows": [
+    {
+     "size": 4096,
+     "wasmtime_compute_ns": 165,
+     "native_ns": 37,
+     "speedup": 4.46,
+     "pass": true
+    },
+    {
+     "size": 65536,
+     "wasmtime_compute_ns": 2347,
+     "native_ns": 611,
+     "speedup": 3.84,
+     "pass": true
+    },
+    {
+     "size": 1048576,
+     "wasmtime_compute_ns": 37014,
+     "native_ns": 9668,
+     "speedup": 3.83,
+     "pass": true
+    },
+    {
+     "size": 4194304,
+     "wasmtime_compute_ns": 146989,
+     "native_ns": 40412,
+     "speedup": 3.64,
+     "pass": true
+    }
+   ]
+  },
+  "9 Windows doc blocks run on a clean clone": {
+   "status": "pass",
+   "summary": "doc-check: 2/2 blocks ok",
+   "tail": ""
+  }
+ }
+}

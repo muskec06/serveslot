@@ -1,0 +1,5 @@
+{"bench": "idle-wait", "machine": {"arch": "x86_64", "cpu": "AMD EPYC 7763 64-Core Processor", "cpus": 4, "os": "Microsoft Windows [Version 10.0.26100.33828]", "image": "win25-vs2026 20261129.326.1", "virtualized": true, "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"}, "seconds": 20, "reps": 3, "note": "one subscriber thread blocked in recv on an idle topic; process CPU while the main thread sleeps (Windows CPU times are 15.6 ms ticks: see mcycles_per_s, QueryProcessCycleTime); wake = one record sent after the wait", "rows": [
+    {"path": "sleep-baseline", "cpu_ms_per_s": [0.0000, 0.0000, 0.0000], "cpu_ms_per_s_median": 0.0000, "mcycles_per_s": [0.0073, 0.0375, 0.0062], "wake_us": [0.0000, 0.0000, 0.0000], "wake_us_median": 0.0},
+    {"path": "ring", "cpu_ms_per_s": [0.0000, 0.0000, 0.7812], "cpu_ms_per_s_median": 0.0000, "mcycles_per_s": [1.1575, 1.0807, 1.1014], "wake_us": [25.2000, 30.3000, 35.4000], "wake_us_median": 30.3},
+    {"path": "ring-lossless", "cpu_ms_per_s": [0.0000, 0.0000, 3.9062], "cpu_ms_per_s_median": 0.0000, "mcycles_per_s": [1.0978, 1.0880, 1.0817], "wake_us": [32.9000, 51.1000, 39.5000], "wake_us_median": 39.5}
+  ]}
