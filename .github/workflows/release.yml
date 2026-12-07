@@ -113,6 +113,12 @@ jobs:
             fedora*|alma*) sh scripts/linux_package_check.sh pkg/dist/serveslot-*.rpm ;;
             *) sh scripts/linux_package_check.sh pkg/dist/serveslot_*.deb ;;
           esac
+      - name: docs/INSTALL.md as written
+        run: |
+          case "${{ matrix.image }}" in
+            fedora*|alma*) sh scripts/install_doc_check.sh rpm pkg/dist ;;
+            *) sh scripts/install_doc_check.sh deb pkg/dist ;;
+          esac
   draft:
     needs: [reproducible, check]
     runs-on: ubuntu-24.04

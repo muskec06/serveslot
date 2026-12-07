@@ -1,0 +1,129 @@
+# Installing Serveslot on Linux
+
+Packages exist for x86_64 and aarch64 Linux with glibc 2.36 or newer:
+Debian 12+, Ubuntu 23.04+, Fedora 37+, RHEL/AlmaLinux/Rocky 10. Older
+systems (Ubuntu 22.04, RHEL 9) build from source (`docs/SERVER.md`).
+macOS and Windows packages are not made yet; build those from source.
+
+The blocks marked for checking below are run by
+`scripts/install_doc_check.sh` as root in clean Debian, Ubuntu, Fedora and
+AlmaLinux containers on every CI run, so they work as written.
+
+## 1. Download and check
+
+From the release page, download the package for your system and the
+`SHA256SUMS-linux-<arch>` file (plus `.sig` if present) into one folder,
+and work in that folder.
+
+<!-- install-check all -->
+```sh
+sha256sum -c --ignore-missing SHA256SUMS-linux-*
+```
+
+If you already run a trusted `serveslotd` and have the release public key
+(`packaging/release-keys/`), also check the signature:
+
+```sh
+serveslotd verify-sums SHA256SUMS-linux-x86_64 --trust <folder with the release .pub>
+```
+
+## 2. Install
+
+Debian and Ubuntu:
+
+<!-- install-check deb -->
+```sh
+sudo apt-get install -y ./serveslot_*.deb
+```
+
+Fedora and the RHEL family:
+
+<!-- install-check rpm -->
+```sh
+sudo dnf install -y ./serveslot-*.rpm
+```
+
+<!-- install-check all expect=^serveslotd 0\. -->
+```sh
+serveslotd --version
+```
+
+The package installs `/usr/bin/serveslotd`, the systemd unit
+`serveslotd.service`, the embedding library `libserveslot.so` with
+`serveslot.h`, and the C and Python plugin SDKs (`serveslot_plugin.h`;
+`serveslot_plugin.py` under `/usr/lib/python3/dist-packages` on Debian,
+`/usr/share/serveslot/python` on Fedora/RHEL). It creates
+`/var/lib/serveslot/slots` (plugins), `/var/lib/serveslot/state` and
+`/etc/serveslot/trusted` (public keys for signed plugin packages). It does
+not start the service.
+
+## 3. A first plugin
+
+A plugin is a folder with a `slot.toml` and an executable
+(`docs/MANIFEST.md`). This one prints a line and waits:
+
+<!-- install-check all -->
+```sh
+sudo mkdir -p /var/lib/serveslot/slots/hello
+sudo tee /var/lib/serveslot/slots/hello/hello.sh >/dev/null <<'EOF'
+#!/bin/sh
+echo "hello from serveslot"
+exec sleep 3600
+EOF
+sudo chmod 755 /var/lib/serveslot/slots/hello/hello.sh
+printf 'name = "hello"\nversion = "1"\nexec = "hello.sh"\n' | sudo tee /var/lib/serveslot/slots/hello/slot.toml >/dev/null
+sudo serveslotd check /var/lib/serveslot/slots && echo "slots ok"
+```
+
+Try it in the foreground for a few seconds (Ctrl-C, or here `timeout`,
+stops serveslotd and its plugins); the plugin's output goes to its log:
+
+<!-- install-check all expect=hello from serveslot -->
+```sh
+sudo timeout 3 serveslotd run /var/lib/serveslot/slots || true
+sudo cat /var/lib/serveslot/state/hello/plugin.log
+```
+
+Then run it as a service:
+
+```sh
+sudo systemctl enable --now serveslotd
+systemctl status serveslotd          # "1/1 plugins running"
+journalctl -u serveslotd -f
+```
+
+What the unit does (watchdog, cgroups, sandbox, stop order): `docs/SERVER.md`.
+Writing plugins in Rust, C or Python: `docs/PLUGINS.md`. Signed plugin
+packages (`serveslotd pack`, `install`): `docs/PACKAGE.md`.
+
+## 4. Upgrade
+
+Install the newer package the same way (`apt-get install ./serveslot_<new>.deb`,
+`dnf install ./serveslot-<new>.rpm`), then `sudo systemctl restart serveslotd`.
+Plugins, state and trusted keys are kept. Before 1.0 a minor version may
+break interfaces; read `CHANGELOG.md` first (`docs/VERSIONING.md`).
+
+## 5. Remove
+
+Debian and Ubuntu; `remove` keeps `/var/lib/serveslot` and `/etc/serveslot`,
+`purge` deletes them too:
+
+<!-- install-check deb -->
+```sh
+sudo apt-get remove -y serveslot
+sudo apt-get purge -y serveslot
+```
+
+Fedora and the RHEL family keep the folders; delete them by hand if you
+want them gone:
+
+<!-- install-check rpm -->
+```sh
+sudo dnf remove -y serveslot
+sudo rm -rf /var/lib/serveslot /etc/serveslot
+```
+
+<!-- install-check all -->
+```sh
+! command -v serveslotd && test ! -e /var/lib/serveslot && echo "removed"
+```

@@ -1,6 +1,6 @@
 # Running serveslotd on a Linux server
 
-Status: phase 0, pre-alpha. Linux x86_64 only.
+Linux x86_64 and aarch64. Installing from a package, step by step: `docs/INSTALL.md`.
 
 ## Install
 

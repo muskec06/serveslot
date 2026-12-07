@@ -1,6 +1,6 @@
 # Serveslot
 
-**Status: pre-alpha, not released.** License: [GNU AGPL v3](LICENSE) (`AGPL-3.0-only`).
+**Status: 0.1.0 in preparation, not released yet.** License: `AGPL-3.0-only` or a commercial license (see [License](#license)).
 
 Serveslot runs plugins as separate native processes on Linux servers and
 desktops, hands them only the resources their manifest lists (as file
@@ -14,10 +14,24 @@ supervisor, sandbox, topic bus, packages), `serveslot-proto` (wire
 protocol, `docs/PROTOCOL.md`) and `serveslot-sdk` (Rust plugins); C and
 Python plugin SDKs are single files in `sdk/`.
 
-Phase 0 measures whether the zero-copy path and native speed actually beat
-the usual choices (Unix sockets, gRPC plugins, WebAssembly, containers) for
-large records. Until those numbers are in `results/`, this README makes no
-performance claims.
+How it compares with Unix sockets, gRPC plugins, WebAssembly and containers
+is measured, with the machine and result file for every number, in
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md); this README makes no performance
+claims of its own.
+
+## Quick start (Linux)
+
+Packages for x86_64 and aarch64 (Debian 12+, Ubuntu 23.04+, Fedora, RHEL 10
+family) come with each release. In the folder with the downloaded package:
+
+```sh
+sudo apt-get install -y ./serveslot_*.deb      # or: sudo dnf install -y ./serveslot-*.rpm
+sudo systemctl enable --now serveslotd         # plugins: /var/lib/serveslot/slots/<name>/slot.toml
+```
+
+The whole path (checksums, a first plugin, upgrade, removal) is in
+[docs/INSTALL.md](docs/INSTALL.md), which CI runs as written on five
+distributions. macOS and Windows: build from source for now.
 
 ## Build
 
@@ -34,10 +48,10 @@ bash scripts/check.sh                 # fmt, clippy -D warnings, tests, release 
 
 ```sh
 serveslotd check <slots-folder>        # validate every slot.toml
-serveslotd run <slots-folder> [--state-dir <dir>]   # default state: /var/lib/serveslot
+serveslotd run <slots-folder> [--state-dir <dir>]   # default state: /var/lib/serveslot/state
 ```
 
-Server install and the systemd unit: `docs/SERVER.md`.
+Install from a package: `docs/INSTALL.md`; the systemd unit: `docs/SERVER.md`.
 
 ## Plugins in any language
 
