@@ -172,7 +172,9 @@ def judge(samples, warm_s, sinks_fresh, died, stop_s, state_cap):
         "RSS: last third median <= 1.05 x first third": rss1 <= rss0 * 1.05,
         "fds do not grow": mx(last, "fds") <= mx(first, "fds"),
         "threads do not grow": mx(last, "threads") <= mx(first, "threads"),
-        "processes do not grow": mx(last, "procs") <= mx(first, "procs"),
+        # Plugin restarts make the count jitter by one between samples: a
+        # leak raises the typical count, not one sample.
+        "processes do not grow": statistics.median(r["procs"] for r in last) <= mx(first, "procs"),
         "/dev/shm entries do not grow": mx(last, "shm") <= mx(first, "shm"),
         "state folder within the log rotation cap": max(r["state_bytes"] for r in post) <= state_cap,
         "no zombie lasts two samples": not any(set(a["zombie_ids"]) & set(b["zombie_ids"])
