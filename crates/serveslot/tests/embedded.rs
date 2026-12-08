@@ -255,3 +255,210 @@ fn c_program_uses_the_abi() {
     );
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// A signed package of the relay plugin under another name and topics.
+#[cfg(target_os = "linux")]
+fn relay_package(d: &Path, name: &str, signer: &serveslot_core::sign::Signer) -> PathBuf {
+    let src = d.join(format!("pkg-{name}"));
+    std::fs::create_dir_all(&src).unwrap();
+    std::fs::write(
+        src.join("slot.toml"),
+        format!(
+            "name = \"{name}\"\nversion = \"1\"\nexec = \"serveslot-demo-relay\"\n\
+             args = [\"{name}/in\", \"{name}/out\", \"0\"]\n\n\
+             [[subscribe]]\ntopic = \"{name}/in\"\nrecord_size = 64\n\n\
+             [[publish]]\ntopic = \"{name}/out\"\nrecord_size = 64\n"
+        ),
+    )
+    .unwrap();
+    let out = d.join(format!("{name}.slot"));
+    serveslot_core::package::pack(&src, &[PathBuf::from(RELAY)], &out, Some(signer)).unwrap();
+    out
+}
+
+/// Records sent on `input` come back on `output` (through a relay plugin).
+#[cfg(target_os = "linux")]
+fn round_trip(host: &Host, input: &str, output: &str) -> bool {
+    let (Ok(mut p), Ok(mut s)) = (host.publisher(input), host.subscriber(output)) else {
+        return false;
+    };
+    let mut buf = [0u8; 64];
+    let end = Instant::now() + Duration::from_secs(10);
+    while Instant::now() < end {
+        let _ = p.send(&[7u8; 64]);
+        if s.recv_timeout(&mut buf, Duration::from_millis(20))
+            .is_some_and(|n| n > 0)
+        {
+            return true;
+        }
+    }
+    false
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn host_installs_and_removes_signed_packages_while_running() {
+    use serveslot::Trust;
+    use serveslot_core::sign::Signer;
+    let d = tmp("install");
+    relay_slot(&d, 0);
+    let cfg = Config {
+        state_dir: d.join("state"),
+        run_as: RunAs::Same,
+        cgroup: false,
+        ..Config::default()
+    };
+    let host = Host::builder(d.join("slots")).config(cfg).start().unwrap();
+    let (mine, other) = (Signer::from_seed([1; 32]), Signer::from_seed([2; 32]));
+    let trust = Trust::Keys(vec![mine.public()]);
+    let relay_pid = |h: &Host| {
+        h.status()
+            .iter()
+            .find(|s| s.name == "relay")
+            .and_then(|s| match s.state {
+                State::Running { pid } => Some(pid),
+                _ => None,
+            })
+    };
+    assert!(
+        host.wait_for(Duration::from_secs(10), |s| relay_pid(&host).is_some()
+            && !s.is_empty())
+    );
+    let before = relay_pid(&host);
+
+    // A stranger's signature is refused before anything is written.
+    let bad = relay_package(&d, "extra", &other);
+    assert!(host.install(&bad, &trust).is_err());
+    assert!(!d.join("slots/extra").exists());
+
+    let good = relay_package(&d, "extra", &mine);
+    let i = host.install(&good, &trust).unwrap();
+    assert_eq!((i.name.as_str(), i.version.as_str()), ("extra", "1"));
+    assert!(
+        host.status()
+            .iter()
+            .any(|s| s.name == "extra" && matches!(s.state, State::Running { .. })),
+        "{:?}",
+        host.status()
+    );
+    // Its topics are new: the application can use them right away.
+    assert!(
+        round_trip(&host, "extra/in", "extra/out"),
+        "no data through extra"
+    );
+    assert_eq!(relay_pid(&host), before, "the other plugin was restarted");
+
+    host.remove("extra").unwrap();
+    assert!(!host.status().iter().any(|s| s.name == "extra"));
+    assert!(!d.join("slots/extra").exists(), "slot folder left");
+    assert!(host.remove("extra").is_err(), "removed twice");
+    assert_eq!(relay_pid(&host), before);
+    drop(host);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+#[allow(unsafe_code)] // exercises the C ABI (FFI boundary)
+fn c_abi_status_install_remove() {
+    use serveslot_core::sign::Signer;
+    let d = tmp("ffi-install");
+    relay_slot(&d, 0);
+    let keys = d.join("keys");
+    std::fs::create_dir_all(&keys).unwrap();
+    let (key, _) = serveslot_core::sign::keygen(&keys.join("app"), "app").unwrap();
+    let signer = Signer::load(&key).unwrap();
+    std::fs::remove_file(&key).unwrap(); // only *.pub stays trusted
+    let pkg = relay_package(&d, "extra", &signer);
+    let c = |p: &Path| CString::new(p.to_str().unwrap()).unwrap();
+    let (slots, state, pkg, keys) = (c(&d.join("slots")), c(&d.join("state")), c(&pkg), c(&keys));
+    // SAFETY: valid C strings, a live host, `out` has room for `cap` entries.
+    unsafe {
+        let host = serveslot_start(slots.as_ptr(), state.as_ptr());
+        assert!(!host.is_null());
+        assert_eq!(serveslot_status_get(host, std::ptr::null_mut(), 0), 1);
+        assert_eq!(
+            serveslot_install(host, pkg.as_ptr(), keys.as_ptr()),
+            0,
+            "{:?}",
+            std::ffi::CStr::from_ptr(serveslot_last_error())
+        );
+        let mut out: [serveslot_status; 4] = std::mem::zeroed();
+        assert_eq!(serveslot_status_get(host, out.as_mut_ptr(), out.len()), 2);
+        let extra = out[..2]
+            .iter()
+            .find(|s| std::ffi::CStr::from_ptr(s.name.as_ptr()).to_bytes() == b"extra")
+            .expect("extra in status");
+        assert_eq!(extra.state, SERVESLOT_RUNNING);
+        assert!(extra.pid > 0);
+        assert_eq!(serveslot_remove(host, c"extra".as_ptr()), 0);
+        assert_eq!(serveslot_status_get(host, out.as_mut_ptr(), out.len()), 1);
+        assert_eq!(serveslot_remove(host, c"extra".as_ptr()), -1);
+        serveslot_stop(host);
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// Run by `plugins_die_when_the_application_is_killed` in a child process:
+/// starts a host, writes the plugin's pid, then waits to be killed.
+#[test]
+#[ignore = "helper process of plugins_die_when_the_application_is_killed"]
+fn killed_application_helper() {
+    let Some(d) = std::env::var_os("SERVESLOT_KILLED_APP_DIR") else {
+        return;
+    };
+    let d = PathBuf::from(d);
+    let cfg = Config {
+        state_dir: d.join("state"),
+        run_as: RunAs::Same,
+        cgroup: false,
+        ..Config::default()
+    };
+    let host = Host::builder(d.join("slots")).config(cfg).start().unwrap();
+    assert!(host.wait_for(Duration::from_secs(10), |s| {
+        s.iter().all(|p| matches!(p.state, State::Running { .. }))
+    }));
+    let State::Running { pid } = host.status()[0].state else {
+        unreachable!()
+    };
+    std::fs::write(d.join("pid"), pid.to_string()).unwrap();
+    std::thread::sleep(Duration::from_secs(60));
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn plugins_die_when_the_application_is_killed() {
+    let d = tmp("killed");
+    relay_slot(&d, 0);
+    let mut app = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "killed_application_helper",
+            "--ignored",
+            "--nocapture",
+        ])
+        .env("SERVESLOT_KILLED_APP_DIR", &d)
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let end = Instant::now() + Duration::from_secs(20);
+    let pid: u32 = loop {
+        if let Ok(p) = std::fs::read_to_string(d.join("pid")) {
+            break p.trim().parse().unwrap();
+        }
+        assert!(Instant::now() < end, "helper did not start its plugin");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(alive(pid));
+    app.kill().unwrap(); // SIGKILL: no destructor runs
+    app.wait().unwrap();
+    let end = Instant::now() + Duration::from_secs(5);
+    while alive(pid) {
+        assert!(
+            Instant::now() < end,
+            "plugin {pid} outlived the killed application"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}

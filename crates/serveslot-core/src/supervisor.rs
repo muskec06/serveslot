@@ -344,8 +344,9 @@ impl Supervisor {
     }
 
     /// Whether `l` can join the running set in place of slot `skip`:
-    /// cross-manifest checks, and its topics must already exist with the
-    /// same record size (shared rings cannot be resized under readers).
+    /// cross-manifest checks, and topics that exist must keep their record
+    /// size, capacity and flow (shared rings cannot change under readers);
+    /// new topics are allowed.
     fn compatible(&self, l: &Loaded, skip: Option<usize>) -> Result<(), String> {
         let mut set: Vec<Loaded> = (0..self.slots.len())
             .filter(|i| Some(*i) != skip)
@@ -385,15 +386,19 @@ impl Supervisor {
                         t.topic, have.record_size, t.record_size
                     ))
                 }
-                None => {
-                    return Err(format!(
-                        "topic {} is new; restart serveslotd to apply",
-                        t.topic
-                    ))
-                }
+                // A new topic: no running plugin uses it, so its ring is
+                // created when `l` starts (`Bus::add_missing`).
+                None => {}
             }
         }
         Ok(())
+    }
+
+    /// Creates the rings of `l`'s topics that do not exist yet.
+    fn add_topics(&mut self, l: &Loaded) -> Result<(), String> {
+        Arc::make_mut(&mut self.bus)
+            .add_missing(l)
+            .map_err(|e| format!("{}: bus: {e}", l.manifest.name))
     }
 
     /// Stops plugin `name` and starts `l` (its new version) in its place;
@@ -408,6 +413,7 @@ impl Supervisor {
         self.compatible(&l, Some(i))?;
         let prepared = limits::prepare(&self.mode, &l.manifest.name, &l.manifest.limits)
             .map_err(|e| format!("{}: limits: {e}", l.manifest.name))?;
+        self.add_topics(&l)?;
         self.stop(i);
         let s = &mut self.slots[i];
         s.loaded = l;
@@ -422,6 +428,7 @@ impl Supervisor {
     /// Adds and starts a plugin that is not running yet.
     pub fn add(&mut self, l: Loaded) -> Result<(), String> {
         self.compatible(&l, None)?;
+        self.add_topics(&l)?;
         let slot = self.new_slot(l).map_err(|e| e.to_string())?;
         self.slots.push(slot);
         self.spawn(self.slots.len() - 1);
@@ -642,6 +649,11 @@ impl Supervisor {
     }
 
     /// The topic registry (e.g. to watch a topic from the runtime side).
+    /// The supervised plugins, as loaded (the running version of each).
+    pub fn loaded(&self) -> impl Iterator<Item = &Loaded> {
+        self.slots.iter().map(|s| &s.loaded)
+    }
+
     pub fn bus(&self) -> &Bus {
         &self.bus
     }

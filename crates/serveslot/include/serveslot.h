@@ -13,7 +13,10 @@
  *   serveslot_publish(p, frame, sizeof frame);
  *   serveslot_event ev;
  *   while (serveslot_next_event(h, &ev, 0) == 1) ...  // plugin restarts
+ *   serveslot_install(h, "fx-1.2.slot", "keys");       // while running
  *   serveslot_stop(h);
+ *
+ * Plugins die with the application, also when it is killed.
  */
 #ifndef SERVESLOT_H
 #define SERVESLOT_H
@@ -67,5 +70,30 @@ void serveslot_subscriber_close(serveslot_subscriber *s);
 
 /* Waits up to timeout_ms (0: no wait); 1 with ev filled, 0 none, -1 error. */
 int serveslot_next_event(const serveslot_host *host, serveslot_event *ev, uint32_t timeout_ms);
+
+enum {
+    SERVESLOT_RUNNING = 1, SERVESLOT_BACKOFF = 2, SERVESLOT_STATE_FAILED = 3,
+    SERVESLOT_STATE_DONE = 4, SERVESLOT_STOPPED = 5
+};
+
+typedef struct {
+    int state;
+    int pid;        /* RUNNING */
+    int restarts;
+    char name[SERVESLOT_NAME_MAX];
+    char reason[SERVESLOT_REASON_MAX]; /* STATE_FAILED */
+} serveslot_status;
+
+/* Fills up to cap entries; returns the number of plugins (> cap: call again
+ * with more room), -1 on error. out may be NULL when cap is 0. */
+ssize_t serveslot_status_get(const serveslot_host *host, serveslot_status *out, size_t cap);
+
+/* Verifies a signed package (.slot) against the *.pub keys in trust_dir,
+ * installs it into the slots folder and starts it (a new version of a
+ * running plugin replaces it, rolled back if it keeps failing).
+ * 0 once the plugin runs, -1 on error. */
+int serveslot_install(const serveslot_host *host, const char *package, const char *trust_dir);
+/* Stops the plugin and deletes its installed slot; 0 or -1. */
+int serveslot_remove(const serveslot_host *host, const char *name);
 
 #endif

@@ -5,6 +5,7 @@
 use serveslot_proto::os::{AsFd, BorrowedFd, OwnedFd};
 use std::collections::BTreeMap;
 use std::io;
+use std::sync::Arc;
 
 use serveslot_proto::layout::{self, *};
 
@@ -179,10 +180,12 @@ impl Topic {
     }
 }
 
-/// All topics of a plugin set.
-#[derive(Default)]
+/// All topics of a plugin set. Topics are shared: plugin control threads
+/// keep the bus they started with, and adding a topic copies the map, not
+/// the rings.
+#[derive(Default, Clone)]
 pub struct Bus {
-    topics: BTreeMap<String, Topic>,
+    topics: BTreeMap<String, Arc<Topic>>,
 }
 
 impl Bus {
@@ -214,11 +217,38 @@ impl Bus {
                         p.is_some_and(|p| p.lossless),
                         &subscribers(&t.topic),
                     )?;
-                    bus.topics.insert(t.topic.clone(), topic);
+                    bus.topics.insert(t.topic.clone(), Arc::new(topic));
                 }
             }
         }
         Ok(bus)
+    }
+
+    /// Creates a ring for each topic of `l` not on the bus yet (a plugin
+    /// added while others run). Only `l` uses such a topic, so its entry
+    /// decides capacity and flow, and it is the only subscriber.
+    pub fn add_missing(&mut self, l: &Loaded) -> io::Result<()> {
+        let m = &l.manifest;
+        for t in m.publish.iter().chain(&m.subscribe) {
+            if self.topics.contains_key(&t.topic) {
+                continue;
+            }
+            let p = m.publish.iter().find(|p| p.topic == t.topic);
+            let subs: Vec<String> = if m.subscribe.iter().any(|s| s.topic == t.topic) {
+                vec![m.name.clone()]
+            } else {
+                Vec::new()
+            };
+            let topic = Topic::create(
+                &t.topic,
+                t.record_size,
+                p.and_then(|p| p.capacity),
+                p.is_some_and(|p| p.lossless),
+                &subs,
+            )?;
+            self.topics.insert(t.topic.clone(), Arc::new(topic));
+        }
+        Ok(())
     }
 
     /// Frees every cursor slot `plugin` holds (it exited).
@@ -232,11 +262,11 @@ impl Bus {
 
     /// Every topic, by name.
     pub fn topics(&self) -> impl Iterator<Item = &Topic> {
-        self.topics.values()
+        self.topics.values().map(|t| &**t)
     }
 
     pub fn get(&self, name: &str) -> Option<&Topic> {
-        self.topics.get(name)
+        self.topics.get(name).map(|t| &**t)
     }
 
     pub fn len(&self) -> usize {

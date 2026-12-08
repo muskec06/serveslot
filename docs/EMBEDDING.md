@@ -27,6 +27,33 @@ while let Ok(ev) = host.events().try_recv() {
 host.stop(); // also on drop
 ```
 
+### Installing and removing plugins while the application runs
+
+```rust
+let trust = serveslot::Trust::from_dir(std::path::Path::new("keys/"))?; // *.pub
+let installed = host.install(std::path::Path::new("fx-1.2.slot"), &trust)?;
+for s in host.status() {
+    // s.name, s.state (Running { pid } | Backoff | Failed(reason) | Done | Stopped), s.restarts
+}
+host.remove("fx")?;
+```
+
+`install` verifies the package's signature against the trusted keys
+before anything is written, unpacks it into the slots folder (the same
+layout as `serveslotd install`, docs/PACKAGE.md) and returns once the
+plugin runs. A new version of a running plugin replaces it on probation
+and is rolled back if it keeps failing; the other plugins are not
+restarted. Topics the new plugin declares are created on the spot and can
+be opened with `publisher`/`subscriber` right after. `remove` stops the
+plugin and deletes its slot; its state folder stays. An install cut short
+(the application was killed) is completed or undone at the next start.
+
+Plugins die with the application, also when it is killed (`SIGKILL`):
+each gets the parent-death signal of the host thread. Processes a plugin
+starts itself are not covered on Linux without cgroups; run the
+application in its own systemd scope (desktop sessions do) to stop them
+too.
+
 `Host::builder(..).config(cfg)` takes the `serveslot-core` supervisor `Config`
 (backoff, restart limits, cgroups, user, and `line_sink`: a
 `serveslot_core::logfile::LineSink` that receives every plugin output line
@@ -61,6 +88,25 @@ cc -O2 -Wall -I crates/serveslot/include -o app examples/embedding/app.c \
 ./app slots
 ```
 
+`serveslot_install(h, package, trust_dir)`, `serveslot_remove(h, name)` and
+`serveslot_status_get(h, out, cap)` do the same as the Rust calls above
+(`serveslot_status`: state, pid, restarts, name, reason). With a package
+and a folder of trusted keys, `app` also installs the package while it runs,
+prints every plugin's state and removes it again:
+
+<!-- doc-check os=unix expect=installed and removed extra, 1 plugin\(s\) left -->
+```sh
+mkdir -p slots/relay pkg keys && chmod 755 . slots
+printf 'name = "relay"\nversion = "1"\nexec = "%s"\nargs = ["app/frames", "fx/out", "0"]\n\n[[subscribe]]\ntopic = "app/frames"\nrecord_size = 64\n\n[[publish]]\ntopic = "fx/out"\nrecord_size = 64\n' \
+  "$(command -v serveslot-demo-relay)" > slots/relay/slot.toml
+printf 'name = "extra"\nversion = "1"\nexec = "serveslot-demo-relay"\nargs = ["extra/in", "extra/out", "0"]\n\n[[subscribe]]\ntopic = "extra/in"\nrecord_size = 64\n\n[[publish]]\ntopic = "extra/out"\nrecord_size = 64\n' > pkg/slot.toml
+serveslotd keygen keys/app >/dev/null && mv keys/app.key .
+serveslotd pack pkg -o extra.slot --bin "$(command -v serveslot-demo-relay)" --sign app.key >/dev/null
+cc -O2 -Wall -I crates/serveslot/include -o app examples/embedding/app.c \
+  -L target/release -Wl,-rpath,"$(cd target/release && pwd)" -lserveslot
+./app slots extra.slot keys
+```
+
 Check `serveslot_abi_version() == SERVESLOT_ABI_VERSION` at start-up; the
 number changes with any incompatible change of the functions or the event
-struct. Linux x86_64 is the only platform built so far.
+struct; new functions (install, remove, status) keep it. Linux x86_64 is the only platform built so far.

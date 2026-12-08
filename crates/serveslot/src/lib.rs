@@ -15,7 +15,10 @@
 //!
 //! The supervisor (serveslot-core) runs on a background thread of the
 //! application. A plugin that crashes is restarted alone; the application
-//! gets [`Event`]s and keeps running.
+//! gets [`Event`]s and keeps running. Signed packages are installed and
+//! removed while the host runs ([`Host::install`], [`Host::remove`]). Plugins
+//! die with the application, even when it is killed (Linux: the parent-death
+//! signal).
 
 pub mod ffi;
 
@@ -28,8 +31,10 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+pub use serveslot_core::install::Installed;
+pub use serveslot_core::sign::Trust;
 pub use serveslot_core::supervisor::{Config, Exit, RunAs, State, Status};
-use serveslot_core::{manifest, supervisor::Supervisor};
+use serveslot_core::{install, manifest, supervisor::Supervisor};
 use serveslot_proto::os::OwnedFd;
 pub use serveslot_sdk::{Publisher, Subscriber, TopicInfo};
 
@@ -56,6 +61,9 @@ pub enum Event {
 
 /// Supervisor poll interval on the host thread.
 const TICK: Duration = Duration::from_millis(5);
+/// How often the host looks at the slots folder by itself (packages put
+/// there by other means, probation of new versions).
+const SYNC_EVERY: Duration = Duration::from_secs(1);
 
 pub struct HostBuilder {
     slots: PathBuf,
@@ -101,14 +109,65 @@ impl TopicFds {
 
 /// A running embedded plugin host. Dropping it stops every plugin.
 pub struct Host {
+    slots: PathBuf,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
     events: Receiver<Event>,
     status: Arc<Mutex<Vec<Status>>>,
-    topics: BTreeMap<String, TopicFds>,
+    topics: Arc<Mutex<Topics>>,
+    app_publishers: Mutex<BTreeSet<String>>,
+    /// Asks the host thread to apply the slots folder now; the answer is
+    /// what changed.
+    sync: Mutex<mpsc::Sender<mpsc::Sender<Vec<String>>>>,
+}
+
+/// The bus topics the application can open.
+#[derive(Default)]
+struct Topics {
+    fds: BTreeMap<String, TopicFds>,
     /// Topics a plugin publishes: the application may only subscribe.
     plugin_published: BTreeSet<String>,
-    app_publishers: Mutex<BTreeSet<String>>,
+}
+
+impl Topics {
+    /// Adds the topics of the supervised plugins not known yet.
+    fn refresh(&mut self, sup: &Supervisor) -> io::Result<()> {
+        for l in sup.loaded() {
+            for t in &l.manifest.publish {
+                self.plugin_published.insert(t.topic.clone());
+            }
+            let names = l.manifest.publish.iter().chain(&l.manifest.subscribe);
+            for name in names.map(|t| &t.topic) {
+                if self.fds.contains_key(name) {
+                    continue;
+                }
+                if let Some(t) = sup.bus().get(name) {
+                    self.fds.insert(
+                        name.clone(),
+                        TopicFds {
+                            ring: t.ring_fd().try_clone_to_owned()?,
+                            ring_ro: t.ring_ro_fd().try_clone_to_owned()?,
+                            signal: t.signal_fd().try_clone_to_owned()?,
+                            #[cfg(windows)]
+                            events: [
+                                t.event_fds()[0].try_clone_to_owned()?,
+                                t.event_fds()[1].try_clone_to_owned()?,
+                            ],
+                            info: TopicInfo {
+                                record_size: t.record_size,
+                                capacity: t.capacity,
+                                ring_len: t.ring_len,
+                                signal_len: t.signal_len,
+                                lossless: t.lossless,
+                                cursor: None,
+                            },
+                        },
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 impl Host {
@@ -125,67 +184,56 @@ impl Host {
     }
 
     fn start(slots: &Path, cfg: Config) -> io::Result<Host> {
+        // An install cut short (the application was killed) is finished or
+        // rolled back first, as serveslotd does.
+        install::recover(slots).map_err(io::Error::other)?;
         let report = manifest::check_dir(slots);
         if !report.is_ok() {
             let errs: Vec<String> = report.errors.iter().map(|e| e.to_string()).collect();
             return Err(io::Error::new(io::ErrorKind::InvalidData, errs.join("; ")));
         }
-        let mut names = BTreeSet::new();
-        let mut plugin_published = BTreeSet::new();
-        for l in &report.loaded {
-            for t in &l.manifest.publish {
-                plugin_published.insert(t.topic.clone());
-                names.insert(t.topic.clone());
-            }
-            for t in &l.manifest.subscribe {
-                names.insert(t.topic.clone());
-            }
-        }
         let (mut sup, _warnings) = Supervisor::new(cfg, report.loaded)?;
-        let mut topics = BTreeMap::new();
-        for n in names {
-            if let Some(t) = sup.bus().get(&n) {
-                topics.insert(
-                    n,
-                    TopicFds {
-                        ring: t.ring_fd().try_clone_to_owned()?,
-                        ring_ro: t.ring_ro_fd().try_clone_to_owned()?,
-                        signal: t.signal_fd().try_clone_to_owned()?,
-                        #[cfg(windows)]
-                        events: [
-                            t.event_fds()[0].try_clone_to_owned()?,
-                            t.event_fds()[1].try_clone_to_owned()?,
-                        ],
-                        info: TopicInfo {
-                            record_size: t.record_size,
-                            capacity: t.capacity,
-                            ring_len: t.ring_len,
-                            signal_len: t.signal_len,
-                            lossless: t.lossless,
-                            cursor: None,
-                        },
-                    },
-                );
-            }
-        }
+        let mut topics = Topics::default();
+        topics.refresh(&sup)?;
+        let topics = Arc::new(Mutex::new(topics));
         sup.start_all();
         let first = sup.status();
         let status = Arc::new(Mutex::new(first.clone()));
         let stop = Arc::new(AtomicBool::new(false));
         let (tx, events) = mpsc::channel();
+        let (sync_tx, sync_rx) = mpsc::channel::<mpsc::Sender<Vec<String>>>();
         for s in &first {
             if let Some(e) = event(None, s) {
                 let _ = tx.send(e);
             }
         }
         let thread = {
-            let (stop, status) = (Arc::clone(&stop), Arc::clone(&status));
+            let (stop, status, topics) =
+                (Arc::clone(&stop), Arc::clone(&status), Arc::clone(&topics));
+            let dir = slots.to_path_buf();
             std::thread::Builder::new()
                 .name("serveslot".into())
                 .spawn(move || {
+                    // Plugins are started from this thread only: their
+                    // parent-death signal follows it (and so the process).
                     let mut last = first;
+                    let mut next_sync = Instant::now() + SYNC_EVERY;
                     while !stop.load(Ordering::Relaxed) {
                         sup.tick();
+                        let asked = sync_rx.try_recv().ok();
+                        if asked.is_some() || Instant::now() >= next_sync {
+                            next_sync = Instant::now() + SYNC_EVERY;
+                            let msgs = sup.sync_installed(&dir);
+                            if let Err(e) = topics.lock().unwrap().refresh(&sup) {
+                                let _ = tx.send(Event::Failed {
+                                    name: String::new(),
+                                    reason: format!("bus topics: {e}"),
+                                });
+                            }
+                            if let Some(reply) = asked {
+                                let _ = reply.send(msgs);
+                            }
+                        }
                         let now = sup.status();
                         if now != last {
                             for s in &now {
@@ -203,14 +251,65 @@ impl Host {
                 })?
         };
         Ok(Host {
+            slots: slots.to_path_buf(),
             stop,
             thread: Some(thread),
             events,
             status,
             topics,
-            plugin_published,
             app_publishers: Mutex::default(),
+            sync: Mutex::new(sync_tx),
         })
+    }
+
+    /// Applies the slots folder now on the host thread; returns what changed.
+    fn sync_now(&self) -> io::Result<Vec<String>> {
+        let (tx, rx) = mpsc::channel();
+        self.sync
+            .lock()
+            .unwrap()
+            .send(tx)
+            .map_err(|_| io::Error::other("host stopped"))?;
+        rx.recv_timeout(Duration::from_secs(30))
+            .map_err(|_| io::Error::other("host thread did not answer"))
+    }
+
+    /// Verifies a signed package (`.slot`) against `trust`, unpacks it into
+    /// the slots folder and starts it, or moves the running plugin of that
+    /// name to the new version (on probation: rolled back if it keeps
+    /// failing, as in serveslotd). Returns once the host has applied it.
+    pub fn install(&self, package: &Path, trust: &Trust) -> io::Result<Installed> {
+        let i = install::install(package, &self.slots, trust)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        let msgs = self.sync_now()?;
+        let running = self
+            .status()
+            .iter()
+            .any(|s| s.name == i.name && !matches!(s.state, State::Failed(_) | State::Stopped));
+        if !running {
+            return Err(io::Error::other(format!(
+                "{} {} installed but not started: {}",
+                i.name,
+                i.version,
+                msgs.join("; ")
+            )));
+        }
+        Ok(i)
+    }
+
+    /// Stops plugin `name` and deletes its installed slot (and every
+    /// version of it). Its state folder (log, work folder) stays.
+    pub fn remove(&self, name: &str) -> io::Result<()> {
+        install::mark_removed(&self.slots, name)
+            .map_err(|e| io::Error::new(io::ErrorKind::NotFound, e))?;
+        let msgs = self.sync_now()?;
+        if self.status().iter().any(|s| s.name == name) {
+            return Err(io::Error::other(format!(
+                "{name} still running: {}",
+                msgs.join("; ")
+            )));
+        }
+        Ok(())
     }
 
     /// Plugin events, in order.
@@ -235,55 +334,64 @@ impl Host {
         false
     }
 
-    fn topic(&self, name: &str) -> io::Result<&TopicFds> {
-        self.topics.get(name).ok_or_else(|| {
+    /// Runs `f` on a topic's handles.
+    fn topic<T>(
+        &self,
+        name: &str,
+        f: impl FnOnce(&TopicFds, bool) -> io::Result<T>,
+    ) -> io::Result<T> {
+        let topics = self.topics.lock().unwrap();
+        let t = topics.fds.get(name).ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::NotFound,
                 format!("no plugin publishes or subscribes {name}"),
             )
-        })
+        })?;
+        f(t, topics.plugin_published.contains(name))
     }
 
     /// Writes records the plugins subscribed to `topic` read, without
     /// copying them through the kernel. One publisher per topic: refused if
     /// a plugin (or an earlier call) already publishes it.
     pub fn publisher(&self, topic: &str) -> io::Result<Publisher> {
-        let t = self.topic(topic)?;
-        if self.plugin_published.contains(topic)
-            || !self
-                .app_publishers
-                .lock()
-                .unwrap()
-                .insert(topic.to_string())
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::AlreadyExists,
-                format!("{topic} already has a publisher"),
-            ));
-        }
-        #[cfg(windows)]
-        return Publisher::from_handles(
-            t.ring.try_clone()?,
-            t.signal.try_clone()?,
-            t.events()?,
-            t.info,
-        );
-        #[cfg(unix)]
-        Publisher::from_fds(t.ring.try_clone()?, t.signal.try_clone()?, t.info)
+        self.topic(topic, |t, plugin_published| {
+            if plugin_published
+                || !self
+                    .app_publishers
+                    .lock()
+                    .unwrap()
+                    .insert(topic.to_string())
+            {
+                return Err(io::Error::new(
+                    io::ErrorKind::AlreadyExists,
+                    format!("{topic} already has a publisher"),
+                ));
+            }
+            #[cfg(windows)]
+            return Publisher::from_handles(
+                t.ring.try_clone()?,
+                t.signal.try_clone()?,
+                t.events()?,
+                t.info,
+            );
+            #[cfg(unix)]
+            Publisher::from_fds(t.ring.try_clone()?, t.signal.try_clone()?, t.info)
+        })
     }
 
     /// Reads a topic (read-only mapping); starts at the newest record.
     pub fn subscriber(&self, topic: &str) -> io::Result<Subscriber> {
-        let t = self.topic(topic)?;
-        #[cfg(windows)]
-        return Subscriber::from_handles(
-            t.ring_ro.try_clone()?,
-            t.signal.try_clone()?,
-            t.events()?,
-            t.info,
-        );
-        #[cfg(unix)]
-        Subscriber::from_fds(t.ring_ro.try_clone()?, t.signal.try_clone()?, t.info)
+        self.topic(topic, |t, _| {
+            #[cfg(windows)]
+            return Subscriber::from_handles(
+                t.ring_ro.try_clone()?,
+                t.signal.try_clone()?,
+                t.events()?,
+                t.info,
+            );
+            #[cfg(unix)]
+            Subscriber::from_fds(t.ring_ro.try_clone()?, t.signal.try_clone()?, t.info)
+        })
     }
 
     /// Stops every plugin (also done on drop).

@@ -361,3 +361,126 @@ pub unsafe extern "C" fn serveslot_next_event(
     put_str(&mut out.name, name);
     1
 }
+
+/// Plugin states (`serveslot_status.state`).
+pub const SERVESLOT_RUNNING: c_int = 1;
+pub const SERVESLOT_BACKOFF: c_int = 2;
+pub const SERVESLOT_STATE_FAILED: c_int = 3;
+pub const SERVESLOT_STATE_DONE: c_int = 4;
+pub const SERVESLOT_STOPPED: c_int = 5;
+
+/// One plugin's current state.
+#[repr(C)]
+#[allow(non_camel_case_types)]
+pub struct serveslot_status {
+    pub state: c_int,
+    /// Process id (RUNNING), else 0.
+    pub pid: c_int,
+    pub restarts: c_int,
+    pub name: [c_char; SERVESLOT_NAME_MAX],
+    /// Why it was left stopped (FAILED), else empty.
+    pub reason: [c_char; SERVESLOT_REASON_MAX],
+}
+
+/// Fills up to `cap` entries of `out` (may be NULL when `cap` is 0) and
+/// returns how many plugins there are (more than `cap`: call again with
+/// room for all), or -1 on error.
+///
+/// # Safety
+/// `host` is NULL or live; `out` points to `cap` writable entries.
+#[no_mangle]
+pub unsafe extern "C" fn serveslot_status_get(
+    host: *const Host,
+    out: *mut serveslot_status,
+    cap: usize,
+) -> isize {
+    // SAFETY: live handle (or NULL).
+    let Some(h) = (unsafe { host.as_ref() }).or_else(|| null_handle("host")) else {
+        return -1;
+    };
+    if out.is_null() && cap > 0 {
+        set_error("out is NULL");
+        return -1;
+    }
+    let all = h.status();
+    for (i, s) in all.iter().take(cap).enumerate() {
+        // SAFETY: i < cap entries are writable per the contract.
+        let o = unsafe { &mut *out.add(i) };
+        o.pid = 0;
+        o.restarts = s.restarts as c_int;
+        o.reason[0] = 0;
+        o.state = match &s.state {
+            crate::State::Running { pid } => {
+                o.pid = *pid as c_int;
+                SERVESLOT_RUNNING
+            }
+            crate::State::Backoff => SERVESLOT_BACKOFF,
+            crate::State::Failed(r) => {
+                put_str(&mut o.reason, r);
+                SERVESLOT_STATE_FAILED
+            }
+            crate::State::Done => SERVESLOT_STATE_DONE,
+            crate::State::Stopped => SERVESLOT_STOPPED,
+        };
+        put_str(&mut o.name, &s.name);
+    }
+    all.len() as isize
+}
+
+/// Installs the signed package `package` (a `.slot` file) into the host's
+/// slots folder and starts it (or moves the running plugin to the new
+/// version). `trust_dir` holds the trusted public keys (`*.pub`). Returns 0
+/// once the plugin runs, -1 on error.
+///
+/// # Safety
+/// `host` is NULL or live; strings are NULL or NUL-terminated.
+#[no_mangle]
+pub unsafe extern "C" fn serveslot_install(
+    host: *const Host,
+    package: *const c_char,
+    trust_dir: *const c_char,
+) -> c_int {
+    // SAFETY: live handle (or NULL).
+    let Some(h) = (unsafe { host.as_ref() }).or_else(|| null_handle("host")) else {
+        return -1;
+    };
+    // SAFETY: forwarded C contract.
+    let (Some(pkg), Some(dir)) = (unsafe { str_arg(package, "package") }, unsafe {
+        str_arg(trust_dir, "trust_dir")
+    }) else {
+        return -1;
+    };
+    let result = crate::Trust::from_dir(std::path::Path::new(dir))
+        .map_err(std::io::Error::other)
+        .and_then(|t| h.install(std::path::Path::new(pkg), &t));
+    match result {
+        Ok(_) => 0,
+        Err(e) => {
+            set_error(e);
+            -1
+        }
+    }
+}
+
+/// Stops plugin `name` and deletes its installed slot. 0 or -1.
+///
+/// # Safety
+/// `host` is NULL or live; `name` is NULL or NUL-terminated.
+#[no_mangle]
+pub unsafe extern "C" fn serveslot_remove(host: *const Host, name: *const c_char) -> c_int {
+    // SAFETY: live handle (or NULL).
+    let Some(h) = (unsafe { host.as_ref() }).or_else(|| null_handle("host")) else {
+        return -1;
+    };
+    // SAFETY: forwarded C contract.
+    let Some(name) = (unsafe { str_arg(name, "name") }) else {
+        return -1;
+    };
+    match h.remove(name) {
+        Ok(()) => 0,
+        Err(e) => {
+            set_error(e);
+            -1
+        }
+    }
+}
