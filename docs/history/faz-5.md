@@ -34,3 +34,11 @@
 - Ölçüm: ek yük +0,02 puan CPU (0,150 → 0,171 %; metrik dosyası + saniyede 1 sorgu), sorgu medyanı 3,5 ms (Xeon @2.30GHz 4 çekirdek VM; results/2026-12-08-x86-gozlem-yuku.json)
 - Karar: D-060
 - Açık: kayıplı abonelerin atladığı kayıtları çalışma zamanı görmez (abone kendisi sayar); Windows'ta status yok
+
+### faz-5/04-fuzz — tamam (c610574)
+- Ne var: crates/serveslot-core/src/fuzz.rs (manifest, package, signature, message giriş noktaları; seeds, Rng, mutate; kararlı rastgele girdi testi); fuzz/ (cargo-fuzz, çalışma alanı dışında); scripts/fuzz.sh; .github/workflows/fuzz.yml (elle, `minutes`); `package::inspect_reader`, `sign::parse_public`, `Signer::from_seed`
+- Sonraki adımın kullanacağı: fuzz.rs giriş noktaları kötü niyetli girdi takımı için
+- Çalıştır: `bash scripts/fuzz.sh 1800` (nightly + cargo-fuzz); kısa sürüm her `cargo test`'te
+- Ölçüm: hedef başına 30 dk bulgusuz: manifest 16,9 M, package 18,3 M, signature 4,2 M, message 452,7 M deneme (CI x86_64 koşucular, run 48015090829; results/2026-12-08-x86-fuzz.json)
+- Bulgu: paket okuyucu kısa girdide üyenin bildirdiği boyutu (≤ 64 MiB) önden ayırıyordu → düzeltildi, gerileme testi
+- Karar: D-061
