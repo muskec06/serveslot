@@ -1,0 +1,75 @@
+{
+ "check": "fuzz",
+ "date": "2026-12-08",
+ "run": "github actions 48015090829 (fuzz.yml, minutes=30)",
+ "tool": "cargo-fuzz 0.13.2, libFuzzer, nightly",
+ "limits": {
+  "max_len": 1048576,
+  "timeout_s": 10,
+  "rss_limit_mb": 2048
+ },
+ "targets": [
+  {
+   "target": "manifest",
+   "status": "ok",
+   "seconds": 1800,
+   "runs": 16865644,
+   "coverage": 4123,
+   "peak_rss_mb": 893,
+   "corpus": 5902,
+   "machine": {
+    "arch": "x86_64",
+    "cpu": "AMD EPYC 9V74 80-Core Processor"
+   }
+  },
+  {
+   "target": "message",
+   "status": "ok",
+   "seconds": 1800,
+   "runs": 452687113,
+   "coverage": 373,
+   "peak_rss_mb": 541,
+   "corpus": 107,
+   "machine": {
+    "arch": "x86_64",
+    "cpu": "AMD EPYC 7763 64-Core Processor"
+   }
+  },
+  {
+   "target": "package",
+   "status": "ok",
+   "seconds": 1800,
+   "runs": 18321935,
+   "coverage": 3002,
+   "peak_rss_mb": 532,
+   "corpus": 407,
+   "machine": {
+    "arch": "x86_64",
+    "cpu": "Intel(R) Xeon(R) 6975P-C"
+   }
+  },
+  {
+   "target": "signature",
+   "status": "ok",
+   "seconds": 1800,
+   "runs": 4184463,
+   "coverage": 766,
+   "peak_rss_mb": 512,
+   "corpus": 311,
+   "machine": {
+    "arch": "x86_64",
+    "cpu": "Intel(R) Xeon(R) 6975P-C"
+   }
+  }
+ ],
+ "findings": [
+  {
+   "where": "serveslot-core package::read_all",
+   "what": "a ustar header claiming up to 64 MiB on a short input allocated the claimed size before reading",
+   "found_by": "code review while writing the package target (before fuzzing)",
+   "fix": "c610574: read with take().read_to_end, check length",
+   "regression_test": "fuzz::tests::short_package_with_large_size_is_refused"
+  }
+ ],
+ "stable_tests": "fuzz::tests::random_inputs_are_refused_cleanly: 1500 mutations per seed per target in every cargo test"
+}
