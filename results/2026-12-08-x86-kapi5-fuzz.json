@@ -1,0 +1,66 @@
+{
+ "check": "fuzz",
+ "date": "2026-12-08",
+ "run": "github actions 48036850682 (fuzz.yml, minutes=30, commit 3e1b44a, faz-5 gate)",
+ "tool": "cargo-fuzz 0.13.2, libFuzzer, nightly",
+ "limits": {
+  "max_len": 1048576,
+  "timeout_s": 10,
+  "rss_limit_mb": 2048
+ },
+ "targets": [
+  {
+   "target": "manifest",
+   "status": "ok",
+   "seconds": 1800,
+   "runs": 16374541,
+   "coverage": 4106,
+   "peak_rss_mb": 788,
+   "corpus": 5846,
+   "machine": {
+    "arch": "x86_64",
+    "cpu": "AMD EPYC 9V74 80-Core Processor"
+   }
+  },
+  {
+   "target": "message",
+   "status": "ok",
+   "seconds": 1800,
+   "runs": 518702681,
+   "coverage": 373,
+   "peak_rss_mb": 542,
+   "corpus": 113,
+   "machine": {
+    "arch": "x86_64",
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C"
+   }
+  },
+  {
+   "target": "package",
+   "status": "ok",
+   "seconds": 1800,
+   "runs": 22760736,
+   "coverage": 3101,
+   "peak_rss_mb": 504,
+   "corpus": 414,
+   "machine": {
+    "arch": "x86_64",
+    "cpu": "Intel(R) Xeon(R) 6975P-C"
+   }
+  },
+  {
+   "target": "signature",
+   "status": "ok",
+   "seconds": 1800,
+   "runs": 2637843,
+   "coverage": 777,
+   "peak_rss_mb": 513,
+   "corpus": 358,
+   "machine": {
+    "arch": "x86_64",
+    "cpu": "AMD EPYC 7763 64-Core Processor"
+   }
+  }
+ ],
+ "findings": []
+}

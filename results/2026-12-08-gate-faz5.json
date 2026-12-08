@@ -1,0 +1,57 @@
+{
+ "gate": "faz-5",
+ "date": "2026-12-08",
+ "passed": true,
+ "criteria": [
+  {
+   "criterion": "1 upgrade and downgrade under a running service",
+   "ok": true,
+   "note": "x86: 28 checks; arm64: 28 checks",
+   "problems": []
+  },
+  {
+   "criterion": "2 two-hour soak",
+   "ok": true,
+   "note": "x86: 7200 s, 10 checks, summary {\"rss_kb_first_third_median\": 4946.0, \"rss_kb_last_third_median\": 5004.0, \"fds_max\": [96, 96], \"threads_max\": [36, 36], \"procs_max\": [28, 28], \"shm_max\": [1, 1]; arm64: 7200 s, 10 checks, summary {\"rss_kb_first_third_median\": 4394.0, \"rss_kb_last_third_median\": 4436.0, \"fds_max\": [96, 96], \"threads_max\": [36, 36], \"procs_max\": [28, 28], \"shm_max\": [1, 1]",
+   "problems": []
+  },
+  {
+   "criterion": "3 status and metrics",
+   "ok": true,
+   "note": "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.12s",
+   "problems": []
+  },
+  {
+   "criterion": "4 fuzz targets without findings",
+   "ok": true,
+   "note": "github actions 48036850682 (fuzz.yml, minutes=30, commit 3e1b44a, faz-5 gate); runs manifest 16.4 M, message 518.7 M, package 22.8 M, signature 2.6 M",
+   "problems": []
+  },
+  {
+   "criterion": "5 hostile plugin suite",
+   "ok": true,
+   "note": "x86: 60/60 checks; arm64: 60/60 checks",
+   "problems": []
+  },
+  {
+   "criterion": "6 phase 4 gate still passes",
+   "ok": true,
+   "note": "x86: tag v0.1.0-rc.2, 10 criteria, signed=False; arm64: tag v0.1.0-rc.2, 10 criteria, signed=False",
+   "problems": []
+  }
+ ],
+ "commit": "3e1b44a",
+ "runs": {
+  "linux": 48036845407,
+  "fuzz": 48036850682,
+  "release": 48036854552
+ },
+ "sources": [
+  "results/2026-12-08-{x86,arm64}-kapi5-yukseltme.json",
+  "results/2026-12-08-{x86,arm64}-kapi5-dayaniklilik.json",
+  "results/2026-12-08-x86-kapi5-fuzz.json",
+  "results/2026-12-08-{x86,arm64}-kapi5-guvenlik.json",
+  "results/2026-12-08-{x86,arm64}-kapi5-gate-faz4.json"
+ ],
+ "status_tests_machine": "local container x86_64 (Xeon @2.30GHz VM)"
+}

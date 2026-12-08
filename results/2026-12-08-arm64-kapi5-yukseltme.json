@@ -1,0 +1,190 @@
+{
+ "check": "upgrade and downgrade under a running service",
+ "date": "2026-12-08",
+ "passed": true,
+ "machine": {
+  "arch": "aarch64",
+  "kernel": "7.0.0-1020-azure",
+  "cpu": null
+ },
+ "checks": {
+  "deb upgrade 0.1.0 -> 0.1.1: package version": true,
+  "deb upgrade 0.1.0 -> 0.1.1: serveslotd --version": true,
+  "deb upgrade 0.1.0 -> 0.1.1: service active and enabled": true,
+  "deb upgrade 0.1.0 -> 0.1.1: service restarted": true,
+  "deb upgrade 0.1.0 -> 0.1.1: one serveslotd": true,
+  "deb upgrade 0.1.0 -> 0.1.1: plugin back under a new pid": true,
+  "deb upgrade 0.1.0 -> 0.1.1: plugin, manifest, state, keys kept": true,
+  "deb downgrade 0.1.1 -> 0.1.0: package version": true,
+  "deb downgrade 0.1.1 -> 0.1.0: serveslotd --version": true,
+  "deb downgrade 0.1.1 -> 0.1.0: service active and enabled": true,
+  "deb downgrade 0.1.1 -> 0.1.0: service restarted": true,
+  "deb downgrade 0.1.1 -> 0.1.0: one serveslotd": true,
+  "deb downgrade 0.1.1 -> 0.1.0: plugin back under a new pid": true,
+  "deb downgrade 0.1.1 -> 0.1.0: plugin, manifest, state, keys kept": true,
+  "rpm upgrade 0.1.0 -> 0.1.1: package version": true,
+  "rpm upgrade 0.1.0 -> 0.1.1: serveslotd --version": true,
+  "rpm upgrade 0.1.0 -> 0.1.1: service active and enabled": true,
+  "rpm upgrade 0.1.0 -> 0.1.1: service restarted": true,
+  "rpm upgrade 0.1.0 -> 0.1.1: one serveslotd": true,
+  "rpm upgrade 0.1.0 -> 0.1.1: plugin back under a new pid": true,
+  "rpm upgrade 0.1.0 -> 0.1.1: plugin, manifest, state, keys kept": true,
+  "rpm downgrade 0.1.1 -> 0.1.0: package version": true,
+  "rpm downgrade 0.1.1 -> 0.1.0: serveslotd --version": true,
+  "rpm downgrade 0.1.1 -> 0.1.0: service active and enabled": true,
+  "rpm downgrade 0.1.1 -> 0.1.0: service restarted": true,
+  "rpm downgrade 0.1.1 -> 0.1.0: one serveslotd": true,
+  "rpm downgrade 0.1.1 -> 0.1.0: plugin back under a new pid": true,
+  "rpm downgrade 0.1.1 -> 0.1.0: plugin, manifest, state, keys kept": true
+ },
+ "details": {
+  "deb": {
+   "systemd": "systemd 255 (255.4-1ubuntu8.19)",
+   "old": "0.1.0",
+   "new": "0.1.1",
+   "install_old": {
+    "output": "stalled.)\nPreparing to unpack .../serveslot_0.1.0_arm64.deb ...\nUnpacking serveslot (0.1.0) ...\nSetting up serveslot (0.1.0) ...\nserveslot: start with 'systemctl enable --now serveslotd'; plugins go in /var/lib/serveslot/slots\ndebconf: delaying package configuration, since apt-utils is not installed",
+    "state": {
+     "active": "active",
+     "enabled": "enabled",
+     "main_pid": "213",
+     "version": "serveslotd 0.1.0",
+     "daemons": 1,
+     "fingerprint": "89c17951c1bc2f08c848f0ca8759a842df60b8ffc075e18a0439c8c4ecb0a263  /var/lib/serveslot/slots/up/slot.toml\n5f35ac96476d1a04c6d2f210b7784305888b3f40c6ce346fffd88ef4ec38fb6a  /var/lib/serveslot/slots/up/upslot.sh\n5806ed57854aeea01fa529b765ca2cbddacb0639f8bb5908d07d7613e8fa3bc7  /etc/serveslot/trusted/upgrade.pub\nplugin.log\nwork"
+    }
+   },
+   "upgrade": {
+    "install_seconds": 2.45,
+    "plugin_gap_ms": 67.5,
+    "old_plugin_pids": [
+     "218",
+     "281"
+    ],
+    "new_plugin_pids": [
+     "1701",
+     "1735"
+    ],
+    "before": {
+     "active": "active",
+     "enabled": "enabled",
+     "main_pid": "213",
+     "version": "serveslotd 0.1.0",
+     "daemons": 1,
+     "fingerprint": "89c17951c1bc2f08c848f0ca8759a842df60b8ffc075e18a0439c8c4ecb0a263  /var/lib/serveslot/slots/up/slot.toml\n5f35ac96476d1a04c6d2f210b7784305888b3f40c6ce346fffd88ef4ec38fb6a  /var/lib/serveslot/slots/up/upslot.sh\n5806ed57854aeea01fa529b765ca2cbddacb0639f8bb5908d07d7613e8fa3bc7  /etc/serveslot/trusted/upgrade.pub\nplugin.log\nwork"
+    },
+    "after": {
+     "active": "active",
+     "enabled": "enabled",
+     "main_pid": "1696",
+     "version": "serveslotd 0.1.1",
+     "daemons": 1,
+     "fingerprint": "89c17951c1bc2f08c848f0ca8759a842df60b8ffc075e18a0439c8c4ecb0a263  /var/lib/serveslot/slots/up/slot.toml\n5f35ac96476d1a04c6d2f210b7784305888b3f40c6ce346fffd88ef4ec38fb6a  /var/lib/serveslot/slots/up/upslot.sh\n5806ed57854aeea01fa529b765ca2cbddacb0639f8bb5908d07d7613e8fa3bc7  /etc/serveslot/trusted/upgrade.pub\nplugin.log\nwork"
+    },
+    "package_output": "tabase ... 60%\n(Reading database ... 65%\n(Reading database ... 70%\n(Reading database ... 75%\n(Reading database ... 80%\n(Reading database ... 85%\n(Reading database ... 90%\n(Reading database ... 95%\n(Reading database ... 100%\n(Reading database ... 7643 files and directories currently installed.)\nPreparing to unpack .../serveslot_0.1.1_arm64.deb ...\nUnpacking serveslot (0.1.1) over (0.1.0) ...\nSetting up serveslot (0.1.1) ...\ndebconf: delaying package configuration, since apt-utils is not installed"
+   },
+   "downgrade": {
+    "install_seconds": 2.44,
+    "plugin_gap_ms": 64.8,
+    "old_plugin_pids": [
+     "1701",
+     "2042"
+    ],
+    "new_plugin_pids": [
+     "3449",
+     "3482"
+    ],
+    "before": {
+     "active": "active",
+     "enabled": "enabled",
+     "main_pid": "1696",
+     "version": "serveslotd 0.1.1",
+     "daemons": 1,
+     "fingerprint": "89c17951c1bc2f08c848f0ca8759a842df60b8ffc075e18a0439c8c4ecb0a263  /var/lib/serveslot/slots/up/slot.toml\n5f35ac96476d1a04c6d2f210b7784305888b3f40c6ce346fffd88ef4ec38fb6a  /var/lib/serveslot/slots/up/upslot.sh\n5806ed57854aeea01fa529b765ca2cbddacb0639f8bb5908d07d7613e8fa3bc7  /etc/serveslot/trusted/upgrade.pub\nplugin.log\nwork"
+    },
+    "after": {
+     "active": "active",
+     "enabled": "enabled",
+     "main_pid": "3444",
+     "version": "serveslotd 0.1.0",
+     "daemons": 1,
+     "fingerprint": "89c17951c1bc2f08c848f0ca8759a842df60b8ffc075e18a0439c8c4ecb0a263  /var/lib/serveslot/slots/up/slot.toml\n5f35ac96476d1a04c6d2f210b7784305888b3f40c6ce346fffd88ef4ec38fb6a  /var/lib/serveslot/slots/up/upslot.sh\n5806ed57854aeea01fa529b765ca2cbddacb0639f8bb5908d07d7613e8fa3bc7  /etc/serveslot/trusted/upgrade.pub\nplugin.log\nwork"
+    },
+    "package_output": "tabase ... 60%\n(Reading database ... 65%\n(Reading database ... 70%\n(Reading database ... 75%\n(Reading database ... 80%\n(Reading database ... 85%\n(Reading database ... 90%\n(Reading database ... 95%\n(Reading database ... 100%\n(Reading database ... 7643 files and directories currently installed.)\nPreparing to unpack .../serveslot_0.1.0_arm64.deb ...\nUnpacking serveslot (0.1.0) over (0.1.1) ...\nSetting up serveslot (0.1.0) ...\ndebconf: delaying package configuration, since apt-utils is not installed"
+   }
+  },
+  "rpm": {
+   "systemd": "systemd 257 (257.13-1.fc42)",
+   "old": "0.1.0",
+   "new": "0.1.1",
+   "install_old": {
+    "output": "serveslot: start with 'systemctl enable --now serveslotd'; plugins go in /var/lib/serveslot/slots",
+    "state": {
+     "active": "active",
+     "enabled": "enabled",
+     "main_pid": "289",
+     "version": "serveslotd 0.1.0",
+     "daemons": 1,
+     "fingerprint": "89c17951c1bc2f08c848f0ca8759a842df60b8ffc075e18a0439c8c4ecb0a263  /var/lib/serveslot/slots/up/slot.toml\n5f35ac96476d1a04c6d2f210b7784305888b3f40c6ce346fffd88ef4ec38fb6a  /var/lib/serveslot/slots/up/upslot.sh\n21d0dce78306e50e22174b00afb5f61ac4e1f299d91740d2fd3d9395fa1e4255  /etc/serveslot/trusted/upgrade.pub\nplugin.log\nwork"
+    }
+   },
+   "upgrade": {
+    "install_seconds": 0.98,
+    "plugin_gap_ms": 188.4,
+    "old_plugin_pids": [
+     "295",
+     "388"
+    ],
+    "new_plugin_pids": [
+     "1518",
+     "1966"
+    ],
+    "before": {
+     "active": "active",
+     "enabled": "enabled",
+     "main_pid": "289",
+     "version": "serveslotd 0.1.0",
+     "daemons": 1,
+     "fingerprint": "89c17951c1bc2f08c848f0ca8759a842df60b8ffc075e18a0439c8c4ecb0a263  /var/lib/serveslot/slots/up/slot.toml\n5f35ac96476d1a04c6d2f210b7784305888b3f40c6ce346fffd88ef4ec38fb6a  /var/lib/serveslot/slots/up/upslot.sh\n21d0dce78306e50e22174b00afb5f61ac4e1f299d91740d2fd3d9395fa1e4255  /etc/serveslot/trusted/upgrade.pub\nplugin.log\nwork"
+    },
+    "after": {
+     "active": "active",
+     "enabled": "enabled",
+     "main_pid": "1506",
+     "version": "serveslotd 0.1.1",
+     "daemons": 1,
+     "fingerprint": "89c17951c1bc2f08c848f0ca8759a842df60b8ffc075e18a0439c8c4ecb0a263  /var/lib/serveslot/slots/up/slot.toml\n5f35ac96476d1a04c6d2f210b7784305888b3f40c6ce346fffd88ef4ec38fb6a  /var/lib/serveslot/slots/up/upslot.sh\n21d0dce78306e50e22174b00afb5f61ac4e1f299d91740d2fd3d9395fa1e4255  /etc/serveslot/trusted/upgrade.pub\nplugin.log\nwork"
+    },
+    "package_output": "serveslot: start with 'systemctl enable --now serveslotd'; plugins go in /var/lib/serveslot/slots"
+   },
+   "downgrade": {
+    "install_seconds": 0.97,
+    "plugin_gap_ms": 140.6,
+    "old_plugin_pids": [
+     "1518",
+     "2895"
+    ],
+    "new_plugin_pids": [
+     "4811",
+     "5607"
+    ],
+    "before": {
+     "active": "active",
+     "enabled": "enabled",
+     "main_pid": "1506",
+     "version": "serveslotd 0.1.1",
+     "daemons": 1,
+     "fingerprint": "89c17951c1bc2f08c848f0ca8759a842df60b8ffc075e18a0439c8c4ecb0a263  /var/lib/serveslot/slots/up/slot.toml\n5f35ac96476d1a04c6d2f210b7784305888b3f40c6ce346fffd88ef4ec38fb6a  /var/lib/serveslot/slots/up/upslot.sh\n21d0dce78306e50e22174b00afb5f61ac4e1f299d91740d2fd3d9395fa1e4255  /etc/serveslot/trusted/upgrade.pub\nplugin.log\nwork"
+    },
+    "after": {
+     "active": "active",
+     "enabled": "enabled",
+     "main_pid": "4791",
+     "version": "serveslotd 0.1.0",
+     "daemons": 1,
+     "fingerprint": "89c17951c1bc2f08c848f0ca8759a842df60b8ffc075e18a0439c8c4ecb0a263  /var/lib/serveslot/slots/up/slot.toml\n5f35ac96476d1a04c6d2f210b7784305888b3f40c6ce346fffd88ef4ec38fb6a  /var/lib/serveslot/slots/up/upslot.sh\n21d0dce78306e50e22174b00afb5f61ac4e1f299d91740d2fd3d9395fa1e4255  /etc/serveslot/trusted/upgrade.pub\nplugin.log\nwork"
+    },
+    "package_output": "serveslot: start with 'systemctl enable --now serveslotd'; plugins go in /var/lib/serveslot/slots"
+   }
+  }
+ }
+}
