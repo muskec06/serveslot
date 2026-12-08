@@ -191,6 +191,32 @@ jobs:
         with:
           name: embedded-soak-${{ matrix.arch }}
           path: gomulu-soak-*.json
+  desktop-demo:
+    # faz-6/04a: the Tk desktop demo under Xvfb; each plugin of the
+    # C -> Python -> Rust chain is crashed while the window runs.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04, tag: x86 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm, tag: arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends xvfb python3-tk
+          command -v cargo || { curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; }
+          . "$HOME/.cargo/env" 2>/dev/null || true
+          cargo build --release --locked -p serveslot
+      - name: Desktop demo (headless)
+        run: python3 scripts/desktop_demo_check.py --bin target/release --out masaustu-${{ matrix.tag }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-demo-${{ matrix.arch }}
+          path: masaustu-*.json
   hostile:
     # faz-5/05: a hostile plugin under serveslotd's production defaults
     # (root, plugins as nobody, cgroups, sandbox); SECURITY.md.

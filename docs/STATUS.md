@@ -4,7 +4,7 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-6/04 Örnek masaüstü uygulama.
+**Sıradaki adım:** faz-6/04a Örnek masaüstü uygulaması.
 **Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-08 faz-6 ara](reports/2026-12-08-faz-6-ara.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063)
@@ -30,7 +30,8 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [02-kok-olmadan-yalitim](steps/faz-6/02-kok-olmadan-yalitim.md) | tamam | 73d39ca |
 | [03a-gomulu-kurma-durum](steps/faz-6/03a-gomulu-kurma-durum.md) | tamam | b24f36b |
 | [03b-gomulu-dayaniklilik](steps/faz-6/03b-gomulu-dayaniklilik.md) | tamam | ef41baf |
-| [04-ornek-masaustu-uygulama](steps/faz-6/04-ornek-masaustu-uygulama.md) | bekliyor | |
+| [04a-masaustu-uygulama](steps/faz-6/04a-masaustu-uygulama.md) | bekliyor | |
+| [04b-masaustu-kiyas](steps/faz-6/04b-masaustu-kiyas.md) | bekliyor | |
 | [05-bosta-maliyet](steps/faz-6/05-bosta-maliyet.md) | bekliyor | |
 | [06-faz6-kapisi](steps/faz-6/06-faz6-kapisi.md) | bekliyor | |
 ## Kullanıcıdan beklenen

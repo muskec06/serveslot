@@ -114,3 +114,22 @@ cc -O2 -Wall -I crates/serveslot/include -o app examples/embedding/app.c \
 Check `serveslot_abi_version() == SERVESLOT_ABI_VERSION` at start-up; the
 number changes with any incompatible change of the functions or the event
 struct; new functions (install, remove, status) keep it. Linux x86_64 is the only platform built so far.
+
+## Desktop demo
+
+`examples/desktop/app.py` is a Tk window (Python, through the C ABI with
+ctypes) that streams 320x240 grey frames through three plugins in three
+languages: `invert.c` (C), `posterize.py` (Python), `serveslot-demo-relay`
+(Rust). Each plugin has a *Crash* button (SIGABRT): the window stays up,
+a banner (and `notify-send`, when present) says what happened, and the
+plugin is back after its restart backoff.
+
+```sh
+cargo build --release -p serveslot
+cc -O2 -I sdk/c -o /tmp/invert examples/desktop/invert.c
+python3 examples/desktop/app.py --lib target/release/libserveslot.so \
+    --invert /tmp/invert --gain target/release/serveslot-demo-relay
+```
+
+`scripts/desktop_demo_check.py` runs it under Xvfb in CI and crashes each
+plugin in turn (needs `xvfb` and `python3-tk`).
