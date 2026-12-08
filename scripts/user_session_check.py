@@ -172,7 +172,18 @@ def main():
         info["plugin_cgroups"] = cg
         checks["plugins inside the user's service cgroup"] = bool(cg) and all(
             f"user@{uid}.service" in c and "serveslotd.service" in c for c in cg.values())
-        info["own_plugin_groups"] = all(c.rstrip().endswith(tuple(PLUGINS)) for c in cg.values()) if cg else False
+        own = bool(cg) and all(c.rstrip().endswith(tuple(f"/slot-{n}" for n in PLUGINS))
+                               for c in cg.values())
+        info["own_plugin_groups"] = own
+        delegated = info["user_delegated_controllers"].split()
+        if {"memory", "cpu"} <= set(delegated):
+            # The user manager delegates: each plugin in its own group,
+            # with pids.max when pids is delegated too.
+            checks["each plugin in its own cgroup (delegated memory, cpu)"] = own
+            if "pids" in delegated and own:
+                first = next(iter(cg.values())).rstrip().split("0::", 1)[-1]
+                info["pids_max"] = ex(f"cat /sys/fs/cgroup{first}/pids.max", check=False)
+                checks["process limit in the plugin's cgroup (pids.max)"] = info["pids_max"] == "512"
         log = ex(f"journalctl _UID={uid} --no-pager -o cat -t serveslotd", check=False)
         info["serveslotd_log_head"] = log.splitlines()[:6]
         tick = ex(f"journalctl _UID={uid} -t ticker --no-pager -o cat", check=False)

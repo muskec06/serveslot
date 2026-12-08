@@ -1,0 +1,107 @@
+{
+ "check": "user session",
+ "date": "2026-12-08",
+ "passed": true,
+ "machine": {
+  "arch": "x86_64",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "cpus": 4,
+  "kernel": "7.0.0-1020-azure",
+  "cgroup": "v2"
+ },
+ "checks": {
+  "user unit starts (Type=notify)": true,
+  "serveslotd runs as the user, not root": true,
+  "status text": true,
+  "plugins run as the user": true,
+  "plugins inside the user's service cgroup": true,
+  "journal: plugin lines under its name": true,
+  "crashing plugin restarted, neighbour keeps its pid": true,
+  "data through the bus (src -> sink)": true,
+  "serveslotd status as the user": true,
+  "untrusted signer refused": true,
+  "signed package installed into the running daemon (user's keys, default folder)": true,
+  "stop leaves no plugin process": true,
+  "stopped cleanly": true
+ },
+ "info": {
+  "systemd": "systemd 255 (255.4-1ubuntu8.19)",
+  "user_manager": "active",
+  "user_delegated_controllers": "cpu memory pids",
+  "start_to_ready_ms": 153.5,
+  "start_output": "Created symlink /home/alice/.config/systemd/user/default.target.wants/serveslotd.service \u2192 /etc/xdg/systemd/user/serveslotd.service.\nrc=0",
+  "serveslotd_user": "alice",
+  "status_text": "3/4 plugins running",
+  "plugin_users": [
+   "alice"
+  ],
+  "plugin_cgroups": {
+   "sink 285": "0::/system.slice/docker-5589f68b669a4dfb9235e9d376abc1de4b7245a6e4a5572d347d74aa9a87e6c9.scope/user.slice/user-1001.slice/user@1001.service/app.slice/serveslotd.service",
+   "src 288": "0::/system.slice/docker-5589f68b669a4dfb9235e9d376abc1de4b7245a6e4a5572d347d74aa9a87e6c9.scope/user.slice/user-1001.slice/user@1001.service/app.slice/serveslotd.service",
+   "ticker 291": "0::/system.slice/docker-5589f68b669a4dfb9235e9d376abc1de4b7245a6e4a5572d347d74aa9a87e6c9.scope/user.slice/user-1001.slice/user@1001.service/app.slice/serveslotd.service"
+  },
+  "own_plugin_groups": false,
+  "serveslotd_log_head": [
+   "serveslotd: warning: cannot create mount namespaces (needs root/CAP_SYS_ADMIN); plugins can see /dev",
+   "serveslotd: crasher Running { pid: 282 } (restarts 0)",
+   "serveslotd: sink Running { pid: 285 } (restarts 0)",
+   "serveslotd: src Running { pid: 288 } (restarts 0)",
+   "serveslotd: ticker Running { pid: 291 } (restarts 0)",
+   "serveslotd: crasher Backoff (restarts 0)"
+  ],
+  "crasher_journal_lines": 5,
+  "sink_result": {
+   "first_unix_ms": 1796741181532.0,
+   "last_unix_ms": 1796741182031.0,
+   "records": 500,
+   "lost": 0,
+   "p50_us": 14,
+   "p99_us": 49,
+   "max_us": 95,
+   "checksum": 254733047,
+   "bad": 0,
+   "tags": "f3f3f3f3f3f3f3f3"
+  },
+  "status_plugins": [
+   "crasher",
+   "sink",
+   "src",
+   "ticker"
+  ],
+  "install_untrusted": "serveslotd install: no valid signature by a trusted key (signed by: c806642c2148a830)\nrc=1",
+  "install_trusted": "pkg 1 installed into /home/alice/.local/share/serveslot/slots (x86_64, signed: f6a0075af2d7cf1e)\nrc=0",
+  "stop_ms": 120.9,
+  "unit_log_tail": [
+   "serveslotd: crasher Failed(\"5 consecutive failures, last: Code(3)\") (restarts 4)",
+   "tick 16",
+   "tick 17",
+   "tick 18",
+   "tick 19",
+   "tick 20",
+   "tick 21",
+   "tick 22",
+   "tick 23",
+   "tick 24",
+   "tick 25",
+   "tick 26",
+   "tick 27",
+   "tick 28",
+   "tick 29",
+   "tick 30",
+   "tick 31",
+   "tick 32",
+   "tick 33",
+   "tick 34",
+   "tick 35",
+   "serveslotd: /home/alice/.local/share/serveslot/slots/pkg: started 1",
+   "serveslotd: pkg Running { pid: 539 } (restarts 0)",
+   "tick 0",
+   "tick 36",
+   "tick 1",
+   "tick 37",
+   "Stopping serveslotd.service - Serveslot plugin host (user session)...",
+   "serveslotd: stopping",
+   "Stopped serveslotd.service - Serveslot plugin host (user session)."
+  ]
+ }
+}

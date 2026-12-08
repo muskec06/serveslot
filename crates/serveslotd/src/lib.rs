@@ -42,6 +42,7 @@ pub const SYNC_EVERY: Duration = Duration::from_secs(1);
 pub fn server_config(state_dir: Option<PathBuf>) -> Config {
     Config {
         state_dir: state_dir.unwrap_or_else(|| paths::defaults().state),
+        cgroup_always: true,
         ..Config::default()
     }
 }

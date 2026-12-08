@@ -45,6 +45,11 @@ pub struct Config {
     pub stop_grace: Duration,
     /// Try cgroup v2 before falling back to rlimits.
     pub cgroup: bool,
+    /// Set up the cgroup subtree even when no plugin asks for memory or cpu
+    /// limits, so the process limit (D-062) and plugins installed later are
+    /// covered. It moves this process into a leaf group: right for a
+    /// service (serveslotd), not for an application that embeds the host.
+    pub cgroup_always: bool,
     /// Give each plugin a private, nearly empty `/dev` (mount namespace).
     pub hide_dev: bool,
     /// User the plugins run as.
@@ -92,6 +97,7 @@ impl Default for Config {
             stable_after: Duration::from_secs(10),
             stop_grace: Duration::from_secs(5),
             cgroup: true,
+            cgroup_always: false,
             hide_dev: true,
             run_as: RunAs::Auto,
             sandbox: true,
@@ -259,12 +265,13 @@ impl Supervisor {
         let wants_limits = plugins.iter().any(|l| {
             l.manifest.limits.memory_mb.is_some() || l.manifest.limits.cpu_percent.is_some()
         });
-        let (mode, why) = if wants_limits {
+        // The fallback is worth a warning only when a plugin asks for limits.
+        let (mode, why) = if wants_limits || cfg.cgroup_always {
             limits::detect(cfg.cgroup)
         } else {
             (Mode::Rlimit, None)
         };
-        if let Some(why) = why {
+        if let Some(why) = why.filter(|_| wants_limits) {
             warnings.push(format!(
                 "cgroup v2 unavailable ({why}); {}",
                 limits::FALLBACK_NOTE
