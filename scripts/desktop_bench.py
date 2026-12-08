@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Desktop chain: shared memory (Serveslot) against Unix sockets (faz-6/04b).
+
+The same three filters (invert.c, posterize.py, serveslot-demo-relay) and
+the same driver (this Python process) move the same frames at the same rate,
+once through a Serveslot host embedded with the C ABI (rings in shared
+memory) and once through a chain of Unix stream sockets (each filter's
+--stdio mode: u32 length + record). Per run: frames delivered, frames lost,
+latency (driver send -> driver receive, same clock) p50/p99, achieved
+frames/s and CPU of every process involved (driver included).
+
+Differences, on purpose and kept small: the shared-memory rings are lossy
+(a slow stage loses old frames), the socket chain applies back-pressure
+(a slow stage slows the sender); both are reported. Every filter does one
+read, its work and one write per frame in both modes.
+
+  python3 scripts/desktop_bench.py [--bin target/release] [--seconds 15] [--out result.json]
+"""
+
+import argparse
+import datetime
+import json
+import os
+import platform
+import socket
+import statistics
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import ctypes
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "examples/desktop"))
+from chain import HEADER, Serveslot, write_slots  # noqa: E402
+
+CONFIGS = [  # width, height, frames/s
+    (320, 240, 30),
+    (1280, 720, 30),
+    (1920, 1080, 30),
+    (1920, 1080, 60),
+    (1920, 1080, 1000),  # as fast as the chain goes: capacity
+]
+TICK = os.sysconf("SC_CLK_TCK")
+
+
+def cpu_s(pids):
+    total = 0
+    for p in pids:
+        try:
+            f = Path(f"/proc/{p}/stat").read_text()
+            rest = f[f.rindex(")") + 2:].split()
+            total += int(rest[11]) + int(rest[12])
+        except (OSError, ValueError):
+            pass
+    return total / TICK
+
+
+def pattern(w, h):
+    row = bytes((x * 7) & 0xFF for x in range(w))
+    return row * (h * 2)
+
+
+class Run:
+    """Paced sender + receiver threads around a transport."""
+
+    def __init__(self, w, h, fps, seconds):
+        self.w, self.h, self.fps, self.seconds = w, h, fps, seconds
+        self.record = HEADER + w * h
+        self.base = pattern(w, h)
+        self.lat, self.seen, self.sent = [], set(), 0
+        self.stop = threading.Event()
+
+    def frame(self, seq):
+        off = (seq % self.h) * self.w
+        return struct.pack("<QQ", seq, time.monotonic_ns()) + self.base[off:off + self.w * self.h]
+
+    def receive(self, rec_header):
+        seq, t = struct.unpack_from("<QQ", rec_header)
+        self.lat.append((time.monotonic_ns() - t) / 1e6)
+        self.seen.add(seq)
+
+    def sender(self, send):
+        start = time.monotonic()
+        k = 0
+        while not self.stop.is_set():
+            target = start + k / self.fps
+            d = target - time.monotonic()
+            if d > 0:
+                time.sleep(d)
+            send(self.frame(k))
+            k += 1
+            self.sent = k
+
+    def measure(self, send, recv_loop, pids, warm):
+        # Warm-up: until frames come back.
+        rx = threading.Thread(target=recv_loop, daemon=True)
+        rx.start()
+        tx = threading.Thread(target=self.sender, args=(send,), daemon=True)
+        tx.start()
+        end = time.monotonic() + 15
+        while not self.seen and time.monotonic() < end:
+            time.sleep(0.05)
+        time.sleep(warm)
+        sent0, seen0, lat0 = self.sent, len(self.seen), len(self.lat)
+        c0, t0 = cpu_s(pids()), time.monotonic()
+        time.sleep(self.seconds)
+        c1, t1 = cpu_s(pids()), time.monotonic()
+        sent1, seen1, lat = self.sent, len(self.seen), self.lat[lat0:]
+        self.stop.set()
+        tx.join(timeout=5)
+        el = t1 - t0
+        lat.sort()
+
+        def pct(p):
+            return round(lat[min(len(lat) - 1, int(p * len(lat)))], 3) if lat else None
+
+        return {"seconds": round(el, 2), "sent": sent1 - sent0, "delivered": seen1 - seen0,
+                "lost": max(0, (sent1 - sent0) - (seen1 - seen0)),
+                "sent_per_s": round((sent1 - sent0) / el, 1), "delivered_per_s": round((seen1 - seen0) / el, 1),
+                "latency_ms_p50": pct(0.5), "latency_ms_p99": pct(0.99),
+                "latency_ms_mean": round(statistics.fmean(lat), 3) if lat else None,
+                "cpu_percent_of_one_core": round(100 * (c1 - c0) / el, 1),
+                "cpu_ms_per_delivered_frame": round(1000 * (c1 - c0) / max(1, seen1 - seen0), 3)}
+
+
+def shm_run(bins, invert, w, h, fps, seconds, warm, work):
+    r = Run(w, h, fps, seconds)
+    slots = work / f"slots-{w}x{h}-{fps}"
+    write_slots(slots, invert, bins / "serveslot-demo-relay", record=r.record)
+    host = Serveslot(bins / "libserveslot.so", slots, work / f"state-{w}x{h}-{fps}")
+    L = host.L
+    publ = host.check(L.serveslot_publisher_open(host.h, b"app/frames"))
+    sub = host.check(L.serveslot_subscriber_open(host.h, b"fx/out"))
+    buf = ctypes.create_string_buffer(r.record)
+
+    def send(rec):
+        L.serveslot_publish(publ, rec, len(rec))
+
+    def recv_loop():
+        while not r.stop.is_set():
+            if L.serveslot_recv(sub, buf, r.record, 100) > 0:
+                r.receive(ctypes.string_at(buf, HEADER))
+
+    def pids():
+        return [os.getpid()] + [v[1] for v in host.status().values() if v[1]]
+
+    try:
+        res = r.measure(send, recv_loop, pids, warm)
+        res["overwritten_at_app"] = L.serveslot_lost(sub)
+        return res
+    finally:
+        r.stop.set()
+        time.sleep(0.2)
+        host.stop()
+
+
+def socket_run(bins, invert, w, h, fps, seconds, warm):
+    r = Run(w, h, fps, seconds)
+    links = [socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM) for _ in range(4)]
+    cmds = [[str(invert), "--stdio"],
+            [sys.executable, str(ROOT / "examples/desktop/posterize.py"), "--stdio"],
+            [str(bins / "serveslot-demo-relay"), "--stdio"]]
+    procs = []
+    for i, cmd in enumerate(cmds):
+        procs.append(subprocess.Popen(cmd, stdin=links[i][1].fileno(), stdout=links[i + 1][0].fileno()))
+    for i in range(4):
+        if i < 3:
+            links[i][1].close()
+        if i > 0:
+            links[i][0].close()
+    tx_sock, rx_sock = links[0][0], links[3][1]
+
+    def send(rec):
+        tx_sock.sendall(struct.pack("<I", len(rec)) + rec)
+
+    def read_exact(view):
+        while view:
+            n = rx_sock.recv_into(view)
+            if not n:
+                return False
+            view = view[n:]
+        return True
+
+    buf = bytearray(r.record)
+    head = bytearray(4)
+
+    def recv_loop():
+        rx_sock.settimeout(0.5)
+        while not r.stop.is_set():
+            try:
+                if not read_exact(memoryview(head)):
+                    return
+                n = struct.unpack("<I", head)[0]
+                if not read_exact(memoryview(buf)[:n]):
+                    return
+            except (TimeoutError, OSError):
+                continue
+            r.receive(bytes(buf[:HEADER]))
+
+    try:
+        return r.measure(send, recv_loop, lambda: [os.getpid()] + [p.pid for p in procs], warm)
+    finally:
+        r.stop.set()
+        tx_sock.close()
+        for p in procs:
+            p.kill()
+            p.wait()
+        rx_sock.close()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--bin")
+    ap.add_argument("--seconds", type=float, default=15)
+    ap.add_argument("--warm", type=float, default=2)
+    ap.add_argument("--out")
+    a = ap.parse_args()
+    if not a.bin:
+        subprocess.run(["cargo", "build", "-q", "--release", "--locked", "-p", "serveslot"], cwd=ROOT, check=True)
+    bins = Path(a.bin or ROOT / "target/release").resolve()
+    rows = []
+    with tempfile.TemporaryDirectory(prefix="serveslot-dbench-") as work:
+        work = Path(work)
+        invert = work / "invert"
+        subprocess.run(["cc", "-O2", "-I", str(ROOT / "sdk/c"), "-o", str(invert),
+                        str(ROOT / "examples/desktop/invert.c")], check=True)
+        for w, h, fps in CONFIGS:
+            row = {"frame": [w, h], "record_bytes": HEADER + w * h, "fps_target": fps}
+            row["shared_memory"] = shm_run(bins, invert, w, h, fps, a.seconds, a.warm, work)
+            row["unix_socket"] = socket_run(bins, invert, w, h, fps, a.seconds, a.warm)
+            s, u = row["shared_memory"], row["unix_socket"]
+            print(f"{w}x{h}@{fps}: shm {s['delivered_per_s']}/s p50 {s['latency_ms_p50']} ms p99 "
+                  f"{s['latency_ms_p99']} ms cpu {s['cpu_ms_per_delivered_frame']} ms/frame lost {s['lost']} | socket "
+                  f"{u['delivered_per_s']}/s p50 {u['latency_ms_p50']} ms p99 {u['latency_ms_p99']} ms "
+                  f"cpu {u['cpu_ms_per_delivered_frame']} ms/frame lost {u['lost']}", flush=True)
+            rows.append(row)
+    cpu = next((l.split(":", 1)[1].strip() for l in Path("/proc/cpuinfo").read_text().splitlines()
+                if l.lower().startswith(("model name", "cpu model"))), None)
+    res = {"check": "desktop-bench", "date": datetime.date.today().isoformat(),
+           "machine": {"arch": platform.machine(), "kernel": platform.release(), "cpu": cpu, "cpus": os.cpu_count()},
+           "python": platform.python_version(), "seconds_per_run": a.seconds, "warm_up_s": a.warm,
+           "chain": "invert (C) -> posterize (Python) -> gain (Rust); driver in Python",
+           "settings": {"shared_memory": "Serveslot embedded host (C ABI), lossy rings of default capacity, "
+                                         "plugins under the embedded defaults",
+                        "unix_socket": "socketpair(AF_UNIX, SOCK_STREAM) per link, default buffers, "
+                                       "u32 length framing, blocking"},
+           "runs": rows}
+    if a.out:
+        Path(a.out).write_text(json.dumps(res, indent=1) + "\n")
+
+
+if __name__ == "__main__":
+    main()
