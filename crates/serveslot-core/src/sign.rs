@@ -82,6 +82,14 @@ impl Signer {
         })
     }
 
+    /// A key from a fixed seed (tests and fuzzing; real keys come from
+    /// [`keygen`]).
+    pub fn from_seed(seed: [u8; Seed::BYTES]) -> Self {
+        Self {
+            kp: KeyPair::from_seed(Seed::new(seed)),
+        }
+    }
+
     pub fn public(&self) -> PublicKey {
         self.kp.pk
     }
@@ -129,6 +137,11 @@ pub fn keygen(base: &Path, comment: &str) -> Result<(PathBuf, PathBuf), String> 
 /// Parses one public key file.
 pub fn load_public(path: &Path) -> Result<PublicKey, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    parse_public(&text).ok_or(format!("{}: not an serveslot public key", path.display()))
+}
+
+/// Parses the text of a public key file.
+pub fn parse_public(text: &str) -> Option<PublicKey> {
     let mut parts = text.split_whitespace();
     let ok = parts.next() == Some(PUBLIC_TAG);
     parts
@@ -136,7 +149,6 @@ pub fn load_public(path: &Path) -> Result<PublicKey, String> {
         .filter(|_| ok)
         .and_then(unhex)
         .and_then(|b| PublicKey::from_slice(&b).ok())
-        .ok_or(format!("{}: not an serveslot public key", path.display()))
 }
 
 /// Which signatures an unpack accepts.

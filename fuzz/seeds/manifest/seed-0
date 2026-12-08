@@ -1,0 +1,29 @@
+name = "meter"
+version = "0.1.0"
+exec = "run.sh"
+args = ["--fast"]
+
+[limits]
+memory_mb = 16
+cpu_percent = 20
+
+[needs]
+net = "local"
+read = ["/etc/hosts"]
+connect = ["127.0.0.1:80"]
+serial = [{ path = "/dev/ttyUSB0", baud = 9600 }]
+i2c = [{ bus = 1, addresses = [0x48] }]
+gpio = [{ chip = "gpiochip0", lines = [17], direction = "output" }]
+
+[health]
+stable_seconds = 5
+
+[[publish]]
+topic = "meter/raw"
+record_size = 64
+capacity = 16
+lossless = true
+
+[[subscribe]]
+topic = "clock/tick"
+record_size = 8

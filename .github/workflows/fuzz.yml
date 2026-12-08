@@ -1,0 +1,39 @@
+# faz-5/04: libFuzzer on the parsers (scripts/fuzz.sh), one job per target.
+# Started by hand; the faz-5/04 criterion is 30 minutes per target.
+name: fuzz
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Minutes per target"
+        default: "30"
+permissions:
+  contents: read
+jobs:
+  fuzz:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [manifest, package, signature, message]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      MINUTES: ${{ inputs.minutes || '30' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          rustup toolchain install nightly --profile minimal
+          cargo install cargo-fuzz --locked
+      - name: Fuzz
+        run: |
+          case "$MINUTES" in ''|*[!0-9]*) echo "::error::minutes must be a number"; exit 1 ;; esac
+          bash scripts/fuzz.sh $(( MINUTES * 60 )) ${{ matrix.target }} --out fuzz-${{ matrix.target }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: |
+            fuzz-*.json
+            fuzz/artifacts/
+          if-no-files-found: ignore

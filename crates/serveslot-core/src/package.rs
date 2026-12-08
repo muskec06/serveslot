@@ -228,9 +228,16 @@ fn read_all(
         if total > MAX_TOTAL {
             return Err(format!("package exceeds {MAX_TOTAL} bytes"));
         }
-        let mut data = vec![0u8; m.size as usize];
-        r.read_exact(&mut data)
-            .map_err(|e| format!("{}: truncated: {e}", m.name))?;
+        // Grows as bytes arrive: a header claiming a large size on a short
+        // input does not allocate that size up front (faz-5/04).
+        let mut data = Vec::new();
+        r.by_ref()
+            .take(m.size)
+            .read_to_end(&mut data)
+            .map_err(|e| format!("{}: {e}", m.name))?;
+        if data.len() as u64 != m.size {
+            return Err(format!("{}: truncated", m.name));
+        }
         let pad = (BLOCK - data.len() % BLOCK) % BLOCK;
         r.read_exact(&mut block[..pad])
             .map_err(|e| format!("truncated archive: {e}"))?;
@@ -408,8 +415,13 @@ pub fn pack(
 
 /// Reads and verifies a package without writing anything.
 pub fn inspect(path: &Path) -> Result<Package, String> {
-    let mut r =
-        io::BufReader::new(File::open(path).map_err(|e| format!("{}: {e}", path.display()))?);
+    inspect_reader(io::BufReader::new(
+        File::open(path).map_err(|e| format!("{}: {e}", path.display()))?,
+    ))
+}
+
+/// [`inspect`] from any reader (the package bytes).
+pub fn inspect_reader(mut r: impl Read) -> Result<Package, String> {
     let mut text = None;
     let mut members = Vec::new();
     let (sums, signature) = read_all(&mut r, |name, data| {

@@ -3,6 +3,8 @@
 pub mod bus;
 pub mod control;
 pub mod devices;
+#[doc(hidden)]
+pub mod fuzz;
 pub mod install;
 pub mod logfile;
 pub mod manifest;

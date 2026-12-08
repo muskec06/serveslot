@@ -10,7 +10,7 @@ members = [
     "crates/serveslot-stage",
 ]
 # WASM guests build for wasm32 separately (scripts/bench_wasm.sh).
-exclude = ["crates/serveslot-bench/guest"]
+exclude = ["crates/serveslot-bench/guest", "fuzz"]
 
 [workspace.package]
 version = "0.1.0"
