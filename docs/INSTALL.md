@@ -107,7 +107,39 @@ back to an older package works the same way (`apt-get install
 directions (`scripts/upgrade_check.py`). Before 1.0 a minor version may
 break interfaces; read `CHANGELOG.md` first (`docs/VERSIONING.md`).
 
-## 5. Remove
+## 5. Desktop (user session)
+
+On a desktop, serveslotd can run in your own session instead of as a system
+service: no root, and plugins run as you. The packages install a user unit
+for this; it is off until you enable it:
+
+```sh
+systemctl --user enable --now serveslotd
+systemctl --user status serveslotd
+```
+
+Run as an ordinary user, every `serveslotd` command uses your own folders
+(XDG base directories); as root it uses the system ones:
+
+| | user | system (root) |
+| --- | --- | --- |
+| plugins | `~/.local/share/serveslot/slots` | `/var/lib/serveslot/slots` |
+| state, logs, status socket | `~/.local/state/serveslot` | `/var/lib/serveslot/state` |
+| trusted keys | `~/.config/serveslot/trusted` (if it exists, else `/etc/serveslot/trusted`) | `/etc/serveslot/trusted` |
+
+So `serveslotd install plugin.slot`, `serveslotd uninstall <name>` and
+`serveslotd status` need no `--root` or `--state-dir` in your session. To
+keep plugins running after you log out: `loginctl enable-linger $USER`.
+
+Without root, plugins share your user id: memory and CPU limits use cgroups
+when your user manager delegates them (systemd does by default), and the
+sandbox (Landlock, seccomp) still applies, but the private `/dev` and other
+mount namespaces need root. See `SECURITY.md` for what holds in each mode.
+A package upgrade does not restart user services: run `systemctl --user
+restart serveslotd`. Removing the package leaves your own folders.
+CI checks this setup (`scripts/user_session_check.py`).
+
+## 6. Remove
 
 Debian and Ubuntu; `remove` keeps `/var/lib/serveslot` and `/etc/serveslot`,
 `purge` deletes them too:

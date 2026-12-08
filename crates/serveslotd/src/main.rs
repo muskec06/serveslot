@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
-const USAGE: &str = "usage: serveslotd [--version | --help]\n       serveslotd check <folder>\n       serveslotd run <folder> [--state-dir <dir>] [--runtime-root <dir>] [--metrics-file <file>]   (folder: /var/lib/serveslot/slots for installed packages)\n       serveslotd status [--json] [--state-dir <dir>]   (asks the running serveslotd)\n       serveslotd service run <folder> [...]   (Windows: as a service started by the SCM)";
+const USAGE: &str = "usage: serveslotd [--version | --help]\n       serveslotd check <folder>\n       serveslotd run [<folder>] [--state-dir <dir>] [--runtime-root <dir>] [--metrics-file <file>]   (default folder: /var/lib/serveslot/slots as root, ~/.local/share/serveslot/slots otherwise)\n       serveslotd status [--json] [--state-dir <dir>]   (asks the running serveslotd)\n       serveslotd service run <folder> [...]   (Windows: as a service started by the SCM)";
 
 /// The arguments of `serveslotd run`.
 struct RunArgs {
@@ -30,8 +30,20 @@ fn parse_run(args: &[String]) -> Option<RunArgs> {
             _ => return None,
         }
     }
+    let dir = match dir {
+        Some(d) => d,
+        None => {
+            // The default folder: created if missing, so a fresh user
+            // session starts with no plugins instead of an error.
+            let d = serveslotd::paths::defaults().slots;
+            if let Err(e) = std::fs::create_dir_all(&d) {
+                eprintln!("serveslotd: {}: {e}", d.display());
+            }
+            d
+        }
+    };
     Some(RunArgs {
-        dir: dir?,
+        dir,
         state_dir,
         runtime_root,
         metrics_file,
@@ -95,7 +107,7 @@ fn status(args: &[String]) -> ExitCode {
     let mut json = false;
     let mut state_dir = std::env::var_os("SERVESLOT_STATE_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(serveslotd::DEFAULT_STATE_DIR));
+        .unwrap_or_else(|| serveslotd::paths::defaults().state);
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {

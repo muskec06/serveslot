@@ -1069,14 +1069,16 @@ fn kernel_release() -> String {
         .unwrap_or_else(|| "windows".into())
 }
 
+/// True when the runtime runs as root (a system service): `RunAs::Auto`
+/// then drops plugins to `nobody`, and serveslotd uses machine-wide folders.
 #[cfg(unix)]
-fn is_root() -> bool {
+pub fn is_root() -> bool {
     rustix::process::getuid().is_root()
 }
 
 /// Windows has no root uid; plugins run as the runtime's user (a separate
 /// low-rights identity comes with AppContainer, faz-3/04).
 #[cfg(windows)]
-fn is_root() -> bool {
+pub fn is_root() -> bool {
     false
 }

@@ -5,6 +5,7 @@
 #[cfg(unix)]
 pub mod launchd;
 pub mod package;
+pub mod paths;
 pub mod status;
 #[cfg(unix)]
 pub mod systemd;
@@ -26,7 +27,7 @@ use std::time::{Duration, Instant};
 pub use serveslot_core::supervisor::{Config, State, Status, Supervisor};
 use serveslot_core::{install, manifest, selfupdate};
 
-/// Default state folder on servers.
+/// Default state folder on servers (as root; other users: `paths`).
 #[cfg(unix)]
 pub const DEFAULT_STATE_DIR: &str = "/var/lib/serveslot/state";
 /// Default state folder on Windows (machine-wide program data).
@@ -40,7 +41,7 @@ pub const SYNC_EVERY: Duration = Duration::from_secs(1);
 /// Server defaults: the core's isolation defaults with Serveslot's state folder.
 pub fn server_config(state_dir: Option<PathBuf>) -> Config {
     Config {
-        state_dir: state_dir.unwrap_or_else(|| PathBuf::from(DEFAULT_STATE_DIR)),
+        state_dir: state_dir.unwrap_or_else(|| paths::defaults().state),
         ..Config::default()
     }
 }

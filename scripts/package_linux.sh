@@ -18,6 +18,7 @@
 # serveslot-<version>-linux-<arch>/ with the unit's paths unchanged):
 #   /usr/bin/serveslotd
 #   /usr/lib/systemd/system/serveslotd.service
+#   /usr/lib/systemd/user/serveslotd.service (user session, off by default)
 #   /usr/lib/<multiarch>/libserveslot.so (static library: build from source)
 #   /usr/include/serveslot.h, serveslot_plugin.h
 #   /usr/lib/python3/dist-packages/serveslot_plugin.py
@@ -75,6 +76,8 @@ install -Dm755 "$REL/serveslotd" "$T/usr/bin/serveslotd"
 strip "$T/usr/bin/serveslotd" 2>/dev/null || true
 sed 's#/usr/local/bin/serveslotd#/usr/bin/serveslotd#' packaging/serveslotd.service \
   | install -Dm644 /dev/stdin "$T/usr/lib/systemd/system/serveslotd.service"
+sed 's#/usr/local/bin/serveslotd#/usr/bin/serveslotd#' packaging/serveslotd-user.service \
+  | install -Dm644 /dev/stdin "$T/usr/lib/systemd/user/serveslotd.service"
 install -Dm644 "$REL/libserveslot.so" "$T/usr/lib/$MULTI/libserveslot.so"
 strip --strip-unneeded "$T/usr/lib/$MULTI/libserveslot.so" 2>/dev/null || true
 install -Dm644 crates/serveslot/include/serveslot.h "$T/usr/include/serveslot.h"
@@ -187,6 +190,7 @@ cp -a $R/. %{buildroot}/
 %files
 /usr/bin/serveslotd
 /usr/lib/systemd/system/serveslotd.service
+/usr/lib/systemd/user/serveslotd.service
 /usr/lib64/libserveslot.so
 /usr/include/serveslot.h
 /usr/include/serveslot_plugin.h

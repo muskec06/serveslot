@@ -1,0 +1,23 @@
+# Serveslot plugin host in a user's own session (docs/INSTALL.md, "Desktop
+# (user session)"): no root; slots in ~/.local/share/serveslot/slots, state
+# and the status socket in ~/.local/state/serveslot, trusted keys in
+# ~/.config/serveslot/trusted (else /etc/serveslot/trusted).
+#   systemctl --user enable --now serveslotd
+[Unit]
+Description=Serveslot plugin host (user session)
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=/usr/local/bin/serveslotd run
+# Plugins get their own cgroup v2 groups when the user manager delegates
+# memory and cpu (systemd does by default); otherwise rlimits.
+Delegate=yes
+KillMode=mixed
+TimeoutStopSec=30
+WatchdogSec=30
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=default.target

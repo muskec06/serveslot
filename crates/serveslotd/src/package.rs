@@ -58,7 +58,7 @@ pub fn command(args: &[String]) -> Option<Result<String, String>> {
             Trust::from_dir(
                 trust_dir
                     .as_deref()
-                    .unwrap_or_else(|| DEFAULT_TRUST_DIR.as_ref()),
+                    .unwrap_or(&crate::paths::defaults().trust),
             )
         }
     };
@@ -86,7 +86,7 @@ pub fn command(args: &[String]) -> Option<Result<String, String>> {
         ("verify-sums", [sums], None) if !allow_unsigned => trust().and_then(|t| verify_sums(sums, &t)),
         ("inspect", [file], None) => package::inspect(file).map(|p| package::describe(&p)),
         ("install", [file], None) => trust().and_then(|t| {
-            let root = root.unwrap_or_else(|| PathBuf::from(DEFAULT_ROOT));
+            let root = root.unwrap_or_else(|| crate::paths::defaults().slots);
             serveslot_core::install::install(file, &root, &t).map(|i| {
                 format!(
                     "{} {} installed into {} ({}, signed: {}){}",
@@ -102,7 +102,7 @@ pub fn command(args: &[String]) -> Option<Result<String, String>> {
             })
         }),
         ("uninstall", [name], None) => {
-            let root = root.unwrap_or_else(|| PathBuf::from(DEFAULT_ROOT));
+            let root = root.unwrap_or_else(|| crate::paths::defaults().slots);
             serveslot_core::install::mark_removed(&root, &name.to_string_lossy()).map(|slot| {
                 format!(
                     "{} marked for removal; a running serveslotd stops it and deletes the folder",

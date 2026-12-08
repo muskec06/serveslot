@@ -21,6 +21,7 @@ esac
 check "serveslotd --version" sh -c "serveslotd --version | grep -q '^serveslotd [0-9]'"
 check "folders made at install" test -d /var/lib/serveslot/slots -a -d /etc/serveslot/trusted
 check "systemd unit installed" grep -q '^ExecStart=/usr/bin/serveslotd run' /usr/lib/systemd/system/serveslotd.service
+check "user unit installed" grep -q '^ExecStart=/usr/bin/serveslotd run$' /usr/lib/systemd/user/serveslotd.service
 check "embedding library resolves" sh -c "ldconfig -p | grep -q libserveslot.so || ls /usr/lib/*/libserveslot.so /usr/lib64/libserveslot.so 2>/dev/null | grep -q ."
 
 W=$(mktemp -d)

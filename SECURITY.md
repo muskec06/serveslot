@@ -56,6 +56,10 @@ it runs in CI on x86_64 and aarch64 (results/*-guvenlik.json).
   `strict = true` plugins); Landlock ABI < 6 does not scope signals and
   abstract sockets: plugins running as the same user can then signal each
   other.
+- In a user session (`systemctl --user`, no root; docs/INSTALL.md) plugins
+  run as that user: no private `/dev` (mount namespaces need root), and
+  the list above holds only where Landlock and seccomp cover it. A review
+  of this mode is in progress (faz-6/02).
 - A plugin's manifest is its author's: an administrator should read it
   (`serveslotd inspect <file.slot>`) before trusting the key that signed it.
 - Kernel vulnerabilities are out of scope. macOS (Seatbelt) and Windows
