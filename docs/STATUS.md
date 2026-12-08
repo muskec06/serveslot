@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-6/03 Gömülü kip sağlamlığı.
-**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-6/03b Gömülü dayanıklılık.
+**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-08 faz-5 faz sonu](reports/2026-12-08-faz-5-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063)
 
@@ -28,7 +28,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | --- | --- | --- |
 | [01-kullanici-oturumu](steps/faz-6/01-kullanici-oturumu.md) | tamam | e2cc3ec |
 | [02-kok-olmadan-yalitim](steps/faz-6/02-kok-olmadan-yalitim.md) | tamam | 73d39ca |
-| [03a-gomulu-kurma-durum](steps/faz-6/03a-gomulu-kurma-durum.md) | bekliyor | |
+| [03a-gomulu-kurma-durum](steps/faz-6/03a-gomulu-kurma-durum.md) | tamam | b24f36b |
 | [03b-gomulu-dayaniklilik](steps/faz-6/03b-gomulu-dayaniklilik.md) | bekliyor | |
 | [04-ornek-masaustu-uygulama](steps/faz-6/04-ornek-masaustu-uygulama.md) | bekliyor | |
 | [05-bosta-maliyet](steps/faz-6/05-bosta-maliyet.md) | bekliyor | |
@@ -41,6 +41,14 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-6/03a-gomulu-kurma-durum — tamam (b24f36b)
+- Ne var: crates/serveslot/src/lib.rs (`Host::install(paket, &Trust)`, `remove`, `status`; ana iş parçacığı yuvaları 1 sn'de bir eşler, `start` önce `install::recover`); ffi.rs (`serveslot_install/remove/status_get`, `serveslot_status`; ABI 1); bus.rs (`Bus::add_missing`, Arc kopyala-yaz: yeni konu çalışırken eklenir); tests/embedded.rs (kur/kaldır, C ABI, uygulama SIGKILL → eklentiler ölür); examples/embedding/app.c; EMBEDDING.md
+- Sonraki adımın kullanacağı: `Host::install/remove/status`, `plugins_die_when_the_application_is_killed` deseni (yeniden çalıştırılan test ikilisi)
+- Çalıştır: `cargo test -p serveslot --test embedded`
+- Ölçüm: yok (işlev adımı); CI run 48146521539 (linux), macos/windows yeşil
+- Karar: D-068
+- Açık/sorun: cgroup'suz kipte eklentinin torunları uygulama SIGKILL'inde yaşar (EMBEDDING.md'de); soak süreç ölçütü tek örnek yerine medyan (a4d0b94)
 
 ### faz-6/02-kok-olmadan-yalitim — tamam (73d39ca)
 - Ne var: platform/linux/child.rs (`UserNs`: root'suz eklenti kendi kullanıcı ad alanında → özel /dev, boş ağ, ad alanı başına RLIMIT_NPROC; `peer_trusted`: durum soketi ad alanı dışındaki eşe cevap vermez); `Isolation::user_ns`; packaging/apparmor/serveslotd (.deb, Ubuntu 23.10+ kısıtı için `userns`); hostile_check.py `--user` (systemd --user konteynerinde) + `home_file` denemesi; user_session_check'e /dev ve ad alanı denetimi
@@ -57,12 +65,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm: 15/15 iki mimaride; hazır olma 121,2 ms / durma 95,2 ms (x86, Xeon 6975P-C), 169,6 / 133,2 ms (arm64); CI run 48095273347; results/2026-12-08-{x86,arm64}-kullanici-oturumu.json
 - Karar: D-065 (XDG, birim varsayılan kapalı, yükseltme kullanıcı servislerini yeniden başlatmaz), D-066 (cgroup_always)
 - Açık/sorun: root'suz kipte mount ad alanı yok → eklenti /dev görür (faz-6/02); Rlimit kipinde aynı uid için süreç sınırı yok; systemd dışında durunca slot-* cgroup klasörleri silinmez
-
-### faz-5/06-faz5-kapisi — tamam (3e1b44a)
-- Ne var: scripts/gate_faz5.py (`--evidence <dir>`: upgrade/soak/guvenlik/gate-faz4-{x86,arm64}.json + fuzz.json; status testlerini kendisi koşar); docs/reports/2026-12-08-faz-5-faz-sonu.md
-- Sonraki adımın kullanacağı: kanıt CI'dan: linux.yml (soak_minutes=120), fuzz.yml (minutes=30), release.yml (tag) aynı commit'te
-- Çalıştır: `python3 scripts/gate_faz5.py --evidence <indirilen artefaktlar>`
-- Ölçüm: 6/6; RSS 4946→5004 KB x86 (Xeon 6975P-C), 4394→4436 KB arm64; fuzz 0 bulgu; saldırgan 60/60; Faz 4 kapısı 10/10 (rc.2 taslağı) (results/2026-12-08-gate-faz5.json)
-- Karar: D-063
-- Açık: x86 RSS 5 MB sınırında; `pids.max` yolu sınanmadı; özel açık bildirimi kapalı; sonraki faz kullanıcı kararı
-
