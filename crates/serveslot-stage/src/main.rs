@@ -170,58 +170,69 @@ fn sink(size: usize, n: usize, result: &str, socket: Option<&str>, topic: &str) 
     // --copy: copy each record out before reading it, even when it could
     // be read in place (to compare the two).
     let copy = std::env::args().any(|a| a == "--copy");
+    // --repeat: write a fresh result for every n records, for ever (soak
+    // runs, faz-5/02); `lost` then counts the records lost in that batch.
+    let repeat = std::env::args().any(|a| a == "--repeat");
     let mut buf = vec![0u8; size];
-    let mut lat = Vec::with_capacity(n);
-    let mut first_ms = 0.0;
-    let mut sum = 0u64;
-    let mut bad = 0u64;
-    let mut tags = String::new();
-    while lat.len() < n {
-        // Read every byte, as a real consumer would: in place on a lossless
-        // topic (zero copy), from a copy otherwise.
-        let mut inspect = |b: &[u8]| {
-            let stamp = u64::from_le_bytes(b[8..16].try_into().unwrap());
-            sum = b.iter().fold(sum, |a, &x| a.wrapping_add(u64::from(x)));
-            if b.len() >= 24 {
-                let fill = b[0];
-                bad += u64::from(b[24..].iter().any(|&x| x != fill));
-                tags = b[16..24].iter().map(|x| format!("{x:02x}")).collect();
+    let mut lost_before = 0;
+    loop {
+        let mut lat = Vec::with_capacity(n);
+        let mut first_ms = 0.0;
+        let mut sum = 0u64;
+        let mut bad = 0u64;
+        let mut tags = String::new();
+        while lat.len() < n {
+            // Read every byte, as a real consumer would: in place on a lossless
+            // topic (zero copy), from a copy otherwise.
+            let mut inspect = |b: &[u8]| {
+                let stamp = u64::from_le_bytes(b[8..16].try_into().unwrap());
+                sum = b.iter().fold(sum, |a, &x| a.wrapping_add(u64::from(x)));
+                if b.len() >= 24 {
+                    let fill = b[0];
+                    bad += u64::from(b[24..].iter().any(|&x| x != fill));
+                    tags = b[16..24].iter().map(|x| format!("{x:02x}")).collect();
+                }
+                stamp
+            };
+            let stamp = match &mut input {
+                In::Bus(s) if copy => {
+                    let n = s.recv(&mut buf);
+                    inspect(&buf[..n])
+                }
+                In::Bus(s) => s.recv_with(&mut inspect),
+                In::Sock(s) => {
+                    s.read_exact(&mut buf)?;
+                    inspect(&buf)
+                }
+            };
+            let now = now_ns();
+            if lat.is_empty() {
+                first_ms = now as f64 / 1e6;
             }
-            stamp
-        };
-        let stamp = match &mut input {
-            In::Bus(s) if copy => {
-                let n = s.recv(&mut buf);
-                inspect(&buf[..n])
-            }
-            In::Bus(s) => s.recv_with(&mut inspect),
-            In::Sock(s) => {
-                s.read_exact(&mut buf)?;
-                inspect(&buf)
-            }
-        };
-        let now = now_ns();
-        if lat.is_empty() {
-            first_ms = now as f64 / 1e6;
+            lat.push(now.saturating_sub(stamp) / 1000);
         }
-        lat.push(now.saturating_sub(stamp) / 1000);
-    }
-    let last_ms = now_ns() as f64 / 1e6;
-    let lost = match &input {
-        In::Bus(s) => s.lost(),
-        In::Sock(_) => 0,
-    };
-    lat.sort_unstable();
-    let p = |q: f64| lat[((lat.len() - 1) as f64 * q).round() as usize];
-    let json = format!(
+        let last_ms = now_ns() as f64 / 1e6;
+        let lost_total = match &input {
+            In::Bus(s) => s.lost(),
+            In::Sock(_) => 0,
+        };
+        let lost = lost_total - lost_before;
+        lost_before = lost_total;
+        lat.sort_unstable();
+        let p = |q: f64| lat[((lat.len() - 1) as f64 * q).round() as usize];
+        let json = format!(
         "{{\"first_unix_ms\": {first_ms:.1}, \"last_unix_ms\": {last_ms:.1}, \"records\": {n}, \"lost\": {lost}, \"p50_us\": {}, \"p99_us\": {}, \"max_us\": {}, \"checksum\": {sum}, \"bad\": {bad}, \"tags\": \"{tags}\"}}\n",
         p(0.5),
         p(0.99),
         lat[lat.len() - 1]
     );
-    let tmp = format!("{result}.tmp");
-    std::fs::write(&tmp, json)?;
-    std::fs::rename(&tmp, result)?;
+        let tmp = format!("{result}.tmp");
+        std::fs::write(&tmp, json)?;
+        std::fs::rename(&tmp, result)?;
+        if !repeat {
+            break;
+        }
+    }
     loop {
         // Keep draining so the source never blocks; memory stays as in steady state.
         match &mut input {

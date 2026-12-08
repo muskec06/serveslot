@@ -6,6 +6,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      soak_minutes:
+        description: "Length of the soak run (scripts/soak.py); 120 for the faz-5/02 criterion"
+        default: "10"
 permissions:
   contents: read
 jobs:
@@ -124,4 +128,35 @@ jobs:
         with:
           name: upgrade-${{ matrix.arch }}
           path: upgrade-*.json
+  soak:
+    # faz-5/02: serveslotd under load, kills and package churn; 10 minutes
+    # on every push, longer when dispatched with soak_minutes.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04, tag: x86 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm, tag: arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    env:
+      MINUTES: ${{ inputs.soak_minutes || '10' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          command -v cargo || { curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; }
+          . "$HOME/.cargo/env" 2>/dev/null || true
+          cargo build --release --locked -p serveslotd -p serveslot-stage
+      - name: Soak
+        run: |
+          case "$MINUTES" in ''|*[!0-9]*) echo "::error::soak_minutes must be a number"; exit 1 ;; esac
+          every=$(( MINUTES >= 60 ? 60 : 30 ))
+          sudo python3 scripts/soak.py --bin target/release --duration $(( MINUTES * 60 )) --every $every \
+            --out soak-${{ matrix.tag }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soak-${{ matrix.arch }}
+          path: soak-*.json
 
