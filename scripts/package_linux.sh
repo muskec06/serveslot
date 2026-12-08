@@ -23,6 +23,7 @@
 #   /usr/include/serveslot.h, serveslot_plugin.h
 #   /usr/lib/python3/dist-packages/serveslot_plugin.py
 #   /usr/share/doc/serveslot/{copyright,CHANGELOG.md,THIRD_PARTY_NOTICES.md}
+#   /etc/apparmor.d/serveslotd (.deb only: user namespaces on Ubuntu)
 #   folders made at install: /var/lib/serveslot/{slots,state}, /etc/serveslot/trusted
 # The .rpm differs where Fedora/RHEL put things: /usr/lib64/libserveslot.so
 # and /usr/share/serveslot/python/serveslot_plugin.py (site-packages is
@@ -102,6 +103,8 @@ stamp "$STAGE/$TGZ"
 tar -C "$STAGE" --sort=name --owner=0 --group=0 --numeric-owner -cf - "$TGZ" | gzip -9n > "$OUT/$TGZ.tar.gz"
 
 # .deb
+# AppArmor (Ubuntu): lets serveslotd give plugins user namespaces.
+install -Dm644 packaging/apparmor/serveslotd "$T/etc/apparmor.d/serveslotd"
 mkdir -p "$T/DEBIAN"
 SIZE=$(du -sk "$T/usr" | cut -f1)
 cat > "$T/DEBIAN/control" <<EOF
@@ -120,11 +123,16 @@ Description: plugin host with zero-copy data paths and crash isolation
  Includes the embedding library and the C and Python plugin SDKs.
 EOF
 cat > "$T/DEBIAN/conffiles" <<EOF
+/etc/apparmor.d/serveslotd
 EOF
 cat > "$T/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
 mkdir -p /var/lib/serveslot/slots /var/lib/serveslot/state /etc/serveslot/trusted
+# Older AppArmor (no abi 4.0) cannot parse the profile and needs none.
+if command -v apparmor_parser >/dev/null && [ -d /sys/kernel/security/apparmor ]; then
+  apparmor_parser -r -T -W /etc/apparmor.d/serveslotd 2>/dev/null || true
+fi
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload || true
   # upgrade or downgrade: a running service moves to the new binary
@@ -145,11 +153,13 @@ set -e
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload || true
 fi
+if [ "$1" = remove ] && command -v apparmor_parser >/dev/null && [ -f /etc/apparmor.d/serveslotd ]; then
+  apparmor_parser -R /etc/apparmor.d/serveslotd 2>/dev/null || true
+fi
 if [ "$1" = purge ]; then
   rm -rf /var/lib/serveslot /etc/serveslot
 fi
 EOF
-rm "$T/DEBIAN/conffiles"
 chmod 755 "$T/DEBIAN/postinst" "$T/DEBIAN/prerm" "$T/DEBIAN/postrm"
 DEB="serveslot_${VERSION}_${DEB_ARCH}.deb"
 stamp "$T"

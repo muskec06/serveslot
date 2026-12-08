@@ -1,0 +1,14 @@
+# AppArmor profile for serveslotd (faz-6/02). It confines nothing
+# (flags=unconfined); it only allows the unprivileged user namespaces in
+# which a non-root serveslotd starts its plugins. Ubuntu 23.10+ refuses
+# them to programs without such a profile
+# (kernel.apparmor_restrict_unprivileged_userns = 1).
+# Installed by the .deb as /etc/apparmor.d/serveslotd.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile serveslotd /usr/{,local/}bin/serveslotd flags=(unconfined) {
+  userns,
+
+  include if exists <local/serveslotd>
+}

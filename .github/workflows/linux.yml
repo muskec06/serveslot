@@ -202,6 +202,12 @@ jobs:
           command -v cargo || { curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; }
           . "$HOME/.cargo/env" 2>/dev/null || true
           cargo build --release --locked -p serveslotd -p serveslot-stage -p serveslot-core --bins
+      - name: AppArmor profile (as the .deb loads it)
+        # Ubuntu 24.04 restricts unprivileged user namespaces; the profile
+        # lets serveslotd use them (the container shares this kernel).
+        run: |
+          cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns || true
+          sudo apparmor_parser -r -T -W packaging/apparmor/serveslotd
       - name: User session
         run: sudo python3 scripts/user_session_check.py --bin target/release --out kullanici-oturumu-${{ matrix.tag }}.json
       - name: Hostile plugins (user session)

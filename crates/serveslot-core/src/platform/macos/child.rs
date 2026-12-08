@@ -85,6 +85,10 @@ impl UserNs {
     pub fn probe() -> Option<Self> {
         None
     }
+
+    pub fn current() -> Self {
+        Self
+    }
 }
 
 impl ChildSetup {
