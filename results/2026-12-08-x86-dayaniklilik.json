@@ -1,0 +1,1574 @@
+{
+ "check": "soak",
+ "date": "2026-12-08",
+ "passed": true,
+ "duration_s": 7200,
+ "every_s": 60,
+ "warm_up_s": 600,
+ "seed": 1,
+ "machine": {
+  "arch": "x86_64",
+  "kernel": "7.0.0-1020-azure",
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "cpus": 4
+ },
+ "load": {
+  "pairs": 10,
+  "records_per_s_per_pair": 1000,
+  "record_bytes": 4096,
+  "tickers": 5,
+  "crashers": 2,
+  "crash_after_s": [
+   12,
+   25
+  ],
+  "kill_every_s": 15,
+  "package_cycle_every_s": 60
+ },
+ "events": {
+  "kills": 479,
+  "installs": 80,
+  "uninstalls": 39,
+  "install_errors": []
+ },
+ "checks": {
+  "serveslotd alive throughout": true,
+  "RSS: last third median <= 1.05 x first third": true,
+  "fds do not grow": true,
+  "threads do not grow": true,
+  "processes do not grow": true,
+  "/dev/shm entries do not grow": true,
+  "state folder within the log rotation cap": true,
+  "no zombie lasts two samples": true,
+  "every sink fresh, nothing lost or bad": true,
+  "SIGTERM stops every plugin within 10 s": true
+ },
+ "summary": {
+  "rss_kb_first_third_median": 4298.0,
+  "rss_kb_last_third_median": 4340.0,
+  "fds_max": [
+   95,
+   95
+  ],
+  "threads_max": [
+   36,
+   36
+  ],
+  "procs_max": [
+   28,
+   28
+  ],
+  "shm_max": [
+   1,
+   1
+  ],
+  "state_bytes": [
+   32911,
+   400399
+  ],
+  "state_cap": 15269888
+ },
+ "sinks": {
+  "sink0": {
+   "age_s": 9.9,
+   "records": 20000,
+   "lost": 0,
+   "bad": 0
+  },
+  "sink1": {
+   "age_s": 15.0,
+   "records": 20000,
+   "lost": 0,
+   "bad": 0
+  },
+  "sink2": {
+   "age_s": 5.0,
+   "records": 20000,
+   "lost": 0,
+   "bad": 0
+  },
+  "sink3": {
+   "age_s": 9.8,
+   "records": 20000,
+   "lost": 0,
+   "bad": 0
+  },
+  "sink4": {
+   "age_s": 24.9,
+   "records": 20000,
+   "lost": 0,
+   "bad": 0
+  },
+  "sink5": {
+   "age_s": 19.9,
+   "records": 20000,
+   "lost": 0,
+   "bad": 0
+  },
+  "sink6": {
+   "age_s": 4.9,
+   "records": 20000,
+   "lost": 0,
+   "bad": 0
+  },
+  "sink7": {
+   "age_s": 14.9,
+   "records": 20000,
+   "lost": 0,
+   "bad": 0
+  },
+  "sink8": {
+   "age_s": 10.0,
+   "records": 20000,
+   "lost": 0,
+   "bad": 0
+  },
+  "sink9": {
+   "age_s": 20.0,
+   "records": 20000,
+   "lost": 0,
+   "bad": 0
+  }
+ },
+ "stop_s": 0.11,
+ "samples": [
+  {
+   "t": 0.0,
+   "rss_kb": 180,
+   "threads": 1,
+   "fds": 3,
+   "procs": 0,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 36
+  },
+  {
+   "t": 60.1,
+   "rss_kb": 4032,
+   "threads": 34,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 2524
+  },
+  {
+   "t": 120.1,
+   "rss_kb": 4092,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 6048
+  },
+  {
+   "t": 180.0,
+   "rss_kb": 4148,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 9799
+  },
+  {
+   "t": 240.2,
+   "rss_kb": 4152,
+   "threads": 34,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 12661
+  },
+  {
+   "t": 300.1,
+   "rss_kb": 4168,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 16376
+  },
+  {
+   "t": 360.1,
+   "rss_kb": 4180,
+   "threads": 35,
+   "fds": 94,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 20058
+  },
+  {
+   "t": 420.0,
+   "rss_kb": 4180,
+   "threads": 34,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 22793
+  },
+  {
+   "t": 480.2,
+   "rss_kb": 4196,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 26491
+  },
+  {
+   "t": 540.1,
+   "rss_kb": 4224,
+   "threads": 36,
+   "fds": 95,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "3720 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 30156
+  },
+  {
+   "t": 600.1,
+   "rss_kb": 4236,
+   "threads": 33,
+   "fds": 91,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "3752 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 32911
+  },
+  {
+   "t": 660.0,
+   "rss_kb": 4236,
+   "threads": 36,
+   "fds": 95,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "3519 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 36590
+  },
+  {
+   "t": 720.2,
+   "rss_kb": 4248,
+   "threads": 35,
+   "fds": 94,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "3880 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 40209
+  },
+  {
+   "t": 780.1,
+   "rss_kb": 4252,
+   "threads": 34,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 42876
+  },
+  {
+   "t": 840.1,
+   "rss_kb": 4260,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 46523
+  },
+  {
+   "t": 900.0,
+   "rss_kb": 4264,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 50258
+  },
+  {
+   "t": 960.2,
+   "rss_kb": 4264,
+   "threads": 34,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 53012
+  },
+  {
+   "t": 1020.1,
+   "rss_kb": 4268,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 56748
+  },
+  {
+   "t": 1080.1,
+   "rss_kb": 4272,
+   "threads": 35,
+   "fds": 94,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "4192 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 60440
+  },
+  {
+   "t": 1140.0,
+   "rss_kb": 4276,
+   "threads": 34,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 63170
+  },
+  {
+   "t": 1200.2,
+   "rss_kb": 4276,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 66909
+  },
+  {
+   "t": 1260.1,
+   "rss_kb": 4284,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 70554
+  },
+  {
+   "t": 1320.1,
+   "rss_kb": 4284,
+   "threads": 34,
+   "fds": 92,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "4331 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 73179
+  },
+  {
+   "t": 1380.0,
+   "rss_kb": 4284,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "4372 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 76880
+  },
+  {
+   "t": 1440.2,
+   "rss_kb": 4284,
+   "threads": 35,
+   "fds": 94,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "4413 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 80595
+  },
+  {
+   "t": 1500.1,
+   "rss_kb": 4288,
+   "threads": 33,
+   "fds": 91,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 83341
+  },
+  {
+   "t": 1560.1,
+   "rss_kb": 4288,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 87008
+  },
+  {
+   "t": 1620.0,
+   "rss_kb": 4296,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 90713
+  },
+  {
+   "t": 1680.1,
+   "rss_kb": 4300,
+   "threads": 33,
+   "fds": 91,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "4528 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 93514
+  },
+  {
+   "t": 1740.1,
+   "rss_kb": 4300,
+   "threads": 36,
+   "fds": 95,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "4630 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 97285
+  },
+  {
+   "t": 1800.0,
+   "rss_kb": 4304,
+   "threads": 36,
+   "fds": 95,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "4406 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 101007
+  },
+  {
+   "t": 1860.2,
+   "rss_kb": 4304,
+   "threads": 34,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 103752
+  },
+  {
+   "t": 1920.1,
+   "rss_kb": 4304,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 107412
+  },
+  {
+   "t": 1980.1,
+   "rss_kb": 4304,
+   "threads": 34,
+   "fds": 92,
+   "procs": 25,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 111049
+  },
+  {
+   "t": 2040.0,
+   "rss_kb": 4304,
+   "threads": 33,
+   "fds": 91,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 113710
+  },
+  {
+   "t": 2100.2,
+   "rss_kb": 4304,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 117355
+  },
+  {
+   "t": 2160.1,
+   "rss_kb": 4304,
+   "threads": 35,
+   "fds": 94,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "4966 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 120959
+  },
+  {
+   "t": 2220.1,
+   "rss_kb": 4304,
+   "threads": 33,
+   "fds": 91,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "5067 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 123612
+  },
+  {
+   "t": 2280.0,
+   "rss_kb": 4304,
+   "threads": 35,
+   "fds": 94,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "5080 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 127238
+  },
+  {
+   "t": 2340.2,
+   "rss_kb": 4304,
+   "threads": 35,
+   "fds": 94,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "5029 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 130838
+  },
+  {
+   "t": 2400.1,
+   "rss_kb": 4304,
+   "threads": 34,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 133424
+  },
+  {
+   "t": 2460.1,
+   "rss_kb": 4304,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 137041
+  },
+  {
+   "t": 2520.0,
+   "rss_kb": 4304,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 140713
+  },
+  {
+   "t": 2580.2,
+   "rss_kb": 4304,
+   "threads": 34,
+   "fds": 92,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "5202 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 143479
+  },
+  {
+   "t": 2640.1,
+   "rss_kb": 4304,
+   "threads": 33,
+   "fds": 91,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 147122
+  },
+  {
+   "t": 2700.1,
+   "rss_kb": 4304,
+   "threads": 36,
+   "fds": 95,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "5377 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 150849
+  },
+  {
+   "t": 2760.0,
+   "rss_kb": 4304,
+   "threads": 34,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 153590
+  },
+  {
+   "t": 2820.2,
+   "rss_kb": 4304,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 157372
+  },
+  {
+   "t": 2880.1,
+   "rss_kb": 4304,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 161029
+  },
+  {
+   "t": 2940.0,
+   "rss_kb": 4304,
+   "threads": 34,
+   "fds": 92,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "5240 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 163759
+  },
+  {
+   "t": 3000.2,
+   "rss_kb": 4304,
+   "threads": 35,
+   "fds": 94,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "5608 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 167476
+  },
+  {
+   "t": 3060.1,
+   "rss_kb": 4304,
+   "threads": 36,
+   "fds": 95,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "5605 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 171216
+  },
+  {
+   "t": 3120.1,
+   "rss_kb": 4304,
+   "threads": 33,
+   "fds": 91,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 174051
+  },
+  {
+   "t": 3180.0,
+   "rss_kb": 4304,
+   "threads": 36,
+   "fds": 95,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 177724
+  },
+  {
+   "t": 3240.2,
+   "rss_kb": 4304,
+   "threads": 35,
+   "fds": 94,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "5697 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 181406
+  },
+  {
+   "t": 3300.1,
+   "rss_kb": 4304,
+   "threads": 34,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 184067
+  },
+  {
+   "t": 3360.1,
+   "rss_kb": 4308,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 187722
+  },
+  {
+   "t": 3420.0,
+   "rss_kb": 4312,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "5927 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 191369
+  },
+  {
+   "t": 3480.2,
+   "rss_kb": 4312,
+   "threads": 34,
+   "fds": 92,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "5819 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 194112
+  },
+  {
+   "t": 3540.1,
+   "rss_kb": 4312,
+   "threads": 36,
+   "fds": 95,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "5832 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 197805
+  },
+  {
+   "t": 3600.1,
+   "rss_kb": 4312,
+   "threads": 36,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 201485
+  },
+  {
+   "t": 3660.0,
+   "rss_kb": 4312,
+   "threads": 34,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 204256
+  },
+  {
+   "t": 3720.2,
+   "rss_kb": 4312,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 208063
+  },
+  {
+   "t": 3780.1,
+   "rss_kb": 4312,
+   "threads": 36,
+   "fds": 95,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "5966 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 211767
+  },
+  {
+   "t": 3840.1,
+   "rss_kb": 4316,
+   "threads": 33,
+   "fds": 91,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 214463
+  },
+  {
+   "t": 3900.0,
+   "rss_kb": 4316,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 218106
+  },
+  {
+   "t": 3960.2,
+   "rss_kb": 4316,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 221715
+  },
+  {
+   "t": 4020.1,
+   "rss_kb": 4316,
+   "threads": 34,
+   "fds": 92,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "6356 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 224460
+  },
+  {
+   "t": 4080.1,
+   "rss_kb": 4316,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 228200
+  },
+  {
+   "t": 4140.0,
+   "rss_kb": 4316,
+   "threads": 36,
+   "fds": 95,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "6398 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 231797
+  },
+  {
+   "t": 4200.2,
+   "rss_kb": 4320,
+   "threads": 34,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 234426
+  },
+  {
+   "t": 4260.1,
+   "rss_kb": 4324,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 238113
+  },
+  {
+   "t": 4320.1,
+   "rss_kb": 4328,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "6568 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 241678
+  },
+  {
+   "t": 4380.0,
+   "rss_kb": 4328,
+   "threads": 34,
+   "fds": 92,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "6427 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 244329
+  },
+  {
+   "t": 4440.2,
+   "rss_kb": 4328,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 248121
+  },
+  {
+   "t": 4500.1,
+   "rss_kb": 4328,
+   "threads": 36,
+   "fds": 95,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "6650 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 251858
+  },
+  {
+   "t": 4560.1,
+   "rss_kb": 4328,
+   "threads": 34,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 254556
+  },
+  {
+   "t": 4620.0,
+   "rss_kb": 4332,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 258179
+  },
+  {
+   "t": 4680.2,
+   "rss_kb": 4340,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 261893
+  },
+  {
+   "t": 4740.1,
+   "rss_kb": 4340,
+   "threads": 34,
+   "fds": 92,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "6880 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 264615
+  },
+  {
+   "t": 4800.1,
+   "rss_kb": 4340,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "6893 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 268213
+  },
+  {
+   "t": 4860.0,
+   "rss_kb": 4340,
+   "threads": 36,
+   "fds": 95,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "6726 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 271875
+  },
+  {
+   "t": 4920.1,
+   "rss_kb": 4340,
+   "threads": 34,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 274610
+  },
+  {
+   "t": 4980.1,
+   "rss_kb": 4340,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 278286
+  },
+  {
+   "t": 5040.1,
+   "rss_kb": 4340,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "7059 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 281998
+  },
+  {
+   "t": 5100.2,
+   "rss_kb": 4340,
+   "threads": 34,
+   "fds": 92,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "7084 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 284728
+  },
+  {
+   "t": 5160.1,
+   "rss_kb": 4340,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 288363
+  },
+  {
+   "t": 5220.1,
+   "rss_kb": 4340,
+   "threads": 35,
+   "fds": 94,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "6874 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 292008
+  },
+  {
+   "t": 5280.0,
+   "rss_kb": 4340,
+   "threads": 33,
+   "fds": 91,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 294696
+  },
+  {
+   "t": 5340.2,
+   "rss_kb": 4340,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 298306
+  },
+  {
+   "t": 5400.2,
+   "rss_kb": 4340,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 301961
+  },
+  {
+   "t": 5460.1,
+   "rss_kb": 4340,
+   "threads": 33,
+   "fds": 91,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 304697
+  },
+  {
+   "t": 5520.0,
+   "rss_kb": 4340,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "7448 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 308383
+  },
+  {
+   "t": 5580.2,
+   "rss_kb": 4340,
+   "threads": 35,
+   "fds": 94,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "7345 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 312169
+  },
+  {
+   "t": 5640.1,
+   "rss_kb": 4340,
+   "threads": 34,
+   "fds": 92,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "7488 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 314870
+  },
+  {
+   "t": 5700.1,
+   "rss_kb": 4340,
+   "threads": 35,
+   "fds": 94,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "7414 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 318528
+  },
+  {
+   "t": 5760.0,
+   "rss_kb": 4340,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 322221
+  },
+  {
+   "t": 5820.2,
+   "rss_kb": 4340,
+   "threads": 34,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 324850
+  },
+  {
+   "t": 5880.1,
+   "rss_kb": 4340,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 328490
+  },
+  {
+   "t": 5940.1,
+   "rss_kb": 4340,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 332158
+  },
+  {
+   "t": 6000.0,
+   "rss_kb": 4340,
+   "threads": 33,
+   "fds": 91,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "7797 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 334853
+  },
+  {
+   "t": 6060.2,
+   "rss_kb": 4340,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 338575
+  },
+  {
+   "t": 6120.1,
+   "rss_kb": 4340,
+   "threads": 35,
+   "fds": 94,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "7853 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 342232
+  },
+  {
+   "t": 6180.1,
+   "rss_kb": 4340,
+   "threads": 34,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 345040
+  },
+  {
+   "t": 6240.0,
+   "rss_kb": 4340,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 348763
+  },
+  {
+   "t": 6300.2,
+   "rss_kb": 4340,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 352497
+  },
+  {
+   "t": 6360.1,
+   "rss_kb": 4340,
+   "threads": 34,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 355281
+  },
+  {
+   "t": 6420.1,
+   "rss_kb": 4340,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 358999
+  },
+  {
+   "t": 6480.0,
+   "rss_kb": 4340,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 362728
+  },
+  {
+   "t": 6540.2,
+   "rss_kb": 4340,
+   "threads": 33,
+   "fds": 91,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 365571
+  },
+  {
+   "t": 6600.1,
+   "rss_kb": 4340,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 369306
+  },
+  {
+   "t": 6660.1,
+   "rss_kb": 4340,
+   "threads": 36,
+   "fds": 95,
+   "procs": 28,
+   "zombies": 2,
+   "zombie_ids": [
+    "8050 serveslot-stage<-serveslotd",
+    "8207 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 373001
+  },
+  {
+   "t": 6720.0,
+   "rss_kb": 4340,
+   "threads": 33,
+   "fds": 91,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "8204 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 375807
+  },
+  {
+   "t": 6780.2,
+   "rss_kb": 4340,
+   "threads": 36,
+   "fds": 95,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 379628
+  },
+  {
+   "t": 6840.1,
+   "rss_kb": 4340,
+   "threads": 35,
+   "fds": 94,
+   "procs": 28,
+   "zombies": 1,
+   "zombie_ids": [
+    "8351 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 383389
+  },
+  {
+   "t": 6900.1,
+   "rss_kb": 4340,
+   "threads": 34,
+   "fds": 92,
+   "procs": 26,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 386142
+  },
+  {
+   "t": 6960.0,
+   "rss_kb": 4340,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 389885
+  },
+  {
+   "t": 7020.2,
+   "rss_kb": 4340,
+   "threads": 35,
+   "fds": 94,
+   "procs": 27,
+   "zombies": 0,
+   "zombie_ids": [],
+   "shm": 1,
+   "state_bytes": 393767
+  },
+  {
+   "t": 7080.1,
+   "rss_kb": 4340,
+   "threads": 34,
+   "fds": 92,
+   "procs": 27,
+   "zombies": 1,
+   "zombie_ids": [
+    "8233 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 396616
+  },
+  {
+   "t": 7140.0,
+   "rss_kb": 4340,
+   "threads": 36,
+   "fds": 95,
+   "procs": 28,
+   "zombies": 2,
+   "zombie_ids": [
+    "8243 serveslot-stage<-serveslotd",
+    "8580 serveslot-stage<-serveslotd"
+   ],
+   "shm": 1,
+   "state_bytes": 400399
+  }
+ ],
+ "serveslotd_log_tail": [
+  "serveslotd: crash12 Running { pid: 8623 } (restarts 603)",
+  "serveslotd: sink4 Backoff (restarts 28)",
+  "serveslotd: sink4 Running { pid: 8626 } (restarts 29)",
+  "serveslotd: crash12 Backoff (restarts 603)",
+  "serveslotd: crash12 Running { pid: 8635 } (restarts 604)",
+  "serveslotd: ticker4 Backoff (restarts 26)",
+  "serveslotd: ticker4 Running { pid: 8638 } (restarts 27)",
+  "serveslotd: crash25 Backoff (restarts 297)",
+  "serveslotd: crash25 Running { pid: 8641 } (restarts 298)",
+  "serveslotd: crash12 Backoff (restarts 604)",
+  "serveslotd: crash12 Running { pid: 8644 } (restarts 605)",
+  "serveslotd: sink4 Backoff (restarts 29)",
+  "serveslotd: sink4 Running { pid: 8648 } (restarts 30)",
+  "serveslotd: crash12 Backoff (restarts 605)",
+  "serveslotd: crash12 Running { pid: 8651 } (restarts 606)",
+  "serveslotd: crash25 Backoff (restarts 298)",
+  "serveslotd: crash25 Running { pid: 8654 } (restarts 299)",
+  "serveslotd: crash12 Backoff (restarts 606)",
+  "serveslotd: crash12 Running { pid: 8657 } (restarts 607)",
+  "serveslotd: stopping"
+ ]
+}
