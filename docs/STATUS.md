@@ -26,7 +26,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | --- | --- | --- |
 | [01-yukseltme-yolu](steps/faz-5/01-yukseltme-yolu.md) | tamam | (0e0cf81) |
 | [02-dayaniklilik](steps/faz-5/02-dayaniklilik.md) | tamam | (cfbc870) |
-| [03-gozlemlenebilirlik](steps/faz-5/03-gozlemlenebilirlik.md) | tamam | (HASH) |
+| [03-gozlemlenebilirlik](steps/faz-5/03-gozlemlenebilirlik.md) | tamam | (8447674) |
 | [04-fuzz](steps/faz-5/04-fuzz.md) | bekliyor | |
 | [05-guvenlik-gozden-gecirme](steps/faz-5/05-guvenlik-gozden-gecirme.md) | bekliyor | |
 | [06-faz5-kapisi](steps/faz-5/06-faz5-kapisi.md) | bekliyor | |
@@ -39,7 +39,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-5/03-gozlemlenebilirlik — tamam (HASH)
+### faz-5/03-gozlemlenebilirlik — tamam (8447674)
 - Ne var: crates/serveslotd/src/status.rs (Observer, Snapshot::to_json/to_text/to_prometheus, ControlSocket, query); `serveslotd status [--json]`, `run --metrics-file`; lib `run_observed` + `Observe`; SDK `Subscriber::published/cursors`; `Bus::topics`, `Supervisor::running_since`; SERVER.md "Status and metrics"
 - Sonraki adımın kullanacağı: denetim soketi isteği tek satır (`json`/`text`, en çok 64 bayt) — fuzz hedefi adayı
 - Çalıştır: `cargo test -p serveslotd --test status`; `python3 scripts/observe_overhead.py --seconds 180`
