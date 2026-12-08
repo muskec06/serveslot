@@ -1,5 +1,16 @@
 # Faz 5 — eski devir notları
 
+## Faz 5 tablosu (kapı geçti 2026-12-08, D-063)
+
+| Adım | Durum | Commit |
+| --- | --- | --- |
+| [01-yukseltme-yolu](steps/faz-5/01-yukseltme-yolu.md) | tamam | (0e0cf81) |
+| [02-dayaniklilik](steps/faz-5/02-dayaniklilik.md) | tamam | (cfbc870) |
+| [03-gozlemlenebilirlik](steps/faz-5/03-gozlemlenebilirlik.md) | tamam | (8447674) |
+| [04-fuzz](steps/faz-5/04-fuzz.md) | tamam | (c610574) |
+| [05-guvenlik-gozden-gecirme](steps/faz-5/05-guvenlik-gozden-gecirme.md) | tamam | (a39285b) |
+| [06-faz5-kapisi](steps/faz-5/06-faz5-kapisi.md) | tamam | (3e1b44a) |
+
 ### faz-5/01-yukseltme-yolu — tamam (0e0cf81, düzeltme 0e549f3)
 - Ne var: deb postinst ve rpm %postun yükseltme/geri sürümde `systemctl try-restart`; package_linux.sh `--test-version V` (HEAD'i V olarak paketler, yayınlanmaz); scripts/upgrade_check.py (systemd'li ubuntu:24.04/fedora:42 konteyneri, eski→yeni→eski); linux.yml `upgrade` işi
 - Sonraki adımın kullanacağı: upgrade_check.py içindeki systemd konteyneri kalıbı (IMAGES, ex()), örnekleyici

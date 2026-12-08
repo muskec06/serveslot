@@ -110,7 +110,7 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   İngilizce. STATUS, devir notları, kararlar, adım dosyaları ve raporlar Türkçe.
 
 ## Mevcut faz
-Faz 5 — Linux üretim sağlamlığı: iki sürüm arası yükseltme, uzun dayanıklılık koşusu (sızıntı yok),
-durum/metrikler, ayrıştırıcıların fuzz'lanması, kötü niyetli eklenti güvenlik takımı. Faz 0–4 kapıları geçti
-(Faz 4 yalnız Linux, D-055/D-056). macOS/Windows paketleri ertelendi. v0.1.0 yayını, yayın anahtarı, ücretli
-imza ve paket deposu kullanıcı kararıdır. Lisans çift: AGPL-3.0-only + ticari (D-047).
+Faz 6 — Linux masaüstü: kullanıcı oturumunda root'suz serveslotd, root'suz yalıtım, gömülü kip sağlamlığı,
+örnek masaüstü uygulaması, boşta maliyet. Faz 0–5 kapıları geçti (Faz 4–5 yalnız Linux, D-055/D-063).
+macOS/Windows paketleri ertelendi. v0.1.0 yayını, yayın anahtarı, ücretli imza ve paket deposu kullanıcı
+kararıdır. Lisans çift: AGPL-3.0-only + ticari (D-047).

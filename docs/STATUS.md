@@ -4,7 +4,7 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** kullanıcı kararı bekleniyor (Faz 5 kapısı geçti; devam / yön değiştir / dur). Faz 6 tanımlanınca tablosu buraya kurulur.
+**Sıradaki adım:** faz-6/01 Kullanıcı oturumunda serveslotd.
 **Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-08 faz-5 faz sonu](reports/2026-12-08-faz-5-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063)
@@ -19,17 +19,19 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | 3 | Windows | 16 | tamam |
 | 4 | Yayın hazırlığı (Linux; macOS/Windows paketleri ertelendi) | 10 | tamam |
 | 5 | Linux üretim sağlamlığı | 6 | tamam |
+| 6 | Linux masaüstü | 6 | aktif |
 
-## Faz 5
+## Faz 6
+
 
 | Adım | Durum | Commit |
 | --- | --- | --- |
-| [01-yukseltme-yolu](steps/faz-5/01-yukseltme-yolu.md) | tamam | (0e0cf81) |
-| [02-dayaniklilik](steps/faz-5/02-dayaniklilik.md) | tamam | (cfbc870) |
-| [03-gozlemlenebilirlik](steps/faz-5/03-gozlemlenebilirlik.md) | tamam | (8447674) |
-| [04-fuzz](steps/faz-5/04-fuzz.md) | tamam | (c610574) |
-| [05-guvenlik-gozden-gecirme](steps/faz-5/05-guvenlik-gozden-gecirme.md) | tamam | (a39285b) |
-| [06-faz5-kapisi](steps/faz-5/06-faz5-kapisi.md) | tamam | (3e1b44a) |
+| [01-kullanici-oturumu](steps/faz-6/01-kullanici-oturumu.md) | bekliyor | |
+| [02-kok-olmadan-yalitim](steps/faz-6/02-kok-olmadan-yalitim.md) | bekliyor | |
+| [03-gomulu-kip-saglamligi](steps/faz-6/03-gomulu-kip-saglamligi.md) | bekliyor | |
+| [04-ornek-masaustu-uygulama](steps/faz-6/04-ornek-masaustu-uygulama.md) | bekliyor | |
+| [05-bosta-maliyet](steps/faz-6/05-bosta-maliyet.md) | bekliyor | |
+| [06-faz6-kapisi](steps/faz-6/06-faz6-kapisi.md) | bekliyor | |
 ## Kullanıcıdan beklenen
 - Kararlar devredildi (2026-12-04). Repo public, lisans çift: AGPL-3.0-only + ticari (D-047); ticari sözleşme metni, CLA ve marka tescili kullanıcıda.
 
