@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-6/04b Masaüstü zinciri: kopyasız yol kıyası ve demo.
-**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-6/05 Boşta maliyet.
+**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-08 faz-6 ara](reports/2026-12-08-faz-6-ara.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063)
 
@@ -31,7 +31,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [03a-gomulu-kurma-durum](steps/faz-6/03a-gomulu-kurma-durum.md) | tamam | b24f36b |
 | [03b-gomulu-dayaniklilik](steps/faz-6/03b-gomulu-dayaniklilik.md) | tamam | ef41baf |
 | [04a-masaustu-uygulama](steps/faz-6/04a-masaustu-uygulama.md) | tamam | 9765ed7 |
-| [04b-masaustu-kiyas](steps/faz-6/04b-masaustu-kiyas.md) | bekliyor | |
+| [04b-masaustu-kiyas](steps/faz-6/04b-masaustu-kiyas.md) | tamam | f338a08 |
 | [05-bosta-maliyet](steps/faz-6/05-bosta-maliyet.md) | bekliyor | |
 | [06-faz6-kapisi](steps/faz-6/06-faz6-kapisi.md) | bekliyor | |
 ## Kullanıcıdan beklenen
@@ -42,6 +42,13 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-6/04b-masaustu-kiyas — tamam (f338a08)
+- Ne var: examples/desktop/chain.py (ortak C ABI + slot yazımı), filtrelerde `--stdio` kipi (u32 uzunluk + kayıt); scripts/desktop_bench.py (aynı sürücü/kare/hız, paylaşımlı bellek vs socketpair; 5 yapılandırma); linux.yml desktop-demo'da kıyas adımı; README "Desktop demo"
+- Çalıştır: `python3 scripts/desktop_bench.py --seconds 15`
+- Ölçüm: 30–60 kare/sn'de iki yol eşit (medyan gecikme 1080p 4,2–5,0 ms); p99 çoğunlukla bellekte düşük, kare başına CPU arm64'te ≤%18 az, x86'da ±%5; 1000 istekte soket 405/sn, bellek 318–331/sn (kayıplı halka önceki aşamanın işini boşa harcatır); x86 Xeon 6975P-C, arm64; CI run 48183598953; results/2026-12-08-{x86,arm64}-masaustu-kiyas.json
+- Karar: D-070
+- Açık/sorun: aşırı yükte kayıplı konu israf eder → gerekirse lossless konu (geri basınç) seçeneği örnekte denenebilir
 
 ### faz-6/04a-masaustu-uygulama — tamam (9765ed7)
 - Ne var: examples/desktop/app.py (Tk penceresi, libserveslot C ABI'si ctypes ile; 320×240 gri kare, 30 kare/sn; eklenti başına "Crash" = SIGABRT, şerit + notify-send bildirimi), invert.c (C), posterize.py (Python), zincirin Rust ucu serveslot-demo-relay; scripts/desktop_demo_check.py (Xvfb, 9 ölçüt); linux.yml `desktop-demo`; EMBEDDING.md "Desktop demo"
@@ -57,11 +64,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Çalıştır: `python3 scripts/embedded_soak.py --duration 1800`
 - Ölçüm: 30 dk 13/13 iki mimaride; RSS 4658→4700 KB x86 (Xeon 6973P-C), 3924→3994 KB arm64; 119 öldürme, 30 paket döngüsü, hata 0; durma 22 ms; CI run 48161636977; results/2026-12-08-{x86,arm64}-gomulu-soak.json
 - Açık/sorun: süreç ölçütü (soak.py ve gömülü) `medyan(son) ≤ maks(ilk)+1`: yeniden başlatma sayımı 26–28 oynatıyor
-
-### faz-6/03a-gomulu-kurma-durum — tamam (b24f36b)
-- Ne var: crates/serveslot/src/lib.rs (`Host::install(paket, &Trust)`, `remove`, `status`; ana iş parçacığı yuvaları 1 sn'de bir eşler, `start` önce `install::recover`); ffi.rs (`serveslot_install/remove/status_get`, `serveslot_status`; ABI 1); bus.rs (`Bus::add_missing`, Arc kopyala-yaz: yeni konu çalışırken eklenir); tests/embedded.rs (kur/kaldır, C ABI, uygulama SIGKILL → eklentiler ölür); examples/embedding/app.c; EMBEDDING.md
-- Sonraki adımın kullanacağı: `Host::install/remove/status`, `plugins_die_when_the_application_is_killed` deseni (yeniden çalıştırılan test ikilisi)
-- Çalıştır: `cargo test -p serveslot --test embedded`
-- Ölçüm: yok (işlev adımı); CI run 48146521539 (linux), macos/windows yeşil
-- Karar: D-068
-- Açık/sorun: cgroup'suz kipte eklentinin torunları uygulama SIGKILL'inde yaşar (EMBEDDING.md'de); soak süreç ölçütü tek örnek yerine medyan (a4d0b94)

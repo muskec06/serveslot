@@ -74,6 +74,28 @@ The C ABI (version 1: error text, event details, version check) is in
 bash scripts/embedded_demo.sh          # frames through a crashing plugin -> results/<date>-x86-gomulu.json
 ```
 
+### Desktop demo
+
+`examples/desktop/app.py` is a Tk window that embeds the host through the C
+ABI and streams grey frames through plugins in three languages: invert (C),
+posterize (Python), gain (Rust). Each plugin has a *Crash* button: the window
+stays up, a banner says what happened, and the plugin is back in about
+0.2 s (docs/EMBEDDING.md). Measured headless under Xvfb on GitHub runners:
+3 crashes in 30 s cost 13 of about 860 frames at 28 frames/s, on x86_64
+(Xeon 6975P-C) and arm64 (results/2026-12-08-{x86,arm64}-masaustu.json).
+
+The same chain over Unix sockets (each filter's `--stdio` mode, same driver,
+frames and rate; scripts/desktop_bench.py) shows what shared memory buys on a
+desktop: little. At 30-60 frames/s, the pixel work dominates. Both paths
+deliver every frame with the same median latency (1080p: 4.2-5.0 ms). Shared
+memory has the lower p99 latency in most runs and up to 18% less CPU per frame
+on arm64, but on x86_64 the CPU difference is within ±5%. Driven past what
+the chain can do (1000 frames/s requested), sockets deliver more frames
+(405 vs 318-331 /s): the lossy rings let a stage drop frames an earlier stage
+already processed, while socket back-pressure slows the sender instead
+(results/2026-12-08-{x86,arm64}-masaustu-kiyas.json). Serveslot's measured
+advantage is with large records and many readers (below), not in this chain.
+
 ## Benchmarks
 
 ```sh
