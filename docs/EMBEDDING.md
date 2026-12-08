@@ -47,6 +47,10 @@ restarted. Topics the new plugin declares are created on the spot and can
 be opened with `publisher`/`subscriber` right after. `remove` stops the
 plugin and deletes its slot; its state folder stays. An install cut short
 (the application was killed) is completed or undone at the next start.
+Topics outlive a removed plugin, and a host hands out one publisher per
+topic: keep the `Publisher` you opened and reuse it when the plugin is
+installed again (`serveslot-demo-soak` does this every minute;
+`scripts/embedded_soak.py` runs it for 30 minutes in CI).
 
 Plugins die with the application, also when it is killed (`SIGKILL`):
 each gets the parent-death signal of the host thread. Processes a plugin
