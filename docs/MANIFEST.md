@@ -21,6 +21,7 @@ strict = false                  # true: refuse to run without the full sandbox
 [limits]
 memory_mb = 16                  # cgroup memory.max
 cpu_percent = 20                # share of one core
+processes = 64                  # processes + threads (default 512)
 
 [needs]
 serial = [{ path = "/dev/ttyS1", baud = 9600 }]
@@ -60,9 +61,12 @@ serveslotd check slots
 | --- | --- | --- | --- |
 | `memory_mb` | integer > 0 | none | Memory limit (cgroup v2 `memory.max`). Over it, the kernel kills the plugin and the runtime restarts it. |
 | `cpu_percent` | 1–100 | none | Share of one CPU core (cgroup v2 `cpu.max`). |
+| `processes` | integer > 0 | 512 | Linux: most processes and threads at once (cgroup v2 `pids.max`). A fork bomb stops there. |
 
 Limits use a cgroup v2 group per plugin. Without cgroup v2 the runtime
 warns once and limits memory with `RLIMIT_DATA` only (no CPU limit);
+without the `pids` controller `processes` becomes `RLIMIT_NPROC`, which
+Linux counts per user, so plugins running as the same user share it;
 `serveslotd features` tells what this machine has.
 
 On macOS there are no cgroups and `RLIMIT_DATA` does not cap `mmap`, so

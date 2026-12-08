@@ -64,6 +64,8 @@ pub struct ChildSetup {
     pub parent: Pid,
     pub cgroup_procs: Option<CString>,
     pub data_limit: Option<u64>,
+    /// `RLIMIT_NPROC`, applied when switching to another user.
+    pub nproc_limit: Option<u64>,
     /// Plugin end of the control socket, kept open across exec.
     pub control: std::os::fd::OwnedFd,
     pub hide_dev: bool,
@@ -112,6 +114,16 @@ impl ChildSetup {
                 Rlimit {
                     current: Some(bytes),
                     maximum: Some(bytes),
+                },
+            )?;
+        }
+        if let (Some(n), Some(_)) = (self.nproc_limit, self.ids) {
+            // Counted per user: every plugin running as that user shares it.
+            rustix::process::setrlimit(
+                Resource::Nproc,
+                Rlimit {
+                    current: Some(n),
+                    maximum: Some(n),
                 },
             )?;
         }

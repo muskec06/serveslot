@@ -16,8 +16,9 @@ use crate::manifest::Limits;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Mode {
     /// cgroup v2 subtree owned by the runtime; plugins get `<root>/<name>`.
-    Cgroup { root: PathBuf },
-    /// setrlimit fallback (memory only).
+    /// `pids`: the pids controller is delegated (process limit enforced).
+    Cgroup { root: PathBuf, pids: bool },
+    /// setrlimit fallback (memory, processes).
     Rlimit,
 }
 
@@ -28,6 +29,9 @@ pub struct Prepared {
     pub cgroup_procs: Option<CString>,
     /// `RLIMIT_DATA` in bytes.
     pub data_limit: Option<u64>,
+    /// `RLIMIT_NPROC` when cgroups cannot limit processes (applied only to
+    /// a plugin that runs as its own user; the count is per user).
+    pub nproc_limit: Option<u64>,
     /// The plugin's cgroup folder, for reading `memory.events`.
     pub cgroup_dir: Option<PathBuf>,
 }
@@ -42,12 +46,12 @@ pub fn detect(enable_cgroup: bool) -> (Mode, Option<String>) {
         );
     }
     match setup_cgroup() {
-        Ok(root) => (Mode::Cgroup { root }, None),
+        Ok((root, pids)) => (Mode::Cgroup { root, pids }, None),
         Err(why) => (Mode::Rlimit, Some(why)),
     }
 }
 
-fn setup_cgroup() -> Result<PathBuf, String> {
+fn setup_cgroup() -> Result<(PathBuf, bool), String> {
     let mounts = fs::read_to_string("/proc/self/mounts").map_err(|e| e.to_string())?;
     let mount = mounts
         .lines()
@@ -77,7 +81,10 @@ fn setup_cgroup() -> Result<PathBuf, String> {
     mkdir(&leaf)?;
     write(&leaf.join("cgroup.procs"), "0")?;
     write(&own_dir.join("cgroup.subtree_control"), "+memory +cpu")?;
-    Ok(own_dir)
+    // Optional: without it the process limit falls back to RLIMIT_NPROC.
+    let pids = controllers.split_whitespace().any(|x| x == "pids")
+        && fs::write(own_dir.join("cgroup.subtree_control"), "+pids").is_ok();
+    Ok((own_dir, pids))
 }
 
 fn mkdir(p: &Path) -> Result<(), String> {
@@ -95,12 +102,18 @@ fn write(p: &Path, v: &str) -> Result<(), String> {
 /// Prepares limits for one plugin.
 pub fn prepare(mode: &Mode, name: &str, limits: &Limits) -> Result<Prepared, String> {
     let bytes = limits.memory_mb.map(|mb| u64::from(mb) * 1024 * 1024);
+    let processes = u64::from(
+        limits
+            .processes
+            .unwrap_or(crate::manifest::DEFAULT_PROCESSES),
+    );
     match mode {
         Mode::Rlimit => Ok(Prepared {
             data_limit: bytes,
+            nproc_limit: Some(processes),
             ..Prepared::default()
         }),
-        Mode::Cgroup { root } => {
+        Mode::Cgroup { root, pids } => {
             let dir = root.join(format!("slot-{name}"));
             mkdir(&dir)?;
             write(
@@ -113,6 +126,9 @@ pub fn prepare(mode: &Mode, name: &str, limits: &Limits) -> Result<Prepared, Str
                 .cpu_percent
                 .map_or("max 100000".into(), |p| format!("{} 100000", p * 1000));
             write(&dir.join("cpu.max"), &cpu)?;
+            if *pids {
+                write(&dir.join("pids.max"), &processes.to_string())?;
+            }
             let procs = CString::new(
                 dir.join("cgroup.procs")
                     .into_os_string()
@@ -122,6 +138,7 @@ pub fn prepare(mode: &Mode, name: &str, limits: &Limits) -> Result<Prepared, Str
             Ok(Prepared {
                 cgroup_procs: Some(procs),
                 data_limit: None,
+                nproc_limit: (!*pids).then_some(processes),
                 cgroup_dir: Some(dir),
             })
         }
@@ -158,9 +175,14 @@ mod tests {
         let l = Limits {
             memory_mb: Some(16),
             cpu_percent: Some(50),
+            processes: None,
         };
         let p = prepare(&Mode::Rlimit, "x", &l).unwrap();
         assert_eq!(p.data_limit, Some(16 * 1024 * 1024));
+        assert_eq!(
+            p.nproc_limit,
+            Some(u64::from(crate::manifest::DEFAULT_PROCESSES))
+        );
         assert!(p.cgroup_procs.is_none());
     }
 

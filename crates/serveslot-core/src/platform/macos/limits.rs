@@ -36,6 +36,8 @@ pub struct Prepared {
     pub cgroup_procs: Option<CString>,
     /// Always `None` on macOS (RLIMIT_DATA is not enforced for mmap).
     pub data_limit: Option<u64>,
+    /// Always `None` on macOS.
+    pub nproc_limit: Option<u64>,
     pub cgroup_dir: Option<PathBuf>,
     /// Physical footprint limit in bytes.
     pub memory_limit: Option<u64>,

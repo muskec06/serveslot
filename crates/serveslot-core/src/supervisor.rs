@@ -933,6 +933,7 @@ fn launch_plugin(env: &SpawnEnv<'_>, slot: &Slot, l: Launch<'_>) -> io::Result<G
         parent: rustix::process::getpid(),
         cgroup_procs: slot.prepared.cgroup_procs.clone(),
         data_limit: slot.prepared.data_limit,
+        nproc_limit: slot.prepared.nproc_limit,
         control: l.control,
         hide_dev: env.isolation.dev_hidden,
         ids: env

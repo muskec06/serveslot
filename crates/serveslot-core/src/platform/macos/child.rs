@@ -62,6 +62,8 @@ pub struct ChildSetup {
     /// Always `None` on macOS.
     pub cgroup_procs: Option<std::ffi::CString>,
     pub data_limit: Option<u64>,
+    /// Always `None` on macOS.
+    pub nproc_limit: Option<u64>,
     /// Plugin end of the control socket, kept open across exec.
     pub control: std::os::fd::OwnedFd,
     /// Ignored on macOS (Seatbelt limits /dev).

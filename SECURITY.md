@@ -1,0 +1,62 @@
+# Security
+
+## Reporting a vulnerability
+
+Please report vulnerabilities privately through GitHub: on this
+repository, **Security → Report a vulnerability**. Do not open a public
+issue. Include the version (`serveslotd --version`), the kernel
+(`uname -r`) and the steps or plugin that show the problem. You will get an
+answer within 7 days; a fix and an advisory follow once it is confirmed.
+
+Supported: the latest release and `main`. Until v1.0 there are no
+long-term branches.
+
+## What Serveslot defends
+
+A plugin is untrusted code. On Linux, run as root under systemd (the
+packaged setup), each plugin:
+
+- runs as user `nobody` with `no_new_privs` (set-uid programs give it
+  nothing);
+- sees only its own folder, its work dir and what its manifest declares
+  (`needs.read`, `needs.write`) plus read-only system directories (Landlock);
+- cannot use mount, namespaces, ptrace, process_vm_*, bpf, io_uring,
+  perf events, kernel modules, kexec, reboot, keyrings, userfaultfd,
+  chroot or clock setting (seccomp);
+- has no network unless `needs.net` says so (seccomp, Landlock and its own
+  empty network namespace), and only declared peers for `needs.connect`;
+- gets a private `/dev` (null, zero, random, its own `/dev/shm`) and only
+  the device nodes it declared;
+- cannot signal, trace or read the memory, environment, files or sockets of
+  another plugin or of serveslotd (Landlock domains, ABI 6+ scoping);
+- is limited in memory, CPU share and processes (cgroup v2; a fork bomb
+  stops at `limits.processes`, default 512);
+- is restarted alone when it crashes; the others and serveslotd keep running.
+
+Packages are verified (SHA-256 of every member, Ed25519 signatures by
+trusted keys) before anything is written; parsers of manifests, packages,
+signatures and control frames are fuzzed (`scripts/fuzz.sh`).
+
+`scripts/hostile_check.py` runs a hostile plugin against all of the above;
+it runs in CI on x86_64 and aarch64 (results/*-guvenlik.json).
+
+## Known limits
+
+- Other processes' command lines (`/proc/<pid>/cmdline`) and the fd
+  numbers of another plugin (`/proc/<pid>/fd`, not their targets) are
+  visible: do not pass secrets as plugin arguments.
+- Netlink sockets can be opened; with `net = "none"` they only see the
+  plugin's own empty network namespace.
+- Without the cgroup v2 `pids` controller the process limit is
+  `RLIMIT_NPROC`, counted per user: one plugin's fork bomb can then stop
+  other plugins running as `nobody` from starting processes (the host and
+  serveslotd are not affected). Without cgroup v2 memory is limited with
+  `RLIMIT_DATA` and the CPU share is not enforced.
+- Kernels without Landlock or seccomp run plugins with a warning (or refuse
+  `strict = true` plugins); Landlock ABI < 6 does not scope signals and
+  abstract sockets: plugins running as the same user can then signal each
+  other.
+- A plugin's manifest is its author's: an administrator should read it
+  (`serveslotd inspect <file.slot>`) before trusting the key that signed it.
+- Kernel vulnerabilities are out of scope. macOS (Seatbelt) and Windows
+  (AppContainer) sandboxes exist but are not part of this review.

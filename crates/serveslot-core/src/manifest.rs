@@ -75,7 +75,14 @@ pub struct Limits {
     pub memory_mb: Option<u32>,
     /// Share of one CPU core, 1..=100.
     pub cpu_percent: Option<u32>,
+    /// Most processes and threads at once (Linux: cgroup `pids.max`);
+    /// [`DEFAULT_PROCESSES`] when not set.
+    pub processes: Option<u32>,
 }
+
+/// Process/thread limit of a plugin that does not set `limits.processes`
+/// (faz-5/05: a fork bomb stays inside its plugin).
+pub const DEFAULT_PROCESSES: u32 = 512;
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -290,6 +297,9 @@ pub fn validate(file: &Path, m: &Manifest) -> Vec<Diag> {
     }
     if m.limits.memory_mb == Some(0) {
         out.push(diag(file, "limits.memory_mb", "must be > 0"));
+    }
+    if m.limits.processes == Some(0) {
+        out.push(diag(file, "limits.processes", "must be > 0"));
     }
     if let Some(c) = m.limits.cpu_percent {
         if !(1..=100).contains(&c) {
@@ -637,7 +647,8 @@ pub fn summary(l: &Loaded) -> String {
     s += "\n";
     let mem = m.limits.memory_mb.map_or("-".into(), |v| format!("{v} MB"));
     let cpu = m.limits.cpu_percent.map_or("-".into(), |v| format!("{v}%"));
-    s += &format!("  limits   memory {mem}, cpu {cpu}\n");
+    let procs = m.limits.processes.unwrap_or(DEFAULT_PROCESSES);
+    s += &format!("  limits   memory {mem}, cpu {cpu}, processes {procs}\n");
     let mut needs = Vec::new();
     for x in &m.needs.serial {
         needs.push(format!("serial {}@{}", x.path, x.baud));
@@ -700,6 +711,18 @@ gpio = [{ chip = "gpiochip0", lines = [17], direction = "output" }]
 topic = "meter/raw"
 record_size = 64
 "#;
+
+    #[test]
+    fn zero_processes_is_error() {
+        let t = "name = \"t\"\nversion = \"1\"\nexec = \"x\"\n[limits]\nprocesses = 0\n";
+        let m = parse(p(), t).unwrap();
+        assert!(validate(p(), &m)
+            .iter()
+            .any(|d| d.to_string().contains("limits.processes")));
+        let ok = parse(p(), &t.replace("= 0", "= 64")).unwrap();
+        assert_eq!(ok.limits.processes, Some(64));
+        assert!(validate(p(), &ok).is_empty());
+    }
 
     fn p() -> &'static Path {
         Path::new("a/slot.toml")

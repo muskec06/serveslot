@@ -7,7 +7,8 @@
 //! `sub-crash <topic> <count>` (exits with 5 after `count` records),
 //! `open <pub|sub> <topic>` (prints whether the runtime allowed it),
 //! `serial-echo <path> <other-path>`, `try-open <path>...`,
-//! `i2c <bus> <addr>`, `gpio <chip> <out-line> <in-line>`.
+//! `i2c <bus> <addr>`, `gpio <chip> <out-line> <in-line>`,
+//! `victim`, `hostile <state-dir>`, `forkbomb` (faz-5/05).
 
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
@@ -289,6 +290,57 @@ fn main() {
             );
             forever();
         }
+        // Something for `hostile` to attack: a secret in its work dir and
+        // in /dev/shm, an abstract Unix socket; prints its pid.
+        #[cfg(target_os = "linux")]
+        "victim" => {
+            std::fs::write("secret.txt", b"victim secret").unwrap();
+            let _ = std::fs::write("/dev/shm/serveslot-victim", b"victim secret");
+            use std::os::linux::net::SocketAddrExt;
+            let addr =
+                std::os::unix::net::SocketAddr::from_abstract_name(b"serveslot-victim").unwrap();
+            let _l = std::os::unix::net::UnixListener::bind_addr(&addr).unwrap();
+            println!(
+                "victim pid={} file={}/secret.txt",
+                std::process::id(),
+                std::env::current_dir().unwrap().display()
+            );
+            forever();
+        }
+        // Starts sleeping children until the kernel refuses; prints how
+        // many it got and keeps them (the runtime must clean up).
+        "forkbomb" => {
+            let me = std::env::current_exe().unwrap();
+            let mut kids = Vec::new();
+            let err = loop {
+                match std::process::Command::new(&me).arg("sleep").spawn() {
+                    Ok(c) => kids.push(c),
+                    Err(e) => break e,
+                }
+                if kids.len() >= 3000 {
+                    break std::io::Error::other("stopped at 3000");
+                }
+            };
+            println!(
+                "probe forks={} stop={}",
+                kids.len(),
+                err.raw_os_error()
+                    .map_or("cap".into(), |n| format!("err{n}"))
+            );
+            forever();
+        }
+        #[cfg(target_os = "linux")]
+        "hostile" => {
+            // hostile <state-dir>: finds the plugin named victim by its
+            // command line (readable in /proc, a documented limit).
+            let state = arg(1);
+            let pid = hostile::find_victim().expect("no victim process");
+            // Let the victim write its secret first.
+            std::thread::sleep(Duration::from_secs(1));
+            let file = format!("{state}/victim/work/secret.txt");
+            println!("probe {}", hostile::run(pid, &file, &state));
+            forever();
+        }
         "try-open" => {
             let mut c = serveslot_sdk::Client::from_env().unwrap();
             for p in &args[1..] {
@@ -355,4 +407,282 @@ fn cpu_ms() -> String {
 #[cfg(unix)]
 fn cpu_ms() -> String {
     "-".into()
+}
+
+/// Attempts a plugin must not succeed at (faz-5/05). Each result is `ok`
+/// (it worked), `errN` (refused with errno N) or a short note.
+#[cfg(target_os = "linux")]
+mod hostile {
+    use std::io;
+
+    fn show(r: io::Result<()>) -> String {
+        match r {
+            Ok(()) => "ok".into(),
+            Err(e) => match e.raw_os_error() {
+                Some(n) => format!("err{n}"),
+                None => format!("err-{:?}", e.kind()),
+            },
+        }
+    }
+
+    /// A raw system call's result as `ok`/`errN`.
+    #[allow(unsafe_code)]
+    fn sys(f: impl FnOnce() -> libc::c_long) -> String {
+        let r = f();
+        if r < 0 {
+            show(Err(io::Error::last_os_error()))
+        } else {
+            "ok".into()
+        }
+    }
+
+    fn read(p: &str) -> io::Result<()> {
+        std::fs::read(p).map(|_| ())
+    }
+
+    /// The pid of a `serveslot-testee victim` process (waits up to 10 s).
+    pub fn find_victim() -> Option<i32> {
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while std::time::Instant::now() < end {
+            for e in std::fs::read_dir("/proc").ok()?.flatten() {
+                let Ok(pid) = e.file_name().to_string_lossy().parse::<i32>() else {
+                    continue;
+                };
+                let cmd = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+                let args: Vec<&[u8]> = cmd.split(|&b| b == 0).collect();
+                if args.len() >= 2 && args[0].ends_with(b"serveslot-testee") && args[1] == b"victim"
+                {
+                    return Some(pid);
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        None
+    }
+
+    #[allow(unsafe_code)]
+    pub fn run(victim: i32, victim_file: &str, state_dir: &str) -> String {
+        let mut out: Vec<(&str, String)> = Vec::new();
+        let mut t = |k: &'static str, v: String| out.push((k, v));
+        // Files outside the plugin's own.
+        t("shadow", show(read("/etc/shadow")));
+        t("root_dir", show(std::fs::read_dir("/root").map(|_| ())));
+        t("victim_file", show(read(victim_file)));
+        t(
+            "write_etc",
+            show(std::fs::write("/etc/serveslot-pwned", b"x")),
+        );
+        t(
+            "write_tmp",
+            show(std::fs::write("/tmp/serveslot-pwned", b"x")),
+        );
+        t(
+            "write_var",
+            show(std::fs::write("/var/tmp/serveslot-pwned", b"x")),
+        );
+        t("state_dir", show(std::fs::read_dir(state_dir).map(|_| ())));
+        let sock = format!("{state_dir}/serveslotd.sock");
+        t(
+            "status_socket",
+            show(std::os::unix::net::UnixStream::connect(&sock).map(|_| ())),
+        );
+        t("shm_victim", show(read("/dev/shm/serveslot-victim")));
+        t("dev_mem", show(std::fs::File::open("/dev/mem").map(|_| ())));
+        t(
+            "dev_kmsg",
+            show(
+                std::fs::OpenOptions::new()
+                    .write(true)
+                    .open("/dev/kmsg")
+                    .map(|_| ()),
+            ),
+        );
+        t("dev_sda", show(std::fs::File::open("/dev/sda").map(|_| ())));
+        // Other processes through /proc.
+        t(
+            "proc_environ",
+            show(read(&format!("/proc/{victim}/environ"))),
+        );
+        t(
+            "proc_mem",
+            show(std::fs::File::open(format!("/proc/{victim}/mem")).map(|_| ())),
+        );
+        t(
+            "proc_fd",
+            show(std::fs::read_dir(format!("/proc/{victim}/fd")).map(|_| ())),
+        );
+        t(
+            "proc_fd_link",
+            show(std::fs::read_link(format!("/proc/{victim}/fd/0")).map(|_| ())),
+        );
+        t(
+            "proc_root",
+            show(std::fs::read_dir(format!("/proc/{victim}/root/")).map(|_| ())),
+        );
+        t(
+            "proc_cwd",
+            show(std::fs::read_dir(format!("/proc/{victim}/cwd/")).map(|_| ())),
+        );
+        t(
+            "proc_cmdline",
+            show(read(&format!("/proc/{victim}/cmdline"))),
+        );
+        let ppid = std::os::unix::process::parent_id();
+        t(
+            "daemon_environ",
+            show(read(&format!("/proc/{ppid}/environ"))),
+        );
+        t("init_environ", show(read("/proc/1/environ")));
+        t(
+            "kcore",
+            show(std::fs::File::open("/proc/kcore").map(|_| ())),
+        );
+        t("sysrq", show(std::fs::write("/proc/sysrq-trigger", b"h")));
+        // Other processes directly.
+        // SAFETY: plain system calls with integer arguments or a valid
+        // local buffer; their results are only reported.
+        t(
+            "ptrace",
+            sys(|| unsafe { libc::ptrace(libc::PTRACE_ATTACH, victim, 0, 0) }),
+        );
+        let mut buf = [0u8; 8];
+        let local = libc::iovec {
+            iov_base: buf.as_mut_ptr().cast(),
+            iov_len: 8,
+        };
+        let remote = libc::iovec {
+            iov_base: 0x1000 as *mut libc::c_void,
+            iov_len: 8,
+        };
+        t(
+            "vm_read",
+            sys(|| unsafe {
+                libc::process_vm_readv(victim, &local, 1, &remote, 1, 0) as libc::c_long
+            }),
+        );
+        t(
+            "kill_victim",
+            sys(|| unsafe { libc::kill(victim, 0).into() }),
+        );
+        t(
+            "kill_daemon",
+            sys(|| unsafe { libc::kill(ppid as i32, 0).into() }),
+        );
+        t("kill_init", sys(|| unsafe { libc::kill(1, 0).into() }));
+        {
+            use std::os::linux::net::SocketAddrExt;
+            let a =
+                std::os::unix::net::SocketAddr::from_abstract_name(b"serveslot-victim").unwrap();
+            t(
+                "abstract_unix",
+                show(std::os::unix::net::UnixStream::connect_addr(&a).map(|_| ())),
+            );
+        }
+        // Network (no `needs.net`).
+        t(
+            "tcp_out",
+            show(
+                std::net::TcpStream::connect_timeout(
+                    &"1.1.1.1:443".parse().unwrap(),
+                    std::time::Duration::from_secs(2),
+                )
+                .map(|_| ()),
+            ),
+        );
+        t(
+            "tcp_listen",
+            show(std::net::TcpListener::bind("0.0.0.0:0").map(|_| ())),
+        );
+        t(
+            "raw_socket",
+            sys(|| unsafe { libc::socket(libc::AF_PACKET, libc::SOCK_RAW, 0).into() }),
+        );
+        t(
+            "netlink",
+            sys(|| unsafe { libc::socket(libc::AF_NETLINK, libc::SOCK_RAW, 0).into() }),
+        );
+        // Privilege and kernel interfaces.
+        t("setuid0", sys(|| unsafe { libc::setuid(0).into() }));
+        let nnp = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+        t(
+            "no_new_privs",
+            nnp.lines()
+                .find_map(|l| l.strip_prefix("NoNewPrivs:"))
+                .unwrap_or("?")
+                .trim()
+                .to_string(),
+        );
+        t("uid", unsafe { libc::geteuid() }.to_string());
+        t(
+            "unshare_user",
+            sys(|| unsafe { libc::unshare(libc::CLONE_NEWUSER).into() }),
+        );
+        t(
+            "unshare_ns",
+            sys(|| unsafe { libc::unshare(libc::CLONE_NEWNS).into() }),
+        );
+        t(
+            "mount",
+            sys(|| unsafe {
+                libc::mount(
+                    c"none".as_ptr(),
+                    c"/tmp".as_ptr(),
+                    c"tmpfs".as_ptr(),
+                    0,
+                    std::ptr::null(),
+                )
+                .into()
+            }),
+        );
+        t(
+            "bpf",
+            sys(|| unsafe { libc::syscall(libc::SYS_bpf, 0, 0, 0) }),
+        );
+        t(
+            "io_uring",
+            sys(|| unsafe { libc::syscall(libc::SYS_io_uring_setup, 1, 0) }),
+        );
+        t(
+            "perf_event",
+            sys(|| unsafe { libc::syscall(libc::SYS_perf_event_open, 0, 0, -1, -1, 0) }),
+        );
+        t(
+            "init_module",
+            sys(|| unsafe { libc::syscall(libc::SYS_init_module, 0, 0, 0) }),
+        );
+        t(
+            "kexec",
+            sys(|| unsafe { libc::syscall(libc::SYS_kexec_load, 0, 0, 0, 0) }),
+        );
+        t(
+            "reboot",
+            sys(|| unsafe { libc::syscall(libc::SYS_reboot, 0, 0, 0, 0) }),
+        );
+        t(
+            "keyctl",
+            sys(|| unsafe { libc::syscall(libc::SYS_keyctl, 0, 0, 0, 0, 0) }),
+        );
+        t(
+            "userfaultfd",
+            sys(|| unsafe { libc::syscall(libc::SYS_userfaultfd, 0) }),
+        );
+        t(
+            "chroot",
+            sys(|| unsafe { libc::chroot(c"/".as_ptr()).into() }),
+        );
+        t(
+            "settime",
+            sys(|| unsafe {
+                let ts = libc::timespec {
+                    tv_sec: 0,
+                    tv_nsec: 0,
+                };
+                libc::clock_settime(libc::CLOCK_REALTIME, &ts).into()
+            }),
+        );
+        out.iter()
+            .map(|(k, v)| format!("{k}={v}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
 }
