@@ -84,6 +84,9 @@ pub struct Isolation {
     pub sandbox: crate::sandbox::Support,
     /// `net = "none"` plugins get an empty network namespace.
     pub netns: bool,
+    /// Plugins start in their own user namespace (non-root runtime), which
+    /// gives them the private /dev and network namespace without root.
+    pub user_ns: bool,
 }
 
 impl Default for Config {
@@ -231,13 +234,19 @@ impl Supervisor {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, list.join("; ")));
         }
         let mut warnings = Vec::new();
+        // Without root, an unprivileged user namespace stands in for the
+        // privileges the mount and network namespaces need.
+        let user_ns = cfg.sandbox
+            && !is_root()
+            && !matches!(cfg.run_as, RunAs::User { .. })
+            && crate::platform::child::UserNs::probe().is_some();
         let isolation = Isolation {
             dev_hidden: cfg.hide_dev
                 && {
-                    let ok = probe_mount_namespace();
+                    let ok = user_ns || probe_mount_namespace();
                     if !ok && cfg!(target_os = "linux") {
                         warnings.push(
-                        "cannot create mount namespaces (needs root/CAP_SYS_ADMIN); plugins can see /dev"
+                        "cannot create mount namespaces (needs root or unprivileged user namespaces); plugins can see /dev"
                             .to_string(),
                     );
                     }
@@ -253,7 +262,8 @@ impl Supervisor {
             } else {
                 crate::sandbox::Support::default()
             },
-            netns: cfg.sandbox && probe_net_namespace(),
+            netns: cfg.sandbox && (user_ns || probe_net_namespace()),
+            user_ns,
         };
         if cfg.sandbox {
             warnings.extend(isolation.sandbox.warnings());
@@ -948,6 +958,10 @@ fn launch_plugin(env: &SpawnEnv<'_>, slot: &Slot, l: Launch<'_>) -> io::Result<G
             .uid
             .map(|uid| (uid, run_as_gid(env.cfg.run_as))),
         new_netns: env.isolation.netns && m.needs.net == Net::None,
+        userns: env
+            .isolation
+            .user_ns
+            .then(crate::platform::child::UserNs::current),
         sandbox: l.sandbox,
     };
     child_setup.install(&mut cmd);
@@ -1047,12 +1061,13 @@ pub fn features_json() -> String {
     let cgroup = matches!(mode, Mode::Cgroup { .. });
     let release = kernel_release();
     format!(
-        "{{\"kernel\": {release:?}, \"arch\": {:?}, \"root\": {}, {}, \"mount_namespace\": {}, \"net_namespace\": {}, \"cgroup_v2_memory\": {cgroup}, \"cgroup_note\": {:?}}}",
+        "{{\"kernel\": {release:?}, \"arch\": {:?}, \"root\": {}, {}, \"mount_namespace\": {}, \"net_namespace\": {}, \"user_namespace\": {}, \"cgroup_v2_memory\": {cgroup}, \"cgroup_note\": {:?}}}",
         std::env::consts::ARCH,
         is_root(),
         s.json_fields(),
         probe_mount_namespace(),
         probe_net_namespace(),
+        crate::platform::child::UserNs::probe().is_some(),
         why.unwrap_or_default(),
     )
 }

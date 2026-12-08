@@ -542,3 +542,13 @@ mod tests {
         assert!(text.ends_with("\0\0"));
     }
 }
+
+/// Linux user namespaces have no Windows counterpart.
+#[derive(Debug, Clone)]
+pub struct UserNs;
+
+impl UserNs {
+    pub fn probe() -> Option<Self> {
+        None
+    }
+}

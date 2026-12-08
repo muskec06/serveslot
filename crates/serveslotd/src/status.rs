@@ -3,7 +3,8 @@
 //! textfile collector. No network listener is opened.
 //!
 //! The control socket is `<state dir>/serveslotd.sock`, mode 0600: only
-//! root (or the user serveslotd runs as) can ask. A client sends one line,
+//! root (or the user serveslotd runs as) can ask; a non-root serveslotd
+//! also refuses peers outside its user namespace (its own plugins). A client sends one line,
 //! `json` or `text`, and reads the answer until the daemon closes.
 
 use std::fmt::Write as _;
@@ -476,6 +477,7 @@ pub use unix::{query, ControlSocket};
 #[cfg(unix)]
 mod unix {
     use std::io::{self, BufRead, BufReader, Read, Write};
+    use std::os::fd::AsFd;
     use std::os::unix::fs::PermissionsExt;
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::path::{Path, PathBuf};
@@ -513,6 +515,11 @@ mod unix {
         /// Never blocks for long: a client gets 500 ms to send its line.
         pub fn serve(&self, mut render: impl FnMut(bool) -> String) {
             while let Ok((stream, _)) = self.listener.accept() {
+                // A plugin of a non-root serveslotd has the same uid, so
+                // the socket's mode does not keep it out: check the peer.
+                if !serveslot_core::platform::child::peer_trusted(stream.as_fd()) {
+                    continue;
+                }
                 let _ = answer(stream, &mut render);
             }
         }

@@ -64,7 +64,8 @@ pub struct ChildSetup {
     pub parent: Pid,
     pub cgroup_procs: Option<CString>,
     pub data_limit: Option<u64>,
-    /// `RLIMIT_NPROC`, applied when switching to another user.
+    /// `RLIMIT_NPROC`, applied when switching to another user or entering
+    /// a user namespace.
     pub nproc_limit: Option<u64>,
     /// Plugin end of the control socket, kept open across exec.
     pub control: std::os::fd::OwnedFd,
@@ -72,6 +73,8 @@ pub struct ChildSetup {
     /// (uid, gid) to switch to.
     pub ids: Option<(u32, u32)>,
     pub new_netns: bool,
+    /// Enter an unprivileged user namespace first (non-root runtime).
+    pub userns: Option<UserNs>,
     pub sandbox: super::sandbox::Prepared,
 }
 
@@ -117,8 +120,16 @@ impl ChildSetup {
                 },
             )?;
         }
-        if let (Some(n), Some(_)) = (self.nproc_limit, self.ids) {
-            // Counted per user: every plugin running as that user shares it.
+        if let Some(ns) = &self.userns {
+            ns.enter()?;
+        }
+        if let Some(n) = self
+            .nproc_limit
+            .filter(|_| self.ids.is_some() || self.userns.is_some())
+        {
+            // Counted per user and user namespace (Linux 5.14+): with
+            // `ids`, every plugin running as that user shares it; in its own
+            // user namespace, the plugin's processes alone count.
             rustix::process::setrlimit(
                 Resource::Nproc,
                 Rlimit {
@@ -229,6 +240,71 @@ pub fn private_dev() -> io::Result<()> {
     Ok(())
 }
 
+/// An unprivileged user namespace that maps the plugin's uid and gid to
+/// themselves. Inside it the forked child may create mount and network
+/// namespaces without root; `exec` then drops the namespace's capabilities
+/// because the plugin's uid there is not 0.
+#[derive(Debug, Clone)]
+pub struct UserNs {
+    uid_map: Vec<u8>,
+    gid_map: Vec<u8>,
+}
+
+impl UserNs {
+    /// Maps for the calling process's ids; built before the fork.
+    pub fn current() -> Self {
+        let uid = rustix::process::geteuid().as_raw();
+        let gid = rustix::process::getegid().as_raw();
+        Self {
+            uid_map: format!("{uid} {uid} 1\n").into_bytes(),
+            gid_map: format!("{gid} {gid} 1\n").into_bytes(),
+        }
+    }
+
+    /// Runs in the forked child: only raw syscalls on prepared buffers.
+    #[allow(unsafe_code)]
+    fn enter(&self) -> io::Result<()> {
+        // SAFETY: the child is single-threaded (unshare of a user namespace
+        // fails in a multi-threaded process anyway).
+        unsafe { rustix::thread::unshare_unsafe(rustix::thread::UnshareFlags::NEWUSER)? };
+        // Unprivileged gid maps need setgroups denied first.
+        write_file(c"/proc/self/setgroups", b"deny")?;
+        write_file(c"/proc/self/uid_map", &self.uid_map)?;
+        write_file(c"/proc/self/gid_map", &self.gid_map)
+    }
+
+    /// Can a child enter a user namespace and, inside it, get a private
+    /// /dev and an empty network namespace? (Fails where unprivileged user
+    /// namespaces are off or restricted, e.g. by AppArmor.)
+    #[allow(unsafe_code)]
+    pub fn probe() -> Option<Self> {
+        const SUPPORTED: i32 = 125;
+        let ns = Self::current();
+        let inner = ns.clone();
+        let mut cmd = Command::new("/");
+        // SAFETY: same constraints as `ChildSetup::install`.
+        unsafe {
+            cmd.pre_exec(move || {
+                inner.enter()?;
+                private_dev()?;
+                rustix::thread::unshare_unsafe(rustix::thread::UnshareFlags::NEWNET)?;
+                Err(io::Error::from_raw_os_error(SUPPORTED))
+            });
+        }
+        matches!(cmd.spawn(), Err(e) if e.raw_os_error() == Some(SUPPORTED)).then_some(ns)
+    }
+}
+
+fn write_file(path: &std::ffi::CStr, data: &[u8]) -> io::Result<()> {
+    let fd = rustix::fs::open(
+        path,
+        rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::CLOEXEC,
+        rustix::fs::Mode::empty(),
+    )?;
+    rustix::io::write(&fd, data)?;
+    Ok(())
+}
+
 /// Can this process give children an empty network namespace?
 #[allow(unsafe_code)]
 pub fn probe_net_namespace() -> bool {
@@ -267,4 +343,23 @@ pub fn forget_plugin(_dir: &std::path::Path) {}
 
 pub fn stop_leftover(_dir: &std::path::Path) -> Option<u32> {
     None
+}
+
+/// May the peer of this Unix socket use the runtime's control socket?
+/// Root may; otherwise the peer must share our user namespace. Plugins of
+/// a non-root runtime run as the same uid but in their own user namespace
+/// ([`UserNs`]), so file modes alone would let them in.
+pub fn peer_trusted(sock: std::os::fd::BorrowedFd<'_>) -> bool {
+    let Ok(cred) = rustix::net::sockopt::socket_peercred(sock) else {
+        return false;
+    };
+    if cred.uid.is_root() {
+        return true;
+    }
+    let Ok(me) = std::fs::read_link("/proc/self/ns/user") else {
+        // No /proc: nothing to compare (and no user namespaces in use).
+        return true;
+    };
+    let pid = cred.pid.as_raw_nonzero();
+    std::fs::read_link(format!("/proc/{pid}/ns/user")).is_ok_and(|peer| peer == me)
 }

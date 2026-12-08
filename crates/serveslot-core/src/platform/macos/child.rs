@@ -72,7 +72,19 @@ pub struct ChildSetup {
     pub ids: Option<(u32, u32)>,
     /// Ignored on macOS (Seatbelt denies the network).
     pub new_netns: bool,
+    /// Always `None` on macOS.
+    pub userns: Option<UserNs>,
     pub sandbox: super::sandbox::Prepared,
+}
+
+/// Linux user namespaces have no macOS counterpart.
+#[derive(Debug, Clone)]
+pub struct UserNs;
+
+impl UserNs {
+    pub fn probe() -> Option<Self> {
+        None
+    }
 }
 
 impl ChildSetup {
@@ -188,4 +200,10 @@ pub fn stop_leftover(dir: &std::path::Path) -> Option<u32> {
     let p = Pid::from_raw(pid as i32)?;
     rustix::process::kill_process_group(p, rustix::process::Signal::KILL).ok()?;
     Some(pid)
+}
+
+/// macOS: the control socket's file mode is the only check (no user
+/// namespaces; plugins run as another user when the runtime is root).
+pub fn peer_trusted(_sock: std::os::fd::BorrowedFd<'_>) -> bool {
+    true
 }

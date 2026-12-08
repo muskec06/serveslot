@@ -9,6 +9,7 @@ user. Nothing below runs serveslotd as root. Checks:
     (~/.local/share/serveslot/slots, ~/.local/state/serveslot);
   - plugins run as the user, inside the user's service cgroup (own groups
     when the user manager delegates memory and cpu);
+  - plugins in their own user namespace with a private /dev (faz-6/02);
   - plugin output in the journal under the plugin's name;
   - a crashing plugin is restarted while its neighbour keeps its pid;
   - records go through the bus (src -> sink);
@@ -103,14 +104,9 @@ def packages(bins, tmp):
     return out
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--out")
-    ap.add_argument("--bin", type=Path,
-                    help="folder with serveslotd and serveslot-stage built for the container's "
-                         "glibc (default: a static x86_64 build)")
-    a = ap.parse_args()
-    bins = a.bin.resolve() if a.bin else dc.build()
+def boot(bins, binaries, info):
+    """Starts the systemd container, copies `binaries` from `bins` to
+    /usr/local/bin and the user unit, makes the lingering user; returns its uid."""
     ok, note = dc.ensure_docker()
     if not ok:
         sys.exit(f"docker: {note}")
@@ -122,28 +118,50 @@ def main():
     run("docker", "rm", "-f", NAME, check=False)
     run("docker", "run", "-d", "--name", NAME, "--privileged", "--cgroupns=host",
         "-v", "/sys/fs/cgroup:/sys/fs/cgroup:rw", "--tmpfs", "/run", "--tmpfs", "/run/lock", IMAGE)
+    for _ in range(100):
+        if ex("systemctl is-system-running", check=False) in ("running", "degraded"):
+            break
+        time.sleep(0.1)
+    info["systemd"] = ex("systemctl --version | head -1")
+    for b in binaries:
+        run("docker", "cp", str(bins / b), f"{NAME}:/usr/local/bin/{b}")
+    run("docker", "cp", str(ROOT / "packaging/serveslotd-user.service"),
+        f"{NAME}:/etc/systemd/user/serveslotd.service")
+    ex(f"useradd -m -s /bin/sh {USER}")
+    ex(f"loginctl enable-linger {USER}")
+    uid = ex(f"id -u {USER}")
+    for _ in range(100):
+        if ex(f"systemctl is-active user@{uid}.service", check=False) == "active":
+            break
+        time.sleep(0.1)
+    info["user_manager"] = ex(f"systemctl is-active user@{uid}.service", check=False)
+    info["user_delegated_controllers"] = ex(
+        f"cat /sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service/cgroup.controllers",
+        check=False)
+    info["apparmor_restrict_unprivileged_userns"] = ex(
+        "cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo absent",
+        check=False)
+    return uid
+
+
+def shutdown():
+    """Last journal lines of the user, then removes the container."""
+    tail = ex(f"journalctl _UID=$(id -u {USER}) --no-pager -o cat -n 30", check=False).splitlines()
+    run("docker", "rm", "-f", NAME, check=False)
+    return tail
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out")
+    ap.add_argument("--bin", type=Path,
+                    help="folder with serveslotd and serveslot-stage built for the container's "
+                         "glibc (default: a static x86_64 build)")
+    a = ap.parse_args()
+    bins = a.bin.resolve() if a.bin else dc.build()
     checks, info = {}, {}
     try:
-        for _ in range(100):
-            if ex("systemctl is-system-running", check=False) in ("running", "degraded"):
-                break
-            time.sleep(0.1)
-        info["systemd"] = ex("systemctl --version | head -1")
-        for b in ("serveslotd", "serveslot-stage"):
-            run("docker", "cp", str(bins / b), f"{NAME}:/usr/local/bin/{b}")
-        run("docker", "cp", str(ROOT / "packaging/serveslotd-user.service"),
-            f"{NAME}:/etc/systemd/user/serveslotd.service")
-        ex(f"useradd -m -s /bin/sh {USER}")
-        ex(f"loginctl enable-linger {USER}")
-        uid = ex(f"id -u {USER}")
-        for _ in range(100):
-            if ex(f"systemctl is-active user@{uid}.service", check=False) == "active":
-                break
-            time.sleep(0.1)
-        info["user_manager"] = ex(f"systemctl is-active user@{uid}.service", check=False)
-        info["user_delegated_controllers"] = ex(
-            f"cat /sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service/cgroup.controllers",
-            check=False)
+        uid = boot(bins, ("serveslotd", "serveslot-stage"), info)
         # Plugins and folders, made by the user itself.
         for name, (args, extra) in PLUGINS.items():
             text = (f'name = "{name}"\nversion = "1"\nexec = "/usr/local/bin/serveslot-stage"\n'
@@ -184,6 +202,15 @@ def main():
                 first = next(iter(cg.values())).rstrip().split("0::", 1)[-1]
                 info["pids_max"] = ex(f"cat /sys/fs/cgroup{first}/pids.max", check=False)
                 checks["process limit in the plugin's cgroup (pids.max)"] = info["pids_max"] == "512"
+        # Without root, plugins get a user namespace and with it a private
+        # /dev (faz-6/02).
+        if procs:
+            pid = procs[0][0]
+            info["plugin_dev"] = sorted(ex(f"ls /proc/{pid}/root/dev", check=False).split())
+            checks["plugins see a private /dev"] = set(info["plugin_dev"]) <= {
+                "null", "zero", "full", "random", "urandom", "shm", "fd", "stdin", "stdout", "stderr"}
+            ns = {ex(f"readlink /proc/{p}/ns/user", check=False) for p in (pid, main_pid)}
+            checks["plugins in their own user namespace"] = len(ns) == 2
         log = ex(f"journalctl _UID={uid} --no-pager -o cat -t serveslotd", check=False)
         info["serveslotd_log_head"] = log.splitlines()[:6]
         tick = ex(f"journalctl _UID={uid} -t ticker --no-pager -o cat", check=False)
@@ -234,9 +261,7 @@ def main():
         checks["stop leaves no plugin process"] = not plugins()
         checks["stopped cleanly"] = user_show("Result") == "success"
     finally:
-        info["unit_log_tail"] = ex(f"journalctl _UID=$(id -u {USER}) --no-pager -o cat -n 30",
-                                   check=False).splitlines()
-        run("docker", "rm", "-f", NAME, check=False)
+        info["unit_log_tail"] = shutdown()
 
     passed = all(checks.values())
     for k, v in checks.items():

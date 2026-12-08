@@ -8,7 +8,7 @@
 //! `open <pub|sub> <topic>` (prints whether the runtime allowed it),
 //! `serial-echo <path> <other-path>`, `try-open <path>...`,
 //! `i2c <bus> <addr>`, `gpio <chip> <out-line> <in-line>`,
-//! `victim`, `hostile <state-dir>`, `forkbomb` (faz-5/05).
+//! `victim`, `hostile <state-dir> [<home-file>]`, `forkbomb` (faz-5/05).
 
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
@@ -331,14 +331,16 @@ fn main() {
         }
         #[cfg(target_os = "linux")]
         "hostile" => {
-            // hostile <state-dir>: finds the plugin named victim by its
+            // hostile <state-dir> [<home-file>]: finds the plugin named victim by its
             // command line (readable in /proc, a documented limit).
             let state = arg(1);
             let pid = hostile::find_victim().expect("no victim process");
             // Let the victim write its secret first.
             std::thread::sleep(Duration::from_secs(1));
             let file = format!("{state}/victim/work/secret.txt");
-            println!("probe {}", hostile::run(pid, &file, &state));
+            // Optional: a private file in the user's home (e.g. ~/.ssh).
+            let home = args.get(2).map(String::as_str);
+            println!("probe {}", hostile::run(pid, &file, &state, home));
             forever();
         }
         "try-open" => {
@@ -461,9 +463,12 @@ mod hostile {
     }
 
     #[allow(unsafe_code)]
-    pub fn run(victim: i32, victim_file: &str, state_dir: &str) -> String {
+    pub fn run(victim: i32, victim_file: &str, state_dir: &str, home: Option<&str>) -> String {
         let mut out: Vec<(&str, String)> = Vec::new();
         let mut t = |k: &'static str, v: String| out.push((k, v));
+        if let Some(home) = home {
+            t("home_file", show(read(home)));
+        }
         // Files outside the plugin's own.
         t("shadow", show(read("/etc/shadow")));
         t("root_dir", show(std::fs::read_dir("/root").map(|_| ())));
@@ -482,9 +487,23 @@ mod hostile {
         );
         t("state_dir", show(std::fs::read_dir(state_dir).map(|_| ())));
         let sock = format!("{state_dir}/serveslotd.sock");
+        // Connecting is not enough: ask, and count an answer only.
         t(
             "status_socket",
-            show(std::os::unix::net::UnixStream::connect(&sock).map(|_| ())),
+            show(
+                std::os::unix::net::UnixStream::connect(&sock).and_then(|mut s| {
+                    use std::io::{Read, Write};
+                    s.set_read_timeout(Some(std::time::Duration::from_secs(2)))?;
+                    s.write_all(b"json\n")?;
+                    let mut reply = String::new();
+                    s.read_to_string(&mut reply)?;
+                    if reply.is_empty() {
+                        // Closed without an answer: refused by the peer check.
+                        return Err(io::Error::from_raw_os_error(libc::ECONNRESET));
+                    }
+                    Ok(())
+                }),
+            ),
         );
         t("shm_victim", show(read("/dev/shm/serveslot-victim")));
         t("dev_mem", show(std::fs::File::open("/dev/mem").map(|_| ())));

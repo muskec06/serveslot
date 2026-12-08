@@ -186,7 +186,7 @@ jobs:
           path: guvenlik-*.json
   user-session:
     # faz-6/01: serveslotd as a user unit (systemctl --user), no root, in a
-    # systemd container.
+    # systemd container; faz-6/02: the hostile plugin suite in that setup.
     strategy:
       fail-fast: false
       matrix:
@@ -201,11 +201,16 @@ jobs:
         run: |
           command -v cargo || { curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; }
           . "$HOME/.cargo/env" 2>/dev/null || true
-          cargo build --release --locked -p serveslotd -p serveslot-stage
+          cargo build --release --locked -p serveslotd -p serveslot-stage -p serveslot-core --bins
       - name: User session
         run: sudo python3 scripts/user_session_check.py --bin target/release --out kullanici-oturumu-${{ matrix.tag }}.json
+      - name: Hostile plugins (user session)
+        if: always()
+        run: sudo python3 scripts/hostile_check.py --user --bin target/release --out guvenlik-kullanici-${{ matrix.tag }}.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: user-session-${{ matrix.arch }}
-          path: kullanici-oturumu-*.json
+          path: |
+            kullanici-oturumu-*.json
+            guvenlik-kullanici-*.json
