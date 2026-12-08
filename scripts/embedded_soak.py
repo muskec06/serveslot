@@ -46,7 +46,8 @@ def judge(samples, warm_s, report, leftover):
         "RSS: last third median <= 1.05 x first third": rss1 <= rss0 * 1.05,
         "fds do not grow": mx(last, "fds") <= mx(first, "fds"),
         "threads do not grow": mx(last, "threads") <= mx(first, "threads"),
-        "plugin processes do not grow": statistics.median(r["procs"] for r in last) <= mx(first, "procs"),
+        # Restarts jitter the count by one (see soak.py).
+        "plugin processes do not grow": statistics.median(r["procs"] for r in last) <= mx(first, "procs") + 1,
         "/dev/shm entries do not grow": mx(last, "shm") <= mx(first, "shm"),
         "no zombie lasts two samples": not any(set(a["zombie_ids"]) & set(b["zombie_ids"])
                                                for a, b in zip(samples, samples[1:])),
