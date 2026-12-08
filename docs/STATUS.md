@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-6/02 Root olmadan yalıtım.
-**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-6/03 Gömülü kip sağlamlığı.
+**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-08 faz-5 faz sonu](reports/2026-12-08-faz-5-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063)
 
@@ -27,7 +27,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | Adım | Durum | Commit |
 | --- | --- | --- |
 | [01-kullanici-oturumu](steps/faz-6/01-kullanici-oturumu.md) | tamam | e2cc3ec |
-| [02-kok-olmadan-yalitim](steps/faz-6/02-kok-olmadan-yalitim.md) | bekliyor | |
+| [02-kok-olmadan-yalitim](steps/faz-6/02-kok-olmadan-yalitim.md) | tamam | 73d39ca |
 | [03-gomulu-kip-saglamligi](steps/faz-6/03-gomulu-kip-saglamligi.md) | bekliyor | |
 | [04-ornek-masaustu-uygulama](steps/faz-6/04-ornek-masaustu-uygulama.md) | bekliyor | |
 | [05-bosta-maliyet](steps/faz-6/05-bosta-maliyet.md) | bekliyor | |
@@ -40,6 +40,14 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-6/02-kok-olmadan-yalitim — tamam (73d39ca)
+- Ne var: platform/linux/child.rs (`UserNs`: root'suz eklenti kendi kullanıcı ad alanında → özel /dev, boş ağ, ad alanı başına RLIMIT_NPROC; `peer_trusted`: durum soketi ad alanı dışındaki eşe cevap vermez); `Isolation::user_ns`; packaging/apparmor/serveslotd (.deb, Ubuntu 23.10+ kısıtı için `userns`); hostile_check.py `--user` (systemd --user konteynerinde) + `home_file` denemesi; user_session_check'e /dev ve ad alanı denetimi
+- Sonraki adımın kullanacağı: `UserNs::probe()` (gömülü kipte de root'suz yalıtım bununla gelir)
+- Çalıştır: `sudo python3 scripts/hostile_check.py --user --bin target/release`
+- Ölçüm: kullanıcı kipi saldırgan takım 61/61, kullanıcı oturumu 17/17, iki mimaride (x86 EPYC 7763, arm64; çekirdek 7.0); çatal bombası 511'de durdu; CI run 48119829465; results/2026-12-08-{x86,arm64}-guvenlik-kullanici.json
+- Karar: D-067
+- Açık/sorun: kullanıcı ad alanı kapalı sistemde (ör. AppArmor profili yüklenemeyen eski Ubuntu) uyarıyla ad alanısız çalışır; rpm'de profil yok (Fedora'da kısıt yok)
 
 ### faz-6/01-kullanici-oturumu — tamam (e2cc3ec)
 - Ne var: crates/serveslotd/src/paths.rs (`Paths::user_from`, `defaults`: root değilse XDG klasörleri); `run [<klasör>]`; packaging/serveslotd-user.service (systemd --user, Type=notify, Delegate=yes); deb/rpm kullanıcı birimi; `supervisor::Config::cgroup_always` (serveslotd'de açık: her eklentiye kendi cgroup'u + pids.max); scripts/user_session_check.py; linux.yml `user-session` işi; INSTALL §5
@@ -56,13 +64,4 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm: 6/6; RSS 4946→5004 KB x86 (Xeon 6975P-C), 4394→4436 KB arm64; fuzz 0 bulgu; saldırgan 60/60; Faz 4 kapısı 10/10 (rc.2 taslağı) (results/2026-12-08-gate-faz5.json)
 - Karar: D-063
 - Açık: x86 RSS 5 MB sınırında; `pids.max` yolu sınanmadı; özel açık bildirimi kapalı; sonraki faz kullanıcı kararı
-
-### faz-5/05-guvenlik-gozden-gecirme — tamam (a39285b)
-- Ne var: scripts/hostile_check.py (root; victim/hostile/forkbomb/hog yuvaları, 60 ölçüt); testee `victim`, `hostile`, `forkbomb` kipleri; manifest `limits.processes` (varsayılan 512; cgroup `pids.max`, yoksa RLIMIT_NPROC); SECURITY.md; linux.yml `hostile` işi
-- Sonraki adımın kullanacağı: `sudo python3 scripts/hostile_check.py --out f.json` (kapı betiği çağırabilir)
-- Çalıştır: `sudo python3 scripts/hostile_check.py`
-- Ölçüm: 60/60 iki mimaride; fork bombası 507–508 süreçte durdu, bellek oburu signal 6 ile durdu (CI run 48023059220: Xeon 6975P-C x86_64, Azure arm64; results/2026-12-08-{x86,arm64}-guvenlik.json)
-- Bulgu: eklenti süreç sayısı sınırsızdı (3000'e çıktı) → düzeltildi. Belgelenen sınırlar: diğer eklentilerin cmdline'ı ve fd numaraları görünür, netlink açılabilir
-- Karar: D-062
-- Açık: cgroup `pids.max` yolu hiçbir yerde sınanmadı (yerel ve CI koşucularında cgroup v2 devredilemiyor, RLIMIT yedeği çalıştı); GitHub özel açık bildirimi depoda kapalı (kullanıcı ayarı)
 
