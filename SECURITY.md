@@ -37,8 +37,17 @@ Packages are verified (SHA-256 of every member, Ed25519 signatures by
 trusted keys) before anything is written; parsers of manifests, packages,
 signatures and control frames are fuzzed (`scripts/fuzz.sh`).
 
-`scripts/hostile_check.py` runs a hostile plugin against all of the above;
-it runs in CI on x86_64 and aarch64 (results/*-guvenlik.json).
+In a user session (`systemctl --user`, no root; docs/INSTALL.md) plugins
+run as that user. Each starts in its own user namespace mapping only that
+uid, which gives it the private `/dev`, the empty network namespace and a
+process limit counted for the plugin alone; Landlock keeps it out of the
+user's home (e.g. `~/.ssh`) and the other plugins' folders, and the control
+socket answers no peer outside serveslotd's user namespace. The list above
+holds in this mode except "runs as `nobody`".
+
+`scripts/hostile_check.py` runs a hostile plugin against all of the above,
+as root and (`--user`) in a user session; it runs in CI on x86_64 and
+aarch64 (results/*-guvenlik*.json).
 
 ## Known limits
 
@@ -56,10 +65,11 @@ it runs in CI on x86_64 and aarch64 (results/*-guvenlik.json).
   `strict = true` plugins); Landlock ABI < 6 does not scope signals and
   abstract sockets: plugins running as the same user can then signal each
   other.
-- In a user session (`systemctl --user`, no root; docs/INSTALL.md) plugins
-  run as that user: no private `/dev` (mount namespaces need root), and
-  the list above holds only where Landlock and seccomp cover it. A review
-  of this mode is in progress (faz-6/02).
+- In a user session without unprivileged user namespaces (disabled by
+  the distribution, or restricted by AppArmor as on Ubuntu 23.10+ without
+  a profile for serveslotd) plugins get no private `/dev` and no empty
+  network namespace, and a fork bomb is only capped by the cgroup `pids`
+  controller; serveslotd warns at start.
 - A plugin's manifest is its author's: an administrator should read it
   (`serveslotd inspect <file.slot>`) before trusting the key that signed it.
 - Kernel vulnerabilities are out of scope. macOS (Seatbelt) and Windows

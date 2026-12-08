@@ -133,11 +133,14 @@ keep plugins running after you log out: `loginctl enable-linger $USER`.
 
 Without root, plugins share your user id: memory and CPU limits use cgroups
 when your user manager delegates them (systemd does by default), and the
-sandbox (Landlock, seccomp) still applies, but the private `/dev` and other
-mount namespaces need root. See `SECURITY.md` for what holds in each mode.
+sandbox (Landlock, seccomp) still applies. Each plugin starts in its own
+user namespace, which gives it a private `/dev` and network namespace
+without root; where unprivileged user namespaces are off, serveslotd warns
+and runs without them. See `SECURITY.md` for what holds in each mode.
 A package upgrade does not restart user services: run `systemctl --user
 restart serveslotd`. Removing the package leaves your own folders.
-CI checks this setup (`scripts/user_session_check.py`).
+CI checks this setup (`scripts/user_session_check.py`,
+`scripts/hostile_check.py --user`).
 
 ## 6. Remove
 
