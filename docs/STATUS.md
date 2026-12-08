@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-5/05 Güvenlik gözden geçirmesi.
-**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-5/06 Faz 5 kapısı.
+**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-08 faz-5 ara](reports/2026-12-08-faz-5-ara.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056)
 
@@ -28,7 +28,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [02-dayaniklilik](steps/faz-5/02-dayaniklilik.md) | tamam | (cfbc870) |
 | [03-gozlemlenebilirlik](steps/faz-5/03-gozlemlenebilirlik.md) | tamam | (8447674) |
 | [04-fuzz](steps/faz-5/04-fuzz.md) | tamam | (c610574) |
-| [05-guvenlik-gozden-gecirme](steps/faz-5/05-guvenlik-gozden-gecirme.md) | bekliyor | |
+| [05-guvenlik-gozden-gecirme](steps/faz-5/05-guvenlik-gozden-gecirme.md) | tamam | (a39285b) |
 | [06-faz5-kapisi](steps/faz-5/06-faz5-kapisi.md) | bekliyor | |
 ## Kullanıcıdan beklenen
 - Kararlar devredildi (2026-12-04). Repo public, lisans çift: AGPL-3.0-only + ticari (D-047); ticari sözleşme metni, CLA ve marka tescili kullanıcıda.
@@ -38,6 +38,15 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-5/05-guvenlik-gozden-gecirme — tamam (a39285b)
+- Ne var: scripts/hostile_check.py (root; victim/hostile/forkbomb/hog yuvaları, 60 ölçüt); testee `victim`, `hostile`, `forkbomb` kipleri; manifest `limits.processes` (varsayılan 512; cgroup `pids.max`, yoksa RLIMIT_NPROC); SECURITY.md; linux.yml `hostile` işi
+- Sonraki adımın kullanacağı: `sudo python3 scripts/hostile_check.py --out f.json` (kapı betiği çağırabilir)
+- Çalıştır: `sudo python3 scripts/hostile_check.py`
+- Ölçüm: 60/60 iki mimaride; fork bombası 507–508 süreçte durdu, bellek oburu signal 6 ile durdu (CI run 48023059220: Xeon 6975P-C x86_64, Azure arm64; results/2026-12-08-{x86,arm64}-guvenlik.json)
+- Bulgu: eklenti süreç sayısı sınırsızdı (3000'e çıktı) → düzeltildi. Belgelenen sınırlar: diğer eklentilerin cmdline'ı ve fd numaraları görünür, netlink açılabilir
+- Karar: D-062
+- Açık: cgroup `pids.max` yolu hiçbir yerde sınanmadı (yerel ve CI koşucularında cgroup v2 devredilemiyor, RLIMIT yedeği çalıştı); GitHub özel açık bildirimi depoda kapalı (kullanıcı ayarı)
 
 ### faz-5/04-fuzz — tamam (c610574)
 - Ne var: crates/serveslot-core/src/fuzz.rs (manifest, package, signature, message giriş noktaları; seeds, Rng, mutate; kararlı rastgele girdi testi); fuzz/ (cargo-fuzz, çalışma alanı dışında); scripts/fuzz.sh; .github/workflows/fuzz.yml (elle, `minutes`); `package::inspect_reader`, `sign::parse_public`, `Signer::from_seed`
@@ -54,12 +63,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm: ek yük +0,02 puan CPU (0,150 → 0,171 %; metrik dosyası + saniyede 1 sorgu), sorgu medyanı 3,5 ms (Xeon @2.30GHz 4 çekirdek VM; results/2026-12-08-x86-gozlem-yuku.json)
 - Karar: D-060
 - Açık: kayıplı abonelerin atladığı kayıtları çalışma zamanı görmez (abone kendisi sayar); Windows'ta status yok
-
-### faz-5/02-dayaniklilik — tamam (cfbc870)
-- Ne var: scripts/soak.py (10 src→sink çifti 4 KiB×1000/s, 5 ticker, 2 çökücü; 15 s'de bir SIGKILL, 60 s'de bir imzalı paket kur/kaldır; 10 ölçüt); serveslot-stage sink `--repeat`; linux.yml `soak` işi (`soak_minutes`, varsayılan 10)
-- Sonraki adımın kullanacağı: soak.py örnekleyicisi (rss/fds/threads/shm/state) metrik alanları için referans
-- Çalıştır: `sudo python3 scripts/soak.py --duration 7200`
-- Ölçüm: 120 dk 10/10 iki mimaride; RSS 4298→4340 KB (x86, EPYC 7763), 3792→3824 KB (arm64); fds 95, thread 36 sabit; 479 öldürme, 80 kurulum, 39 kaldırma, kayıp 0 (run 47980925340; results/2026-12-08-{x86,arm64}-dayaniklilik.json)
-- Karar: D-059 (dayanıklılık ölçütleri)
-- Açık: soak kaynakları öldürmez (sıra 0'dan başlar, kayıp gibi görünür)
-

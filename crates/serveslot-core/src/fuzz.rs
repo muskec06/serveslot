@@ -229,7 +229,10 @@ mod tests {
         let m = seeds.iter().find(|(t, _)| *t == "manifest").unwrap();
         let text = std::str::from_utf8(&m.1).unwrap();
         let parsed = manifest::parse(Path::new("slot.toml"), text).unwrap();
-        assert!(manifest::validate(Path::new("slot.toml"), &parsed).is_empty());
+        // The seed's paths (/etc/hosts, /dev/ttyUSB0) are Unix paths: on
+        // Windows they are not absolute, so validation rightly flags them.
+        let errors = manifest::validate(Path::new("slot.toml"), &parsed);
+        assert!(!cfg!(unix) || errors.is_empty(), "{errors:?}");
         for (t, s) in seeds.iter().filter(|(t, _)| *t == "message") {
             assert!(Msg::decode(s).is_ok(), "{t}");
         }
