@@ -5,29 +5,47 @@ use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
-const USAGE: &str = "usage: serveslotd [--version | --help]\n       serveslotd check <folder>\n       serveslotd run <folder> [--state-dir <dir>] [--runtime-root <dir>]   (folder: /var/lib/serveslot/slots for installed packages)\n       serveslotd service run <folder> [...]   (Windows: as a service started by the SCM)";
+const USAGE: &str = "usage: serveslotd [--version | --help]\n       serveslotd check <folder>\n       serveslotd run <folder> [--state-dir <dir>] [--runtime-root <dir>] [--metrics-file <file>]   (folder: /var/lib/serveslot/slots for installed packages)\n       serveslotd status [--json] [--state-dir <dir>]   (asks the running serveslotd)\n       serveslotd service run <folder> [...]   (Windows: as a service started by the SCM)";
 
-/// The arguments of `serveslotd run`: (folder, state dir, runtime root).
-type RunArgs = (PathBuf, Option<PathBuf>, Option<PathBuf>);
+/// The arguments of `serveslotd run`.
+struct RunArgs {
+    dir: PathBuf,
+    state_dir: Option<PathBuf>,
+    runtime_root: Option<PathBuf>,
+    metrics_file: Option<PathBuf>,
+}
 
 fn parse_run(args: &[String]) -> Option<RunArgs> {
     let mut dir = None;
     let mut state_dir = std::env::var_os("SERVESLOT_STATE_DIR").map(PathBuf::from);
     let mut runtime_root: Option<PathBuf> = None;
+    let mut metrics_file: Option<PathBuf> = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "--runtime-root" => runtime_root = Some(it.next()?.into()),
             "--state-dir" => state_dir = Some(it.next()?.into()),
+            "--metrics-file" => metrics_file = Some(it.next()?.into()),
             _ if dir.is_none() && !a.starts_with('-') => dir = Some(PathBuf::from(a)),
             _ => return None,
         }
     }
-    Some((dir?, state_dir, runtime_root))
+    Some(RunArgs {
+        dir: dir?,
+        state_dir,
+        runtime_root,
+        metrics_file,
+    })
 }
 
 fn run(args: &[String]) -> ExitCode {
-    let Some((dir, state_dir, runtime_root)) = parse_run(args) else {
+    let Some(RunArgs {
+        dir,
+        state_dir,
+        runtime_root,
+        metrics_file,
+    }) = parse_run(args)
+    else {
         return usage();
     };
     let stop = Arc::new(AtomicBool::new(false));
@@ -50,7 +68,18 @@ fn run(args: &[String]) -> ExitCode {
             cfg.line_sink = Some(serveslotd::winservice::eventlog_sink());
         }
     }
-    match serveslotd::run_with_runtime(&dir, cfg, &stop, runtime_root.as_deref(), &mut log) {
+    let observe = serveslotd::Observe {
+        metrics_file,
+        ..Default::default()
+    };
+    match serveslotd::run_observed(
+        &dir,
+        cfg,
+        &stop,
+        runtime_root.as_deref(),
+        &observe,
+        &mut log,
+    ) {
         Ok(()) => ExitCode::SUCCESS,
         Err(errs) => {
             for e in errs {
@@ -59,6 +88,41 @@ fn run(args: &[String]) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+#[cfg(unix)]
+fn status(args: &[String]) -> ExitCode {
+    let mut json = false;
+    let mut state_dir = std::env::var_os("SERVESLOT_STATE_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(serveslotd::DEFAULT_STATE_DIR));
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--json" => json = true,
+            "--state-dir" => match it.next() {
+                Some(d) => state_dir = d.into(),
+                None => return usage(),
+            },
+            _ => return usage(),
+        }
+    }
+    match serveslotd::status::query(&state_dir, json) {
+        Ok(text) => {
+            print!("{text}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("serveslotd status: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn status(_args: &[String]) -> ExitCode {
+    eprintln!("serveslotd status: not available on this platform yet");
+    ExitCode::FAILURE
 }
 
 fn usage() -> ExitCode {
@@ -89,6 +153,7 @@ fn main() -> ExitCode {
             }
         }
         Some("run") => run(&args[1..]),
+        Some("status") => status(&args[1..]),
         Some("service") if args.get(1).map(String::as_str) == Some("run") => service(&args[2..]),
         Some(
             "keygen" | "pack" | "inspect" | "unpack" | "install" | "uninstall" | "sign-sums"
@@ -110,7 +175,13 @@ fn main() -> ExitCode {
 
 #[cfg(windows)]
 fn service(args: &[String]) -> ExitCode {
-    let Some((dir, state_dir, runtime_root)) = parse_run(args) else {
+    let Some(RunArgs {
+        dir,
+        state_dir,
+        runtime_root,
+        ..
+    }) = parse_run(args)
+    else {
         return usage();
     };
     let job = serveslotd::winservice::Job {

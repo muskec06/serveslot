@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-5/03 Gözlemlenebilirlik.
-**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-5/04 Fuzz.
+**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-07 faz-4 faz sonu](reports/2026-12-07-faz-4-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056)
 
@@ -26,7 +26,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | --- | --- | --- |
 | [01-yukseltme-yolu](steps/faz-5/01-yukseltme-yolu.md) | tamam | (0e0cf81) |
 | [02-dayaniklilik](steps/faz-5/02-dayaniklilik.md) | tamam | (cfbc870) |
-| [03-gozlemlenebilirlik](steps/faz-5/03-gozlemlenebilirlik.md) | bekliyor | |
+| [03-gozlemlenebilirlik](steps/faz-5/03-gozlemlenebilirlik.md) | tamam | (HASH) |
 | [04-fuzz](steps/faz-5/04-fuzz.md) | bekliyor | |
 | [05-guvenlik-gozden-gecirme](steps/faz-5/05-guvenlik-gozden-gecirme.md) | bekliyor | |
 | [06-faz5-kapisi](steps/faz-5/06-faz5-kapisi.md) | bekliyor | |
@@ -38,6 +38,14 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-5/03-gozlemlenebilirlik — tamam (HASH)
+- Ne var: crates/serveslotd/src/status.rs (Observer, Snapshot::to_json/to_text/to_prometheus, ControlSocket, query); `serveslotd status [--json]`, `run --metrics-file`; lib `run_observed` + `Observe`; SDK `Subscriber::published/cursors`; `Bus::topics`, `Supervisor::running_since`; SERVER.md "Status and metrics"
+- Sonraki adımın kullanacağı: denetim soketi isteği tek satır (`json`/`text`, en çok 64 bayt) — fuzz hedefi adayı
+- Çalıştır: `cargo test -p serveslotd --test status`; `python3 scripts/observe_overhead.py --seconds 180`
+- Ölçüm: ek yük +0,02 puan CPU (0,150 → 0,171 %; metrik dosyası + saniyede 1 sorgu), sorgu medyanı 3,5 ms (Xeon @2.30GHz 4 çekirdek VM; results/2026-12-08-x86-gozlem-yuku.json)
+- Karar: D-060
+- Açık: kayıplı abonelerin atladığı kayıtları çalışma zamanı görmez (abone kendisi sayar); Windows'ta status yok
 
 ### faz-5/02-dayaniklilik — tamam (cfbc870)
 - Ne var: scripts/soak.py (10 src→sink çifti 4 KiB×1000/s, 5 ticker, 2 çökücü; 15 s'de bir SIGKILL, 60 s'de bir imzalı paket kur/kaldır; 10 ölçüt); serveslot-stage sink `--repeat`; linux.yml `soak` işi (`soak_minutes`, varsayılan 10)
@@ -54,12 +62,4 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm: 28/28 iki mimaride; eklenti kesintisi deb 60–63 ms, rpm 116–186 ms (EPYC 9V74 ve arm64 koşucu, run 47907077430; results/2026-12-07-{x86,arm64}-yukseltme.json)
 - Karar: D-058 (paket yükseltmesi çalışan servisi yeniden başlatır)
 - Açık: yerelde fedora imajı proxy sertifikası yüzünden kurulamıyor (rpm yalnız CI'da)
-
-### faz-4/08b-faz4-kapanis — tamam (56b669e)
-- Ne var: Faz 0 (6/6) ve Faz 1 (9/9) kapıları bu sürümle yeniden geçti; faz sonu raporu
-- Sonraki adımın kullanacağı: Faz 5 tanımlı değil; kullanıcı kararı
-- Çalıştır: `sudo python3 scripts/gate_faz0.py`, `sudo python3 scripts/gate_faz1.py`
-- Ölçüm: Xeon @2.30GHz 4 çekirdek VM (results/2026-12-07-x86-gate-faz{0,1}-faz4.json)
-- Karar: D-056 (Faz 4 kapısı Linux'ta geçti)
-- Açık: v0.1.0 yayını, yayın anahtarı, ertelenen macOS/Windows paketleri, Faz 2–3 kapıları bu fazda koşulmadı
 

@@ -15,3 +15,11 @@
 - Ölçüm: 10/10 x86_64 (Xeon 6975P-C, Ubuntu 24.04) ve 10/10 aarch64 (Ubuntu 24.04, Azure) (run 47879204418; results/2026-12-07-{x86,arm64}-gate-faz4.json)
 - Bulgu: ilk iki koşuda kapı hataları: ilk kurulum update.json yazmaz; belge sınaması iki mimarinin dosyalarıyla koşmuştu; nobody'nin /proc/<pid>/exe'si okunmaz
 - Açık: taslak imzasız (anahtar kullanıcıda); Faz 0–1 kapıları ve faz raporu 08b'de
+
+### faz-4/08b-faz4-kapanis — tamam (56b669e)
+- Ne var: Faz 0 (6/6) ve Faz 1 (9/9) kapıları bu sürümle yeniden geçti; faz sonu raporu
+- Sonraki adımın kullanacağı: Faz 5 tanımlı değil; kullanıcı kararı
+- Çalıştır: `sudo python3 scripts/gate_faz0.py`, `sudo python3 scripts/gate_faz1.py`
+- Ölçüm: Xeon @2.30GHz 4 çekirdek VM (results/2026-12-07-x86-gate-faz{0,1}-faz4.json)
+- Karar: D-056 (Faz 4 kapısı Linux'ta geçti)
+- Açık: v0.1.0 yayını, yayın anahtarı, ertelenen macOS/Windows paketleri, Faz 2–3 kapıları bu fazda koşulmadı

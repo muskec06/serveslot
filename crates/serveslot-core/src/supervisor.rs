@@ -725,6 +725,15 @@ impl Supervisor {
         slot.state = State::Backoff;
     }
 
+    /// When the running instance of `name` started (`None` unless running).
+    pub fn running_since(&self, name: &str) -> Option<Instant> {
+        self.slots
+            .iter()
+            .find(|s| s.loaded.manifest.name == name)
+            .filter(|s| matches!(s.state, State::Running { .. }))
+            .map(|s| s.started)
+    }
+
     pub fn status(&self) -> Vec<Status> {
         self.slots
             .iter()

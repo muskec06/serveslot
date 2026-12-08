@@ -61,6 +61,43 @@ A plugin that exits non-zero is restarted alone with backoff; after 5
 consecutive quick failures it is left stopped (`Failed`) and the others keep
 running. Restart counts appear in the runtime log.
 
+## Status and metrics
+
+`sudo serveslotd status` asks the running serveslotd over a local socket
+(`/var/lib/serveslot/state/serveslotd.sock`, mode 0600: root or the user it
+runs as; no network port is opened):
+
+```
+serveslotd 0.1.0 (pid 812, up 2h14m)
+
+PLUGIN   STATE          PID  RESTARTS    UPTIME  LAST EXIT
+source   running        901         0    2h14m  -
+sink     running       1377         3    41m07s  signal 9
+
+TOPIC       FLOW         PUBLISHED  BACKLOG
+demo/count  lossless       8040312  sink=2
+```
+
+`--json` prints the same as one JSON object: `version`, `pid`, `uptime_s`,
+`plugins[]` (`name`, `state`: running|backoff|done|failed|stopped, `reason`,
+`pid`, `restarts`, `uptime_s`, `last_exit`) and `topics[]` (`name`,
+`record_size`, `capacity`, `lossless`, `published`, `backlog`: subscriber →
+unread records). Use `--state-dir` if serveslotd runs with another one.
+
+For Prometheus, add `--metrics-file` to the unit's `ExecStart`, pointing
+into node_exporter's textfile collector folder, e.g.
+`--metrics-file /var/lib/node_exporter/textfile_collector/serveslot.prom`.
+The file is rewritten atomically every 2 s with `serveslot_build_info`,
+`serveslot_uptime_seconds`, `serveslot_plugin_up`, `serveslot_plugin_state`,
+`serveslot_plugin_restarts_total`, `serveslot_plugin_uptime_seconds`,
+`serveslot_topic_published_total` and `serveslot_topic_backlog_records`.
+
+Counts start at zero when serveslotd starts. Records a lossy subscriber
+skipped are counted by the subscriber itself (`Subscriber::lost`); the
+runtime does not see them. Cost: +0.02 % of one CPU with the metrics file
+and one status query a second (Xeon @2.30GHz VM;
+results/2026-12-08-x86-gozlem-yuku.json).
+
 ## Packages and rollback
 
 Plugins can be shipped as signed `.slot` packages (format and guarantees:

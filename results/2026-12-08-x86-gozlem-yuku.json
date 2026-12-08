@@ -1,0 +1,36 @@
+{
+ "check": "observe-overhead",
+ "date": "2026-12-08",
+ "machine": {
+  "arch": "x86_64",
+  "kernel": "6.18.44-fc-v1362",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "cpus": 4
+ },
+ "plugins": {
+  "tickers": 5,
+  "lossless_pairs": 2,
+  "records_per_s_per_pair": 100
+ },
+ "seconds": 180,
+ "plain": {
+  "cpu_s": 0.27,
+  "wall_s": 180.0,
+  "cpu_percent": 0.15
+ },
+ "observed": {
+  "cpu_s": 0.31,
+  "wall_s": 181.0,
+  "cpu_percent": 0.171,
+  "queries": 180,
+  "query_ms_median": 3.46,
+  "query_ms_max": 194.82,
+  "metrics_bytes": 3124,
+  "plugins_running": 9,
+  "published": {
+   "pair0": 18496,
+   "pair1": 18496
+  }
+ },
+ "extra_cpu_percent": 0.021
+}

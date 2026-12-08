@@ -334,6 +334,26 @@ pub struct Subscriber {
 
 impl Subscriber {
     /// Maps a topic from the fds the runtime granted (ring may be read-only).
+    /// Records published on the topic so far (the publisher's sequence
+    /// number; observability, faz-5/03).
+    pub fn published(&self) -> u64 {
+        self.s.write_seq().load(Ordering::Acquire)
+    }
+
+    /// Lossless topics: `(cursor slot, next sequence it will read)` for
+    /// every slot a subscriber holds; empty for lossy topics.
+    pub fn cursors(&self) -> Vec<(u32, u64)> {
+        if !self.s.info.lossless {
+            return Vec::new();
+        }
+        (0..MAX_CURSORS)
+            .filter_map(|i| {
+                let c = self.s.cursor(i).load(Ordering::Acquire);
+                (c != 0).then(|| (i as u32, c - 1))
+            })
+            .collect()
+    }
+
     /// With a cursor on a lossless topic, the publisher waits for this
     /// subscriber from now on.
     pub fn from_fds(ring: OwnedFd, signal: OwnedFd, info: TopicInfo) -> io::Result<Self> {

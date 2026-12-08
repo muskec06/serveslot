@@ -5,6 +5,7 @@
 #[cfg(unix)]
 pub mod launchd;
 pub mod package;
+pub mod status;
 #[cfg(unix)]
 pub mod systemd;
 // Windows: no systemd or syslog; the service and event log are in winservice.
@@ -91,6 +92,36 @@ pub fn run_with_runtime(
     cfg: Config,
     stop: &AtomicBool,
     runtime_root: Option<&Path>,
+    log: impl FnMut(&str),
+) -> Result<(), Vec<String>> {
+    run_observed(dir, cfg, stop, runtime_root, &Observe::default(), log)
+}
+
+/// Observability options of [`run_observed`] (faz-5/03).
+#[derive(Debug, Clone)]
+pub struct Observe {
+    /// Answer `serveslotd status` on `<state dir>/serveslotd.sock` (Unix).
+    pub control: bool,
+    /// Rewrite this Prometheus text file every [`status::METRICS_EVERY`].
+    pub metrics_file: Option<PathBuf>,
+}
+
+impl Default for Observe {
+    fn default() -> Self {
+        Self {
+            control: cfg!(unix),
+            metrics_file: None,
+        }
+    }
+}
+
+/// [`run_with_runtime`] with observability options.
+pub fn run_observed(
+    dir: &Path,
+    cfg: Config,
+    stop: &AtomicBool,
+    runtime_root: Option<&Path>,
+    observe: &Observe,
     mut log: impl FnMut(&str),
 ) -> Result<(), Vec<String>> {
     // Windows: unless launched by one, this process is the launcher of the
@@ -144,10 +175,31 @@ pub fn run_with_runtime(
     if cfg.line_sink.is_none() {
         cfg.line_sink = systemd::journal_sink().or_else(launchd::syslog_sink);
     }
+    let state_dir = cfg.state_dir.clone();
     let (mut sup, warnings) = start(dir, cfg)?;
     for w in warnings {
         log(&format!("warning: {w}"));
     }
+    let (observer, warnings) = status::Observer::new(&sup);
+    for w in warnings {
+        log(&format!("warning: {w}"));
+    }
+    #[cfg(unix)]
+    let control = if observe.control {
+        match status::ControlSocket::bind(&state_dir) {
+            Ok(c) => Some(c),
+            Err(e) => {
+                log(&format!("warning: status socket: {e}"));
+                None
+            }
+        }
+    } else {
+        None
+    };
+    #[cfg(not(unix))]
+    let _ = &state_dir;
+    let mut next_metrics = Instant::now();
+    let mut metrics_failed = false;
     let watchdog = systemd::watchdog_interval();
     let mut next_watchdog = Instant::now();
     let _ = systemd::notify(&format!(
@@ -195,6 +247,31 @@ pub fn run_with_runtime(
                 .count();
             let _ = systemd::notify(&format!("STATUS={running}/{} plugins running", now.len()));
             last = now;
+        }
+        #[cfg(unix)]
+        if let Some(c) = &control {
+            c.serve(|json| {
+                let snap = observer.snapshot(&sup);
+                if json {
+                    snap.to_json() + "\n"
+                } else {
+                    snap.to_text()
+                }
+            });
+        }
+        if let Some(path) = &observe.metrics_file {
+            if Instant::now() >= next_metrics {
+                next_metrics = Instant::now() + status::METRICS_EVERY;
+                let text = observer.snapshot(&sup).to_prometheus();
+                match status::write_atomic(path, &text) {
+                    Ok(()) => metrics_failed = false,
+                    Err(e) if !metrics_failed => {
+                        metrics_failed = true;
+                        log(&format!("warning: metrics file {}: {e}", path.display()));
+                    }
+                    Err(_) => {}
+                }
+            }
         }
         if let Some(every) = watchdog {
             if Instant::now() >= next_watchdog {

@@ -230,6 +230,11 @@ impl Bus {
         }
     }
 
+    /// Every topic, by name.
+    pub fn topics(&self) -> impl Iterator<Item = &Topic> {
+        self.topics.values()
+    }
+
     pub fn get(&self, name: &str) -> Option<&Topic> {
         self.topics.get(name)
     }
