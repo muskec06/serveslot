@@ -28,7 +28,8 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | --- | --- | --- |
 | [01-kullanici-oturumu](steps/faz-6/01-kullanici-oturumu.md) | tamam | e2cc3ec |
 | [02-kok-olmadan-yalitim](steps/faz-6/02-kok-olmadan-yalitim.md) | tamam | 73d39ca |
-| [03-gomulu-kip-saglamligi](steps/faz-6/03-gomulu-kip-saglamligi.md) | bekliyor | |
+| [03a-gomulu-kurma-durum](steps/faz-6/03a-gomulu-kurma-durum.md) | bekliyor | |
+| [03b-gomulu-dayaniklilik](steps/faz-6/03b-gomulu-dayaniklilik.md) | bekliyor | |
 | [04-ornek-masaustu-uygulama](steps/faz-6/04-ornek-masaustu-uygulama.md) | bekliyor | |
 | [05-bosta-maliyet](steps/faz-6/05-bosta-maliyet.md) | bekliyor | |
 | [06-faz6-kapisi](steps/faz-6/06-faz6-kapisi.md) | bekliyor | |
