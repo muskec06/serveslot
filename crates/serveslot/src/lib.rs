@@ -31,6 +31,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use serveslot_core::bus::APP_CURSOR;
 pub use serveslot_core::install::Installed;
 pub use serveslot_core::sign::Trust;
 pub use serveslot_core::supervisor::{Config, Exit, RunAs, State, Status};
@@ -82,12 +83,26 @@ impl HostBuilder {
 
     /// Full supervisor settings (backoff, isolation, limits).
     pub fn config(mut self, cfg: Config) -> Self {
+        let lossless = std::mem::take(&mut self.cfg.app.lossless);
         self.cfg = cfg;
+        self.cfg.app.lossless.extend(lossless);
+        self
+    }
+
+    /// Makes `topic`, which the application publishes, lossless: a send
+    /// waits (up to the publisher's send timeout) until every subscribing
+    /// plugin has read the slot it would overwrite. A plugin that publishes
+    /// the topic decides its flow instead.
+    pub fn lossless(mut self, topic: &str) -> Self {
+        self.cfg.app.lossless.push(topic.to_string());
         self
     }
 
     /// Loads every `slot.toml` under the slots folder and starts the plugins.
-    pub fn start(self) -> io::Result<Host> {
+    /// Every lossless topic keeps one reader slot for the application
+    /// ([`Host::subscriber`]).
+    pub fn start(mut self) -> io::Result<Host> {
+        self.cfg.app.cursor = true;
         Host::start(&self.slots, self.cfg)
     }
 }
@@ -164,7 +179,7 @@ impl Topics {
                                 ring_len: t.ring_len,
                                 signal_len: t.signal_len,
                                 lossless: t.lossless,
-                                cursor: None,
+                                cursor: t.cursors.get(APP_CURSOR).copied(),
                             },
                         },
                     );
@@ -410,8 +425,19 @@ impl Host {
     }
 
     /// Reads a topic (read-only mapping); starts at the newest record.
+    /// On a lossless topic the first reader holds the application's slot:
+    /// the publisher waits for it ([`Subscriber::is_lossless`]); a second
+    /// one is refused until the first is dropped.
     pub fn subscriber(&self, topic: &str) -> io::Result<Subscriber> {
         self.topic(topic, |t, _| {
+            if let (true, Some(c)) = (t.info.lossless, t.info.cursor) {
+                if serveslot_sdk::cursor_in_use(&t.signal, t.info.signal_len, c)? {
+                    return Err(io::Error::new(
+                        io::ErrorKind::AlreadyExists,
+                        format!("{topic} is lossless and already has an application reader"),
+                    ));
+                }
+            }
             #[cfg(windows)]
             return Subscriber::from_handles(
                 t.ring_ro.try_clone()?,

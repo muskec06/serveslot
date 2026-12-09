@@ -183,15 +183,41 @@ impl Topic {
 /// All topics of a plugin set. Topics are shared: plugin control threads
 /// keep the bus they started with, and adding a topic copies the map, not
 /// the rings.
+/// Cursor slot name reserved for the embedding application's reader of a
+/// lossless topic (no plugin is called this: names cannot start with `@`).
+pub const APP_CURSOR: &str = "@app";
+
+/// How an application that embeds the runtime takes part in flow control
+/// (empty for serveslotd).
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct AppFlow {
+    /// Reserve an [`APP_CURSOR`] slot on every lossless topic, so the
+    /// application can read it losslessly too. A free slot holds nobody back.
+    pub cursor: bool,
+    /// Topics the application publishes that are lossless. A plugin that
+    /// publishes the topic decides its flow instead.
+    pub lossless: Vec<String>,
+}
+
 #[derive(Default, Clone)]
 pub struct Bus {
     topics: BTreeMap<String, Arc<Topic>>,
+    app: AppFlow,
 }
 
 impl Bus {
     /// Creates a ring for every topic any manifest publishes or subscribes.
     pub fn from_manifests(plugins: &[Loaded]) -> io::Result<Self> {
-        let mut bus = Self::default();
+        Self::with_app(plugins, AppFlow::default())
+    }
+
+    /// Like [`from_manifests`](Self::from_manifests), with the embedding
+    /// application's part in flow control.
+    pub fn with_app(plugins: &[Loaded], app: AppFlow) -> io::Result<Self> {
+        let mut bus = Self {
+            topics: BTreeMap::new(),
+            app,
+        };
         // The publisher's entry decides the ring's capacity and flow.
         let publisher = |name: &str| {
             plugins
@@ -210,12 +236,14 @@ impl Bus {
             for t in l.manifest.publish.iter().chain(&l.manifest.subscribe) {
                 if !bus.topics.contains_key(&t.topic) {
                     let p = publisher(&t.topic);
+                    let lossless = bus.lossless(&t.topic, p.map(|p| p.lossless));
+                    let subs = bus.with_app_cursor(subscribers(&t.topic), lossless);
                     let topic = Topic::create(
                         &t.topic,
                         t.record_size,
                         p.and_then(|p| p.capacity),
-                        p.is_some_and(|p| p.lossless),
-                        &subscribers(&t.topic),
+                        lossless,
+                        &subs,
                     )?;
                     bus.topics.insert(t.topic.clone(), Arc::new(topic));
                 }
@@ -239,16 +267,31 @@ impl Bus {
             } else {
                 Vec::new()
             };
+            let lossless = self.lossless(&t.topic, p.map(|p| p.lossless));
+            let subs = self.with_app_cursor(subs, lossless);
             let topic = Topic::create(
                 &t.topic,
                 t.record_size,
                 p.and_then(|p| p.capacity),
-                p.is_some_and(|p| p.lossless),
+                lossless,
                 &subs,
             )?;
             self.topics.insert(t.topic.clone(), Arc::new(topic));
         }
         Ok(())
+    }
+
+    /// The publishing plugin's choice, else the application's.
+    fn lossless(&self, topic: &str, plugin: Option<bool>) -> bool {
+        plugin.unwrap_or_else(|| self.app.lossless.iter().any(|t| t == topic))
+    }
+
+    /// Plugin subscribers, then the application's slot (if it has room).
+    fn with_app_cursor(&self, mut subs: Vec<String>, lossless: bool) -> Vec<String> {
+        if lossless && self.app.cursor {
+            subs.push(APP_CURSOR.to_string());
+        }
+        subs
     }
 
     /// Frees every cursor slot `plugin` holds (it exited).
@@ -281,6 +324,49 @@ impl Bus {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn loaded(name: &str, kind: &str, topic: &str, extra: &str) -> Loaded {
+        Loaded {
+            file: format!("{name}/slot.toml").into(),
+            manifest: crate::manifest::parse(
+                std::path::Path::new("x"),
+                &format!(
+                    "name = \"{name}\"\nversion = \"1\"\nexec = \"x\"\n{kind} = [{{ topic = \"{topic}\", record_size = 64{extra} }}]\n"
+                ),
+            )
+            .unwrap(),
+        }
+    }
+
+    #[test]
+    fn application_flow_marks_its_topics_and_keeps_a_reader_slot() {
+        let plugins = [
+            loaded("a", "subscribe", "app/in", ""),
+            loaded("b", "publish", "b/out", ", lossless = true"),
+            loaded("c", "publish", "c/out", ""),
+        ];
+        let app = AppFlow {
+            cursor: true,
+            // c decides c/out's flow: it publishes it.
+            lossless: vec!["app/in".into(), "c/out".into()],
+        };
+        let mut bus = Bus::with_app(&plugins, app).unwrap();
+        let t = bus.get("app/in").unwrap();
+        assert!(t.lossless);
+        // Plugin readers first, the application's slot after them.
+        assert_eq!((t.cursors["a"], t.cursors[APP_CURSOR]), (0, 1));
+        assert_eq!(bus.get("b/out").unwrap().cursors.get(APP_CURSOR), Some(&0));
+        let c = bus.get("c/out").unwrap();
+        assert!(!c.lossless && c.cursors.is_empty());
+        // A plugin installed later gets the same treatment.
+        bus.add_missing(&loaded("d", "publish", "d/out", ", lossless = true"))
+            .unwrap();
+        assert!(bus.get("d/out").unwrap().cursors.contains_key(APP_CURSOR));
+        // serveslotd: no application, no slot.
+        let plain = Bus::from_manifests(&plugins).unwrap();
+        assert!(!plain.get("app/in").unwrap().lossless);
+        assert!(plain.get("b/out").unwrap().cursors.is_empty());
+    }
 
     #[test]
     fn readonly_fd_cannot_be_mapped_writable() {

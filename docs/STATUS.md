@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-7/01 Geri basınçlı masaüstü zinciri.
-**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-7/01b C ve Python eklenti SDK'larında kayıpsız konular.
+**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-09 faz-6 faz sonu](reports/2026-12-09-faz-6-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074)
 
@@ -20,13 +20,15 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | 4 | Yayın hazırlığı (Linux; macOS/Windows paketleri ertelendi) | 10 | tamam |
 | 5 | Linux üretim sağlamlığı | 6 | tamam |
 | 6 | Linux masaüstü | 8 | tamam |
-| 7 | Masaüstü akışı ve gömülü kip uyandırıcıları | 4 | aktif |
+| 7 | Masaüstü akışı ve gömülü kip uyandırıcıları | 6 | aktif |
 
 ## Faz 7
 
 | Adım | Durum | Commit |
 | --- | --- | --- |
-| [01-geri-basincli-zincir](steps/faz-7/01-geri-basincli-zincir.md) | bekliyor | |
+| [01a-kayipsiz-gomulu-host](steps/faz-7/01a-kayipsiz-gomulu-host.md) | tamam | (bu commit) |
+| [01b-sdk-kayipsiz](steps/faz-7/01b-sdk-kayipsiz.md) | bekliyor | |
+| [01c-kayipsiz-kiyas](steps/faz-7/01c-kayipsiz-kiyas.md) | bekliyor | |
 | [02-macos-gomulu-uyandirici](steps/faz-7/02-macos-gomulu-uyandirici.md) | bekliyor | |
 | [03-windows-gomulu-uyandirici](steps/faz-7/03-windows-gomulu-uyandirici.md) | bekliyor | |
 | [04-faz7-kapisi](steps/faz-7/04-faz7-kapisi.md) | bekliyor | |
@@ -39,6 +41,14 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-7/01a-kayipsiz-gomulu-host — tamam (bu commit)
+- Ne var: serveslot-core bus.rs (`AppFlow`, `APP_CURSOR`, `Bus::with_app`), `Config::app`; serveslot lib.rs (`HostBuilder::lossless`, uygulama okuyucu yuvası, ikinci okuyucu reddi), sdk `cursor_in_use`; ffi.rs (`serveslot_start_lossless`, `serveslot_publisher_set_timeout`, `serveslot_publish` → 1); serveslot.h; EMBEDDING.md "Lossless topics"
+- Sonraki adımın kullanacağı: lossless protokol sdk ring.rs'de (`scan`/`wait_room`, katılma `joins`, imleç 0 = boş, `next+1` yazılır); C/Python SDK şu an lossless konuyu kayıplı okur/yazar
+- Çalıştır: `cargo test -p serveslot --test embedded lossless`
+- Ölçüm: yok (kıyas 01c'de)
+- Karar: D-076; adım 01 → 01a/01b/01c bölündü (C/Python SDK'ları kayıpsız değil)
+- Açık/sorun: yok
 
 ### faz-6/06-faz6-kapisi — tamam (be1071b)
 - Ne var: scripts/gate_faz6.py (6 ölçüt, Faz 5 kapısını aynı kanıtla çalıştırır); embedded_soak.py `--churn` (20 ms'de bir paket kur/kaldır, RSS düzleşmeli); gömülü `Host` sync cevabını durum güncellendikten sonra verir (install/remove bayat durum yarışı; 20 döngülü test)
@@ -54,10 +64,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Karar: D-071 (bütçeler)
 - Ek: gömülü `Host` de pidfd + istek borusu ile bekler (`platform::child::Waker`, D-072): boşta 193,6 → 1,0 uyanma/sn, CPU %0,85 → %0,05 (root, yerel kapsayıcı); `idle_cost.py --embedded`
 - Açık/sorun: macOS/Windows gömülü kip 5 ms yoklamada; gerçek askıya alma (BOOTTIME) donanım ister, SIGSTOP benzetimi yapıldı
-
-### faz-6/04b-masaustu-kiyas — tamam (f338a08)
-- Ne var: examples/desktop/chain.py (ortak C ABI + slot yazımı), filtrelerde `--stdio` kipi (u32 uzunluk + kayıt); scripts/desktop_bench.py (aynı sürücü/kare/hız, paylaşımlı bellek vs socketpair; 5 yapılandırma); linux.yml desktop-demo'da kıyas adımı; README "Desktop demo"
-- Çalıştır: `python3 scripts/desktop_bench.py --seconds 15`
-- Ölçüm: 30–60 kare/sn'de iki yol eşit (medyan gecikme 1080p 4,2–5,0 ms); p99 çoğunlukla bellekte düşük, kare başına CPU arm64'te ≤%18 az, x86'da ±%5; 1000 istekte soket 405/sn, bellek 318–331/sn (kayıplı halka önceki aşamanın işini boşa harcatır); x86 Xeon 6975P-C, arm64; CI run 48183598953; results/2026-12-08-{x86,arm64}-masaustu-kiyas.json
-- Karar: D-070
-- Açık/sorun: aşırı yükte kayıplı konu israf eder → gerekirse lossless konu (geri basınç) seçeneği örnekte denenebilir

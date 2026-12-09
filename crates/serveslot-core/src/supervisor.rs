@@ -59,6 +59,9 @@ pub struct Config {
     /// Optional hook that also receives every plugin output line (the file
     /// log stays); serveslotd forwards them to journald.
     pub line_sink: Option<LineSink>,
+    /// The embedding application's part in flow control (lossless topics
+    /// it publishes, its cursor slot); empty for serveslotd.
+    pub app: crate::bus::AppFlow,
 }
 
 /// User plugins run as.
@@ -105,6 +108,7 @@ impl Default for Config {
             run_as: RunAs::Auto,
             sandbox: true,
             line_sink: None,
+            app: crate::bus::AppFlow::default(),
         }
     }
 }
@@ -287,7 +291,7 @@ impl Supervisor {
                 limits::FALLBACK_NOTE
             ));
         }
-        let bus = Arc::new(Bus::from_manifests(&plugins)?);
+        let bus = Arc::new(Bus::with_app(&plugins, cfg.app.clone())?);
         let mut sup = Self {
             cfg,
             mode,

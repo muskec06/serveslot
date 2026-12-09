@@ -174,6 +174,17 @@ pub fn release_cursor(signal: impl AsFd, signal_len: u64, index: u32) -> io::Res
     Ok(())
 }
 
+/// Whether cursor slot `index` of a lossless topic is held by a reader.
+pub fn cursor_in_use(signal: impl AsFd, signal_len: u64, index: u32) -> io::Result<bool> {
+    if index as usize >= MAX_CURSORS || signal_len < SIGNAL_LEN_LOSSLESS as u64 {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "bad cursor"));
+    }
+    let m = Mapping::new(signal, signal_len as usize, false)?;
+    Ok(m.u64_at(cursor_offset(index as usize))
+        .load(Ordering::SeqCst)
+        != 0)
+}
+
 /// Writing end of a topic.
 pub struct Publisher {
     s: Shared,

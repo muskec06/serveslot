@@ -70,6 +70,24 @@ serveslot-demo-frames --frames 2000 --fps 1000 --crash-after 500 --out frames.js
 cat frames.json
 ```
 
+### Lossless topics: back-pressure instead of overwriting
+
+Rings are lossy by default: a slow reader misses old records. A topic is
+lossless when its publisher says so: a plugin with `lossless = true` in its
+`[[publish]]` entry, or the application with `Host::builder(..)
+.lossless("app/in")` for a topic it publishes. A send on a lossless topic
+waits until every reader has read the slot it would overwrite;
+`Publisher::set_send_timeout` bounds that wait (`ErrorKind::TimedOut`,
+nothing written), so the application can drop work at the source instead
+of in the middle of a chain.
+
+The application's first `Host::subscriber` of a lossless topic is a
+lossless reader as well (`Subscriber::is_lossless`): the publishing plugin
+waits for it. A second reader of that topic is refused until the first is
+dropped; an unused slot holds nobody back. Plugins written with the Rust
+SDK read and write lossless topics; the C and Python plugin SDKs still read
+and write them lossily.
+
 ## C (and anything with a C FFI)
 
 `crates/serveslot/include/serveslot.h`, ABI version 1. The library is
@@ -111,9 +129,15 @@ cc -O2 -Wall -I crates/serveslot/include -o app examples/embedding/app.c \
 ./app slots extra.slot keys
 ```
 
+Lossless topics (above): `serveslot_start_lossless(slots, state, topics)`
+takes a NULL-terminated list of the application's lossless topics;
+`serveslot_publisher_set_timeout(p, ms)` bounds the wait (`UINT32_MAX`:
+forever, the default) and `serveslot_publish` then returns 1 when the
+chain stayed full.
+
 Check `serveslot_abi_version() == SERVESLOT_ABI_VERSION` at start-up; the
 number changes with any incompatible change of the functions or the event
-struct; new functions (install, remove, status) keep it. Linux x86_64 is the only platform built so far.
+struct; new functions (install, remove, status, lossless) keep it. Linux x86_64 is the only platform built so far.
 
 ## Desktop demo
 

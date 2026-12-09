@@ -471,3 +471,140 @@ fn plugins_die_when_the_application_is_killed() {
     }
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// Application -> relay -> application with every topic lossless: when the
+/// application stops reading, the relay stops and then the application's
+/// own sends time out (back-pressure reaches the source); nothing is lost.
+#[test]
+fn lossless_chain_pushes_back_to_the_application() {
+    let d = tmp("lossless");
+    std::fs::write(
+        d.join("slots/relay/slot.toml"),
+        format!(
+            "name = \"relay\"\nversion = \"1\"\nexec = {RELAY:?}\nargs = [\"app/in\", \"relay/out\", \"0\"]\n\n\
+             [[subscribe]]\ntopic = \"app/in\"\nrecord_size = 64\n\n\
+             [[publish]]\ntopic = \"relay/out\"\nrecord_size = 64\ncapacity = 8\nlossless = true\n"
+        ),
+    )
+    .unwrap();
+    let cfg = Config {
+        state_dir: d.join("state"),
+        run_as: RunAs::Same,
+        cgroup: false,
+        ..Config::default()
+    };
+    let host = Host::builder(d.join("slots"))
+        .config(cfg)
+        .lossless("app/in")
+        .start()
+        .unwrap();
+    assert!(host.wait_for(Duration::from_secs(10), |s| s
+        .iter()
+        .any(|p| matches!(p.state, State::Running { .. }))));
+    let mut out = host.subscriber("relay/out").unwrap();
+    assert!(out.is_lossless());
+    assert!(
+        host.subscriber("relay/out").is_err(),
+        "a second application reader would share the slot"
+    );
+    let mut publ = host.publisher("app/in").unwrap();
+    assert!(publ.is_lossless());
+    publ.set_send_timeout(Some(Duration::from_millis(200)));
+
+    // Wait until the relay has joined app/in, then fill the chain.
+    let record = |n: u64| {
+        let mut r = [0u8; 64];
+        r[..8].copy_from_slice(&n.to_le_bytes());
+        r
+    };
+    let mut buf = [0u8; 64];
+    let end = Instant::now() + Duration::from_secs(10);
+    let mut sent = 0u64;
+    while out
+        .recv_timeout(&mut buf, Duration::from_millis(10))
+        .is_none()
+    {
+        assert!(Instant::now() < end, "relay never answered");
+        publ.send(&record(sent)).unwrap();
+        sent += 1;
+    }
+    let mut next = u64::from_le_bytes(buf[..8].try_into().unwrap()) + 1;
+    let mut timed_out = false;
+    for _ in 0..10_000 {
+        match publ.send(&record(sent)) {
+            Ok(_) => sent += 1,
+            Err(e) => {
+                assert_eq!(e.kind(), std::io::ErrorKind::TimedOut, "{e}");
+                timed_out = true;
+                break;
+            }
+        }
+    }
+    assert!(
+        timed_out,
+        "{sent} sends never waited for the stalled reader"
+    );
+
+    // Reading again releases the chain; every record arrives once, in order.
+    while next < sent {
+        let n = out
+            .recv_timeout(&mut buf, Duration::from_secs(5))
+            .expect("record lost in the chain");
+        assert_eq!(n, 64);
+        assert_eq!(u64::from_le_bytes(buf[..8].try_into().unwrap()), next);
+        next += 1;
+    }
+    assert_eq!(out.lost(), 0);
+    drop(out);
+    assert!(host.subscriber("relay/out").is_ok(), "slot freed on drop");
+    drop(host);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// The same back-pressure through the C ABI: serveslot_start_lossless,
+/// serveslot_publisher_set_timeout, serveslot_publish returning 1.
+#[test]
+#[allow(unsafe_code)] // exercises the C ABI (FFI boundary)
+fn c_abi_lossless_publish_times_out() {
+    let d = tmp("c-lossless");
+    std::fs::write(
+        d.join("slots/relay/slot.toml"),
+        format!(
+            "name = \"relay\"\nversion = \"1\"\nexec = {RELAY:?}\nargs = [\"app/in\", \"relay/out\", \"0\"]\n\n\
+             [[subscribe]]\ntopic = \"app/in\"\nrecord_size = 64\n\n\
+             [[publish]]\ntopic = \"relay/out\"\nrecord_size = 64\ncapacity = 8\nlossless = true\n"
+        ),
+    )
+    .unwrap();
+    let slots = CString::new(d.join("slots").to_str().unwrap()).unwrap();
+    let state = CString::new(d.join("state").to_str().unwrap()).unwrap();
+    let topic = CString::new("app/in").unwrap();
+    let list = [topic.as_ptr(), std::ptr::null()];
+    let out = CString::new("relay/out").unwrap();
+    // SAFETY: valid NUL-terminated strings and a NULL-terminated list.
+    unsafe {
+        let h = serveslot_start_lossless(slots.as_ptr(), state.as_ptr(), list.as_ptr());
+        assert!(!h.is_null());
+        let s = serveslot_subscriber_open(h, out.as_ptr());
+        assert!(!s.is_null());
+        assert!(
+            serveslot_subscriber_open(h, out.as_ptr()).is_null(),
+            "second lossless reader"
+        );
+        let p = serveslot_publisher_open(h, topic.as_ptr());
+        assert!(!p.is_null());
+        assert_eq!(serveslot_publisher_set_timeout(p, 100), 0);
+        let rec = [1u8; 64];
+        let end = Instant::now() + Duration::from_secs(20);
+        let mut r = 0;
+        while r != 1 && Instant::now() < end {
+            r = serveslot_publish(p, rec.as_ptr(), rec.len());
+            assert!(r >= 0);
+        }
+        assert_eq!(r, 1, "publish never reported a full lossless chain");
+        serveslot_publisher_close(p);
+        serveslot_subscriber_close(s);
+        serveslot_stop(h);
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}

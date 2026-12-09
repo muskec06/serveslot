@@ -115,6 +115,24 @@ pub unsafe extern "C" fn serveslot_start(
     state_dir: *const c_char,
 ) -> *mut Host {
     // SAFETY: forwarded C contract.
+    unsafe { serveslot_start_lossless(slots_dir, state_dir, std::ptr::null()) }
+}
+
+/// Like `serveslot_start`; `lossless_topics` (NULL, or a NULL-terminated
+/// array) names topics the application publishes that are lossless: a
+/// publish waits until every subscribing plugin has read the slot it would
+/// overwrite (see `serveslot_publisher_set_timeout`).
+///
+/// # Safety
+/// String arguments are NULL or NUL-terminated; `lossless_topics` is NULL
+/// or points to such strings followed by NULL.
+#[no_mangle]
+pub unsafe extern "C" fn serveslot_start_lossless(
+    slots_dir: *const c_char,
+    state_dir: *const c_char,
+    lossless_topics: *const *const c_char,
+) -> *mut Host {
+    // SAFETY: forwarded C contract.
     let Some(slots) = (unsafe { str_arg(slots_dir, "slots_dir") }) else {
         return std::ptr::null_mut();
     };
@@ -125,6 +143,20 @@ pub unsafe extern "C" fn serveslot_start(
             return std::ptr::null_mut();
         };
         b = b.state_dir(s);
+    }
+    if !lossless_topics.is_null() {
+        for i in 0.. {
+            // SAFETY: the array is NULL-terminated per the contract.
+            let t = unsafe { *lossless_topics.add(i) };
+            if t.is_null() {
+                break;
+            }
+            // SAFETY: forwarded C contract.
+            let Some(t) = (unsafe { str_arg(t, "lossless topic") }) else {
+                return std::ptr::null_mut();
+            };
+            b = b.lossless(t);
+        }
     }
     match b.start() {
         Ok(h) => Box::into_raw(Box::new(h)),
@@ -173,7 +205,8 @@ pub unsafe extern "C" fn serveslot_publisher_open(
     }
 }
 
-/// Publishes `len` bytes; 0 or -1.
+/// Publishes `len` bytes: 0, 1 when a lossless topic stayed full for the
+/// publisher's timeout (nothing written), or -1.
 ///
 /// # Safety
 /// `p` is NULL or a live publisher; `data` points to `len` readable bytes.
@@ -195,11 +228,31 @@ pub unsafe extern "C" fn serveslot_publish(
     let buf = unsafe { std::slice::from_raw_parts(data, len) };
     match p.send(buf) {
         Ok(_) => 0,
+        Err(e) if e.kind() == std::io::ErrorKind::TimedOut => 1,
         Err(e) => {
             set_error(e);
             -1
         }
     }
+}
+
+/// How long `serveslot_publish` waits for room on a lossless topic:
+/// `timeout_ms`, or as long as it takes for `UINT32_MAX` (the default).
+/// 0 or -1.
+///
+/// # Safety
+/// `p` is NULL or a live publisher.
+#[no_mangle]
+pub unsafe extern "C" fn serveslot_publisher_set_timeout(
+    p: *mut Publisher,
+    timeout_ms: u32,
+) -> c_int {
+    // SAFETY: live handle from serveslot_publisher_open (or NULL).
+    let Some(p) = (unsafe { p.as_mut() }).or_else(|| null_handle("publisher")) else {
+        return -1;
+    };
+    p.set_send_timeout((timeout_ms != u32::MAX).then(|| Duration::from_millis(timeout_ms.into())));
+    0
 }
 
 /// # Safety

@@ -54,11 +54,20 @@ const char *serveslot_last_error(void);
 
 /* state_dir may be NULL (a temp folder). */
 serveslot_host *serveslot_start(const char *slots_dir, const char *state_dir);
+/* Like serveslot_start; lossless_topics (NULL or NULL-terminated) are topics
+ * the application publishes losslessly: a publish waits for every plugin
+ * reader. The application's first subscriber of any lossless topic is
+ * lossless too (the plugin publisher waits for it); a second is refused. */
+serveslot_host *serveslot_start_lossless(const char *slots_dir, const char *state_dir,
+                                         const char *const *lossless_topics);
 void serveslot_stop(serveslot_host *host);
 
 /* One publisher per topic: refused if a plugin or an earlier call publishes it. */
 serveslot_publisher *serveslot_publisher_open(const serveslot_host *host, const char *topic);
+/* 0; 1 when a lossless topic stayed full for the timeout (nothing written); -1. */
 int serveslot_publish(serveslot_publisher *p, const uint8_t *data, size_t len);
+/* Wait for room on a lossless topic: timeout_ms, UINT32_MAX = forever (default). */
+int serveslot_publisher_set_timeout(serveslot_publisher *p, uint32_t timeout_ms);
 void serveslot_publisher_close(serveslot_publisher *p);
 
 serveslot_subscriber *serveslot_subscriber_open(const serveslot_host *host, const char *topic);
