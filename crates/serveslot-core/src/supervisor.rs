@@ -724,6 +724,29 @@ impl Supervisor {
         }
     }
 
+    /// When [`tick`](Self::tick) next has work that no event announces:
+    /// a restart after backoff, the end of a failure streak, leftovers of
+    /// an exited group still being reaped (soon), or, where memory limits
+    /// are polled (macOS, Windows), always soon. `None`: only a child exit
+    /// (SIGCHLD) or an outside request makes `tick` useful.
+    pub fn next_wakeup(&self, soon: Duration) -> Option<Instant> {
+        let now = Instant::now();
+        let mut next: Option<Instant> = None;
+        let mut at = |t: Instant| next = Some(next.map_or(t, |n| n.min(t)));
+        for s in &self.slots {
+            if !s.dead_groups.is_empty() || (cfg!(not(target_os = "linux")) && s.pid.is_some()) {
+                at(now + soon);
+            }
+            if let Some(t) = s.restart_at {
+                at(t);
+            }
+            if s.pid.is_some() && s.failures > 0 {
+                at(s.started + self.cfg.stable_after);
+            }
+        }
+        next
+    }
+
     fn on_exit(&mut self, i: usize, exit: Exit) {
         let cfg = &self.cfg;
         let slot = &mut self.slots[i];

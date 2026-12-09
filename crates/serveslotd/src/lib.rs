@@ -33,8 +33,12 @@ pub const DEFAULT_STATE_DIR: &str = "/var/lib/serveslot/state";
 /// Default state folder on Windows (machine-wide program data).
 #[cfg(windows)]
 pub const DEFAULT_STATE_DIR: &str = r"C:\ProgramData\Serveslot\state";
-/// Supervisor poll interval.
+/// Supervisor poll interval while something is pending (a plugin being
+/// reaped, memory limits polled); see [`IDLE_MAX`] otherwise.
 pub const TICK: Duration = Duration::from_millis(50);
+/// Longest sleep when nothing is pending (faz-6/05): child exits, signals
+/// and status clients wake the loop at once, timers are waited for.
+pub const IDLE_MAX: Duration = Duration::from_secs(1);
 /// How often installed slots are checked for a new `current` version.
 pub const SYNC_EVERY: Duration = Duration::from_secs(1);
 
@@ -200,6 +204,8 @@ pub fn run_observed(
     };
     #[cfg(not(unix))]
     let _ = &state_dir;
+    #[cfg(unix)]
+    let wake = wake::Wake::new().map_err(|e| vec![format!("wake-up pipe: {e}")])?;
     let mut next_metrics = Instant::now();
     let mut metrics_failed = false;
     let watchdog = systemd::watchdog_interval();
@@ -281,7 +287,23 @@ pub fn run_observed(
                 let _ = systemd::notify("WATCHDOG=1");
             }
         }
-        std::thread::sleep(TICK);
+        let mut until = next_sync;
+        if observe.metrics_file.is_some() {
+            until = until.min(next_metrics);
+        }
+        if watchdog.is_some() {
+            until = until.min(next_watchdog);
+        }
+        if let Some(t) = sup.next_wakeup(TICK) {
+            until = until.min(t);
+        }
+        let wait = until
+            .saturating_duration_since(Instant::now())
+            .min(IDLE_MAX);
+        #[cfg(unix)]
+        wake.wait(control.as_ref().map(|c| c.fd()), wait);
+        #[cfg(not(unix))]
+        std::thread::sleep(wait.min(TICK));
     }
     let _ = systemd::notify("STOPPING=1");
     log("stopping");
@@ -336,4 +358,62 @@ fn test_fail_hook(running: Option<&str>, state_dir: &Path) -> Option<String> {
     Some(format!(
         "{TEST_FAIL_ENV}: runtime {v} fails its first start (test hook)"
     ))
+}
+
+/// Sleeps of the main loop that end early on what needs it: a child exit,
+/// a stop signal, a status client (faz-6/05).
+#[cfg(unix)]
+mod wake {
+    use std::io;
+    use std::os::fd::{AsRawFd, BorrowedFd, OwnedFd};
+    use std::os::unix::net::UnixStream;
+    use std::time::Duration;
+
+    pub struct Wake {
+        read: UnixStream,
+        _write: OwnedFd,
+    }
+
+    impl Wake {
+        pub fn new() -> io::Result<Self> {
+            let (read, write) = UnixStream::pair()?;
+            read.set_nonblocking(true)?;
+            write.set_nonblocking(true)?;
+            for sig in [
+                signal_hook::consts::SIGCHLD,
+                signal_hook::consts::SIGTERM,
+                signal_hook::consts::SIGINT,
+            ] {
+                signal_hook::low_level::pipe::register(sig, write.try_clone()?)?;
+            }
+            Ok(Self {
+                read,
+                _write: write.into(),
+            })
+        }
+
+        /// Returns after `timeout`, or sooner when a signal arrived or
+        /// `extra` is readable.
+        #[allow(unsafe_code)]
+        pub fn wait(&self, extra: Option<BorrowedFd<'_>>, timeout: Duration) {
+            let mut fds = [
+                libc::pollfd {
+                    fd: self.read.as_raw_fd(),
+                    events: libc::POLLIN,
+                    revents: 0,
+                },
+                libc::pollfd {
+                    fd: extra.map_or(-1, |f| f.as_raw_fd()),
+                    events: libc::POLLIN,
+                    revents: 0,
+                },
+            ];
+            let ms = timeout.as_millis().min(i32::MAX as u128) as libc::c_int;
+            // SAFETY: `fds` is a valid array of two pollfd for the call;
+            // a negative fd is ignored by poll(2).
+            unsafe { libc::poll(fds.as_mut_ptr(), 2, ms) };
+            let mut sink = [0u8; 64];
+            while io::Read::read(&mut &self.read, &mut sink).is_ok_and(|n| n > 0) {}
+        }
+    }
 }

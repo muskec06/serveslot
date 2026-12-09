@@ -219,6 +219,38 @@ jobs:
         with:
           name: desktop-demo-${{ matrix.arch }}
           path: masaustu-*.json
+  idle-cost:
+    # faz-6/05: serveslotd and 10 idle plugins, wake-ups/CPU/RSS and a
+    # SIGSTOP/SIGCONT pause, as the runner user and as root.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04, tag: x86 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm, tag: arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          command -v cargo || { curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; }
+          . "$HOME/.cargo/env" 2>/dev/null || true
+          cargo build --release --locked -p serveslotd -p serveslot --bins
+      - name: AppArmor profile (user namespaces for a non-root serveslotd)
+        run: |
+          sed "s|/usr/{,local/}bin/serveslotd|$PWD/target/release/serveslotd|" packaging/apparmor/serveslotd | sudo tee /etc/apparmor.d/serveslotd-ci >/dev/null
+          sudo apparmor_parser -r -T -W /etc/apparmor.d/serveslotd-ci
+      - name: Idle cost (user)
+        run: python3 scripts/idle_cost.py --bin target/release --seconds 60 --out bosta-kullanici-${{ matrix.tag }}.json
+      - name: Idle cost (system)
+        if: always()
+        run: sudo python3 scripts/idle_cost.py --bin target/release --seconds 60 --out bosta-sistem-${{ matrix.tag }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: idle-cost-${{ matrix.arch }}
+          path: bosta-*.json
   hostile:
     # faz-5/05: a hostile plugin under serveslotd's production defaults
     # (root, plugins as nobody, cgroups, sandbox); SECURITY.md.

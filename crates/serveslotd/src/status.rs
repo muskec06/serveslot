@@ -513,6 +513,12 @@ mod unix {
 
         /// Answers every pending client; `render(json)` gives the reply.
         /// Never blocks for long: a client gets 500 ms to send its line.
+        /// The listening socket, readable when a client connects.
+        pub fn fd(&self) -> std::os::fd::BorrowedFd<'_> {
+            use std::os::fd::AsFd;
+            self.listener.as_fd()
+        }
+
         pub fn serve(&self, mut render: impl FnMut(bool) -> String) {
             while let Ok((stream, _)) = self.listener.accept() {
                 // A plugin of a non-root serveslotd has the same uid, so
