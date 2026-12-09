@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-6/05 Boşta maliyet.
-**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-6/06 Faz 6 kapısı.
+**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-08 faz-6 ara](reports/2026-12-08-faz-6-ara.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063)
 
@@ -32,7 +32,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [03b-gomulu-dayaniklilik](steps/faz-6/03b-gomulu-dayaniklilik.md) | tamam | ef41baf |
 | [04a-masaustu-uygulama](steps/faz-6/04a-masaustu-uygulama.md) | tamam | 9765ed7 |
 | [04b-masaustu-kiyas](steps/faz-6/04b-masaustu-kiyas.md) | tamam | f338a08 |
-| [05-bosta-maliyet](steps/faz-6/05-bosta-maliyet.md) | bekliyor | |
+| [05-bosta-maliyet](steps/faz-6/05-bosta-maliyet.md) | tamam | e8d90c6 |
 | [06-faz6-kapisi](steps/faz-6/06-faz6-kapisi.md) | bekliyor | |
 ## Kullanıcıdan beklenen
 - Kararlar devredildi (2026-12-04). Repo public, lisans çift: AGPL-3.0-only + ticari (D-047); ticari sözleşme metni, CLA ve marka tescili kullanıcıda.
@@ -42,6 +42,13 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-6/05-bosta-maliyet — tamam (e8d90c6, düzeltme e502779)
+- Ne var: serveslotd ana döngüsü olaylarla uyanır (lib.rs `wake::Wake`: SIGCHLD/SIGTERM/SIGINT öz-borusu + durum soketi poll'u, en çok `IDLE_MAX` 1 sn); `Supervisor::next_wakeup(soon)` (geri çekilme, kararlılık süresi, toplanan grup; Linux dışında hep yakın); `ControlSocket::fd`; scripts/idle_cost.py (10 boşta eklenti, uyanma/CPU/RSS + 20 sn SIGSTOP/SIGCONT); linux.yml `idle-cost` (kullanıcı + sistem)
+- Çalıştır: `python3 scripts/idle_cost.py` (root ile sistem kipi)
+- Ölçüm: serveslotd boşta 19,9 → 1,0 uyanma/sn (önceki sürüm, root, yerel kapsayıcı), CPU %0,017, RSS 3744–3816 KB x86 (Xeon 6975P-C), 3248–3252 KB arm64; eklenti uyanması 0; duraklatma sonrası yeniden başlatma yok; 4/4 koşu 7/7; CI run 48251206902; results/2026-12-09-{x86,arm64}-bosta-{kullanici,sistem}.json
+- Karar: D-071 (bütçeler)
+- Açık/sorun: gömülü `Host` iş parçacığı 5 ms'de bir yokluyor (kodda, ölçülmedi; ~200 uyanma/sn) → kapıda değerlendir; gerçek askıya alma (BOOTTIME) donanım ister, SIGSTOP benzetimi yapıldı
 
 ### faz-6/04b-masaustu-kiyas — tamam (f338a08)
 - Ne var: examples/desktop/chain.py (ortak C ABI + slot yazımı), filtrelerde `--stdio` kipi (u32 uzunluk + kayıt); scripts/desktop_bench.py (aynı sürücü/kare/hız, paylaşımlı bellek vs socketpair; 5 yapılandırma); linux.yml desktop-demo'da kıyas adımı; README "Desktop demo"
@@ -57,10 +64,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm: 9/9 iki mimaride; 30 sn'de 3 çökme, kayıp 13 kare, geri dönüş 0,16–0,20 sn, 28,1 kare/sn x86 (Xeon 6975P-C), 28,7 arm64; CI run 48171631532; results/2026-12-08-{x86,arm64}-masaustu.json
 - Karar: D-069 (Python + Tk)
 - Açık/sorun: Rust eklentisi dışarıdan SIGSEGV'i yutar (std yığın taşması işleyicisi) → çökme SIGABRT ile
-
-### faz-6/03b-gomulu-dayaniklilik — tamam (ef41baf)
-- Ne var: crates/serveslot/src/bin/serveslot-demo-soak.rs (gömülü Host; 2 akış × 1000 kayıt/sn, 15 sn'de bir eklenti öldürme, 60 sn'de bir imzalı paket kur/kullan/kaldır); scripts/embedded_soak.py (dışarıdan RSS/fd/thread/süreç/zombi; 13 ölçüt); linux.yml `embedded-soak` işi (root'suz); EMBEDDING.md: yayıncı konu başına bir kez verilir, yeniden kurulumda tutulur
-- Sonraki adımın kullanacağı: `serveslot-demo-soak` deseni (yayıncıyı sakla, olayları boşalt)
-- Çalıştır: `python3 scripts/embedded_soak.py --duration 1800`
-- Ölçüm: 30 dk 13/13 iki mimaride; RSS 4658→4700 KB x86 (Xeon 6973P-C), 3924→3994 KB arm64; 119 öldürme, 30 paket döngüsü, hata 0; durma 22 ms; CI run 48161636977; results/2026-12-08-{x86,arm64}-gomulu-soak.json
-- Açık/sorun: süreç ölçütü (soak.py ve gömülü) `medyan(son) ≤ maks(ilk)+1`: yeniden başlatma sayımı 26–28 oynatıyor
