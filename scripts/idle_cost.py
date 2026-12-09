@@ -22,6 +22,7 @@ import argparse
 import json
 import os
 import platform
+import shutil
 import signal
 import subprocess
 import sys
@@ -103,6 +104,10 @@ def main():
     d = Path(tempfile.mkdtemp(prefix="serveslot-idle-"))
     os.chmod(d, 0o755)
     slots, state = d / "slots", d / "state"
+    # Plugins run as nobody in system mode: the binary must be reachable
+    # (a home folder often is not).
+    shutil.copy2(relay, d / "serveslot-demo-relay")
+    relay = d / "serveslot-demo-relay"
     for i in range(PLUGINS):
         (slots / f"idle{i}").mkdir(parents=True)
         (slots / f"idle{i}" / "slot.toml").write_text(
