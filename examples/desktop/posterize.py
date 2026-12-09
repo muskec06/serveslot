@@ -24,8 +24,8 @@ def read_into(f, view):
 
 
 def stdio():
-    # Same work per record as the shared-memory path: one read, the
-    # translate, one write.
+    # Same work per record as the shared-memory path: one read, one
+    # translate of the whole record, one write (header and pixels).
     src, dst = open(0, "rb", buffering=0, closefd=False), open(1, "wb", buffering=0, closefd=False)
     head = bytearray(4)
     while read_into(src, memoryview(head)):
@@ -33,9 +33,11 @@ def stdio():
         rec = bytearray(n)
         if not read_into(src, memoryview(rec)):
             return
-        out = memoryview(head + rec[:16] + rec[16:].translate(LEVELS))
-        while out:
-            out = out[dst.write(out):]
+        # The whole record is translated; the original header goes out.
+        out = rec.translate(LEVELS)
+        for part in (head + rec[:16], memoryview(out)[16:]):
+            while part:
+                part = part[dst.write(part):]
 
 
 def main():
@@ -51,7 +53,7 @@ def main():
         rec = sub.recv()
         if rec is None or len(rec) <= 16:
             continue
-        pub.send(rec[:16] + rec[16:].translate(LEVELS))
+        pub.send_parts((rec[:16], memoryview(rec.translate(LEVELS))[16:]))
 
 
 if __name__ == "__main__":

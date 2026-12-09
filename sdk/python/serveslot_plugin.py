@@ -250,15 +250,25 @@ class Topic:
         """Publishes `data` (at most record_size bytes). On a lossless topic
         waits for the slowest reader: up to `timeout` seconds (None: as long
         as it takes), then TimeoutError and nothing is written."""
-        if len(data) > self.record_size:
-            raise ValueError(f"record of {len(data)} bytes exceeds {self.record_size}")
+        self.send_parts((data,), timeout)
+
+    def send_parts(self, parts, timeout=None):
+        """Publishes one record made of the bytes-like `parts`, written into
+        the slot one after another (no joined copy); otherwise as `send`."""
+        parts = [memoryview(p).cast("B") for p in parts]
+        total = sum(len(p) for p in parts)
+        if total > self.record_size:
+            raise ValueError(f"record of {total} bytes exceeds {self.record_size}")
         seq = self._write_seq()
         if self.lossless:
             self._wait_room(seq, timeout)
         off = self._slot(seq)
         struct.pack_into("<Q", self.ring, off, 2 * seq + 1)
-        struct.pack_into("<I", self.ring, off + 8, len(data))
-        self.ring[off + 16 : off + 16 + len(data)] = data
+        struct.pack_into("<I", self.ring, off + 8, total)
+        at = off + 16
+        for p in parts:
+            self.ring[at : at + len(p)] = p
+            at += len(p)
         struct.pack_into("<Q", self.ring, off, 2 * seq + 2)
         struct.pack_into("<Q", self.ring, OFF_WRITE_SEQ, seq + 1)
         self._notify.value = (self._notify.value + 1) & 0xFFFFFFFF
