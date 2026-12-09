@@ -291,6 +291,11 @@ pub fn shared_memory_ro(name: &str, len: u64) -> io::Result<(OwnedFd, OwnedFd)> 
 /// meant for both in a window of a few instructions; the slice bounds the
 /// delay that race can cause (D-036). Callers re-check their state anyway.
 const WAIT_SLICE: Duration = Duration::from_millis(2);
+/// Longest slice on an idle word (faz-7/03, D-081): each slice that runs
+/// out doubles the next one, so an idle waiter wakes about 10 times a
+/// second instead of 500; the first wake-up that arrives in time brings
+/// it back to `WAIT_SLICE`.
+const IDLE_SLICE: Duration = Duration::from_millis(100);
 
 /// A manual-reset, unnamed, non-inheritable event: a wake-up for one word
 /// of a topic's signal page, granted to plugins like any other handle.
@@ -367,9 +372,10 @@ fn spin_budget() -> u32 {
 }
 
 thread_local! {
-    /// The last wait of this thread ran out its slice: the topic is idle,
-    /// so the next wait blocks at once instead of spinning every slice.
-    static IDLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Waits of this thread in a row that ran out their slice: the topic
+    /// is idle, so the next wait blocks at once instead of spinning, and
+    /// for a longer slice.
+    static IDLE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 /// Blocks while `word` holds `expected`, at most `timeout` (no limit with
@@ -380,7 +386,8 @@ pub fn wait(word: &AtomicU32, expected: u32, timeout: Option<Duration>) {
         return poll(word, expected, timeout);
     };
     WAITS[0].fetch_add(1, Ordering::Relaxed);
-    if !IDLE.get() {
+    let idle = IDLE.get();
+    if idle == 0 {
         for _ in 0..spin_budget() {
             if word.load(Ordering::Acquire) != expected {
                 return;
@@ -397,14 +404,15 @@ pub fn wait(word: &AtomicU32, expected: u32, timeout: Option<Duration>) {
         return;
     }
     WAITS[1].fetch_add(1, Ordering::Relaxed);
-    let slice = timeout.map_or(WAIT_SLICE, |t| t.min(WAIT_SLICE));
+    let slice = (WAIT_SLICE * (1 << idle.min(6))).min(IDLE_SLICE);
+    let slice = timeout.map_or(slice, |t| t.min(slice));
     // SAFETY: as above.
     let timed_out =
         unsafe { WaitForSingleObject(h, slice.as_millis().max(1) as u32) } == WAIT_TIMEOUT;
     if timed_out {
         WAITS[2].fetch_add(1, Ordering::Relaxed);
     }
-    IDLE.set(timed_out);
+    IDLE.set(if timed_out { idle.saturating_add(1) } else { 0 });
 }
 
 /// Wakes every process waiting on `word` (through its event).

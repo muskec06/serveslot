@@ -268,6 +268,9 @@ def main():
                f"h = chain.Serveslot({str(b / ('serveslot.dll' if WIN else 'libserveslot.dylib' if MAC else 'libserveslot.so'))!r}, {str(slots)!r}, {str(state)!r}); "
                "print('ready', flush=True); time.sleep(10**6)")
         p = subprocess.Popen([sys.executable, "-c", app], stdout=log, stderr=log)
+        # The same interpreter doing nothing: what the application costs
+        # without the host.
+        base = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(10**6)"])
     else:
         p = subprocess.Popen([sd, "run", str(slots), "--state-dir", str(state)], stdout=log, stderr=log)
 
@@ -289,10 +292,12 @@ def main():
         checks["all plugins running"] = bool(snap) and sum(x["state"] == "running" for x in snap["plugins"]) == PLUGINS
         time.sleep(5)  # settle
         pids = plugin_pids(p.pid)
+        b0 = sample(base.pid, []) if a.embedded else None
         s0 = sample(p.pid, pids)
         rss0 = rss_kb(p.pid)
         time.sleep(a.seconds)
         s1 = sample(p.pid, pids)
+        b1 = sample(base.pid, []) if a.embedded else None
         el = s1["t"] - s0["t"]
         res["idle"] = {
             "seconds": round(el, 1), "plugins": len(pids),
@@ -305,6 +310,10 @@ def main():
             "plugins_rss_kb": sum(rss_kb(x) for x in pids),
         }
         i = res["idle"]
+        if a.embedded:
+            i["bare_interpreter"] = {"wakeups_per_s": round((b1["sd_sw"] - b0["sd_sw"]) / el, 2),
+                                     "cpu_percent": round(100 * (b1["sd_cpu"] - b0["sd_cpu"]) / el, 3),
+                                     "mcycles_per_s": round((b1["sd_cyc"] - b0["sd_cyc"]) / el / 1e6, 3)}
         if WIN:
             for k in ("serveslotd_wakeups_per_s", "plugin_wakeups_per_s_each"):
                 i[k] = None  # not measurable without admin rights
@@ -333,6 +342,8 @@ def main():
     finally:
         if p.poll() is None:
             p.kill()
+        if a.embedded:
+            base.kill()
     _report(a, d, root, checks, res)
 
 
