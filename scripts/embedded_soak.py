@@ -89,6 +89,9 @@ def judge_churn(samples, report, leftover):
     def mx(rows, k):
         return max(r[k] for r in rows)
 
+    def mn(rows, k):
+        return min(r[k] for r in rows)
+
     rss0, rss1 = statistics.median(r["rss_kb"] for r in second), statistics.median(r["rss_kb"] for r in last)
     span_s = statistics.mean(r["t"] for r in last) - statistics.mean(r["t"] for r in second)
     cycles = report["package_cycles"] * span_s / max(1, report["seconds"])
@@ -97,7 +100,9 @@ def judge_churn(samples, report, leftover):
         f"at least {CHURN_MIN_CYCLES} package cycles": report["package_cycles"] >= CHURN_MIN_CYCLES,
         "every package install/use/remove cycle worked": not report["package_errors"],
         f"RSS levels off: second to last quarter <= {CHURN_KB_PER_CYCLE} KB per package cycle": rss1 - rss0 <= allowed,
-        "fds do not grow": mx(last, "fds") <= mx(second, "fds"),
+        # Each sample lands inside some install/remove cycle (files open for
+        # a moment): a leak raises the floor, so compare the lowest counts.
+        "fds do not grow (floor)": mn(last, "fds") <= mn(second, "fds") + 2,
         "threads do not grow": mx(last, "threads") <= mx(second, "threads"),
         "/dev/shm entries do not grow": mx(last, "shm") <= mx(second, "shm"),
         "both streams flowing at the end (last record < 2 s ago)":
@@ -107,6 +112,7 @@ def judge_churn(samples, report, leftover):
     }
     summary = {"rss_kb_second_quarter_median": rss0, "rss_kb_last_quarter_median": rss1,
                "rss_kb_first": samples[0]["rss_kb"], "rss_kb_max": mx(samples, "rss_kb"),
+               "fds_floor": [mn(second, "fds"), mn(last, "fds")],
                "package_cycles": report["package_cycles"], "cycles_between_quarters": round(cycles),
                "rss_kb_allowed_growth": round(allowed)}
     return c, summary
