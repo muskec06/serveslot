@@ -4,10 +4,10 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-6/06 Faz 6 kapısı.
-**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
-**Son rapor:** [2026-12-08 faz-6 ara](reports/2026-12-08-faz-6-ara.md)
-**Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063)
+**Sıradaki adım:** kullanıcı kararı (Faz 6 kapısı geçti; devam / yön değiştir / dur). Sonraki faz tanımlanmadı.
+**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Son rapor:** [2026-12-09 faz-6 faz sonu](reports/2026-12-09-faz-6-faz-sonu.md)
+**Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074)
 
 ## Fazlar
 
@@ -19,21 +19,12 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | 3 | Windows | 16 | tamam |
 | 4 | Yayın hazırlığı (Linux; macOS/Windows paketleri ertelendi) | 10 | tamam |
 | 5 | Linux üretim sağlamlığı | 6 | tamam |
-| 6 | Linux masaüstü | 6 | aktif |
+| 6 | Linux masaüstü | 8 | tamam |
 
 ## Faz 6
 
+Tablo: docs/history/faz-6.md.
 
-| Adım | Durum | Commit |
-| --- | --- | --- |
-| [01-kullanici-oturumu](steps/faz-6/01-kullanici-oturumu.md) | tamam | e2cc3ec |
-| [02-kok-olmadan-yalitim](steps/faz-6/02-kok-olmadan-yalitim.md) | tamam | 73d39ca |
-| [03a-gomulu-kurma-durum](steps/faz-6/03a-gomulu-kurma-durum.md) | tamam | b24f36b |
-| [03b-gomulu-dayaniklilik](steps/faz-6/03b-gomulu-dayaniklilik.md) | tamam | ef41baf |
-| [04a-masaustu-uygulama](steps/faz-6/04a-masaustu-uygulama.md) | tamam | 9765ed7 |
-| [04b-masaustu-kiyas](steps/faz-6/04b-masaustu-kiyas.md) | tamam | f338a08 |
-| [05-bosta-maliyet](steps/faz-6/05-bosta-maliyet.md) | tamam | e8d90c6 |
-| [06-faz6-kapisi](steps/faz-6/06-faz6-kapisi.md) | bekliyor | |
 ## Kullanıcıdan beklenen
 - Kararlar devredildi (2026-12-04). Repo public, lisans çift: AGPL-3.0-only + ticari (D-047); ticari sözleşme metni, CLA ve marka tescili kullanıcıda.
 
@@ -42,6 +33,13 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-6/06-faz6-kapisi — tamam (be1071b)
+- Ne var: scripts/gate_faz6.py (6 ölçüt, Faz 5 kapısını aynı kanıtla çalıştırır); embedded_soak.py `--churn` (20 ms'de bir paket kur/kaldır, RSS düzleşmeli); gömülü `Host` sync cevabını durum güncellendikten sonra verir (install/remove bayat durum yarışı; 20 döngülü test)
+- Çalıştır: `python3 scripts/gate_faz6.py --evidence <CI artefakt klasörü> --out results/<tarih>-gate-faz6.json`
+- Ölçüm: 6/6 iki mimaride, CI run 48291343519 (be1071b) + fuzz 48254053038 ve rc.3 taslağı 48254056454 (abe3471, çekirdek aynı); gömülü 2 sa 478 öldürme, 120 paket döngüsü, hata 0; churn ~11 bin döngüde RSS +8/+16 KB; results/2026-12-09-gate-faz6.json, results/2026-12-09-*-kapi6-*.json
+- Karar: D-073 (gömülü RSS ölçütü + churn), D-074 (kapı geçti)
+- Açık/sorun: ilk 2 saatlik koşu yarışı yakaladı (10 ve 30 dk koşular yakalamamıştı); macOS/Windows gömülü kip yoklamada
 
 ### faz-6/05-bosta-maliyet — tamam (e8d90c6, düzeltme e502779)
 - Ne var: serveslotd ana döngüsü olaylarla uyanır (lib.rs `wake::Wake`: SIGCHLD/SIGTERM/SIGINT öz-borusu + durum soketi poll'u, en çok `IDLE_MAX` 1 sn); `Supervisor::next_wakeup(soon)` (geri çekilme, kararlılık süresi, toplanan grup; Linux dışında hep yakın); `ControlSocket::fd`; scripts/idle_cost.py (10 boşta eklenti, uyanma/CPU/RSS + 20 sn SIGSTOP/SIGCONT); linux.yml `idle-cost` (kullanıcı + sistem)
@@ -57,11 +55,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm: 30–60 kare/sn'de iki yol eşit (medyan gecikme 1080p 4,2–5,0 ms); p99 çoğunlukla bellekte düşük, kare başına CPU arm64'te ≤%18 az, x86'da ±%5; 1000 istekte soket 405/sn, bellek 318–331/sn (kayıplı halka önceki aşamanın işini boşa harcatır); x86 Xeon 6975P-C, arm64; CI run 48183598953; results/2026-12-08-{x86,arm64}-masaustu-kiyas.json
 - Karar: D-070
 - Açık/sorun: aşırı yükte kayıplı konu israf eder → gerekirse lossless konu (geri basınç) seçeneği örnekte denenebilir
-
-### faz-6/04a-masaustu-uygulama — tamam (9765ed7)
-- Ne var: examples/desktop/app.py (Tk penceresi, libserveslot C ABI'si ctypes ile; 320×240 gri kare, 30 kare/sn; eklenti başına "Crash" = SIGABRT, şerit + notify-send bildirimi), invert.c (C), posterize.py (Python), zincirin Rust ucu serveslot-demo-relay; scripts/desktop_demo_check.py (Xvfb, 9 ölçüt); linux.yml `desktop-demo`; EMBEDDING.md "Desktop demo"
-- Sonraki adımın kullanacağı: aynı zincir ve kayıt düzeni (16 bayt başlık seq|zaman + 76800 piksel) soket eşine taşınır
-- Çalıştır: `python3 scripts/desktop_demo_check.py`
-- Ölçüm: 9/9 iki mimaride; 30 sn'de 3 çökme, kayıp 13 kare, geri dönüş 0,16–0,20 sn, 28,1 kare/sn x86 (Xeon 6975P-C), 28,7 arm64; CI run 48171631532; results/2026-12-08-{x86,arm64}-masaustu.json
-- Karar: D-069 (Python + Tk)
-- Açık/sorun: Rust eklentisi dışarıdan SIGSEGV'i yutar (std yığın taşması işleyicisi) → çökme SIGABRT ile

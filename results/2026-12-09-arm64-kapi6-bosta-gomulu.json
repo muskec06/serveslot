@@ -1,0 +1,69 @@
+{
+ "check": "idle-cost",
+ "date": "2026-12-09",
+ "passed": true,
+ "mode": "embedded, user",
+ "budget": {
+  "serveslotd_wakeups_per_s": 2.0,
+  "plugin_wakeups_per_s": 0.5,
+  "serveslotd_rss_kb": 5120
+ },
+ "machine": {
+  "arch": "aarch64",
+  "kernel": "7.0.0-1020-azure",
+  "cpu": null,
+  "cpus": 4
+ },
+ "checks": {
+  "all plugins running": true,
+  "serveslotd <= 2.0 wake-ups/s": true,
+  "plugins <= 0.5 wake-ups/s each": true,
+  "no restart after a 20 s pause": true,
+  "status answers after the pause": true,
+  "stops within 10 s": true
+ },
+ "idle": {
+  "seconds": 60.0,
+  "plugins": 10,
+  "serveslotd_wakeups_per_s": 1.0,
+  "plugin_wakeups_per_s_each": 0.0,
+  "serveslotd_cpu_percent": 0.017,
+  "plugins_cpu_percent": 0.0,
+  "serveslotd_rss_kb": [
+   13828,
+   13832
+  ],
+  "serveslotd_threads": 22,
+  "plugins_rss_kb": 17240
+ },
+ "pause": {
+  "seconds": 20,
+  "restarts_before": {
+   "2859": 0,
+   "2862": 0,
+   "2865": 0,
+   "2868": 0,
+   "2871": 0,
+   "2874": 0,
+   "2877": 0,
+   "2880": 0,
+   "2883": 0,
+   "2886": 0
+  },
+  "restarts_after": {
+   "2859": 0,
+   "2862": 0,
+   "2865": 0,
+   "2868": 0,
+   "2871": 0,
+   "2874": 0,
+   "2877": 0,
+   "2880": 0,
+   "2883": 0,
+   "2886": 0
+  },
+  "same_pids": true
+ },
+ "stop_s": 0.003,
+ "serveslotd_log_tail": "ready\n"
+}

@@ -1,0 +1,123 @@
+{
+ "check": "desktop-demo",
+ "date": "2026-12-09",
+ "passed": true,
+ "machine": {
+  "arch": "x86_64",
+  "kernel": "7.0.0-1020-azure",
+  "cpu": "AMD EPYC 9V45 96-Core Processor",
+  "cpus": 4
+ },
+ "python": "Python 3.12.3",
+ "checks": {
+  "window open until the end": true,
+  "UI kept ticking (>= 80% of the frame clock)": true,
+  "each plugin (C, Python, Rust) crashed once": true,
+  "a notification for every crash": true,
+  "every crashed plugin back within 2 s": true,
+  "frames shown after the last crash, last one < 1 s ago": true,
+  "every plugin running at the end": true,
+  "frames lost: under 1 s of frames per crash": true,
+  "app exited 0": true
+ },
+ "restart_s": [
+  0.17,
+  0.2,
+  0.17
+ ],
+ "app": {
+  "seconds": 30.01,
+  "fps_target": 30.0,
+  "frame": [
+   320,
+   240
+  ],
+  "record_bytes": 76816,
+  "sent": 878,
+  "received": 865,
+  "frames_per_s": 28.8,
+  "lost": 13,
+  "overwritten": 0,
+  "crashes": [
+   {
+    "plugin": "invert",
+    "t": 5.01,
+    "pid": 3025
+   },
+   {
+    "plugin": "posterize",
+    "t": 10.01,
+    "pid": 3028
+   },
+   {
+    "plugin": "gain",
+    "t": 15.0,
+    "pid": 3022
+   }
+  ],
+  "restarts": [
+   {
+    "plugin": "invert",
+    "t": 5.18,
+    "restarts": 1
+   },
+   {
+    "plugin": "posterize",
+    "t": 10.21,
+    "restarts": 1
+   },
+   {
+    "plugin": "gain",
+    "t": 15.17,
+    "restarts": 1
+   }
+  ],
+  "notices": [
+   {
+    "t": 5.08,
+    "text": "Plugin invert (C) crashed (signal 6); restarting it. The window is unaffected."
+   },
+   {
+    "t": 5.19,
+    "text": "Plugin invert is back (restart 1)."
+   },
+   {
+    "t": 10.11,
+    "text": "Plugin posterize (Python) crashed (signal 6); restarting it. The window is unaffected."
+   },
+   {
+    "t": 10.21,
+    "text": "Plugin posterize is back (restart 1)."
+   },
+   {
+    "t": 15.07,
+    "text": "Plugin gain (Rust) crashed (signal 6); restarting it. The window is unaffected."
+   },
+   {
+    "t": 15.17,
+    "text": "Plugin gain is back (restart 1)."
+   }
+  ],
+  "received_after_last_crash": 435,
+  "last_frame_s_ago": 0.0,
+  "window_alive": true,
+  "ticks": 878,
+  "status": {
+   "gain": {
+    "state": "running",
+    "restarts": 1
+   },
+   "invert": {
+    "state": "running",
+    "restarts": 1
+   },
+   "posterize": {
+    "state": "running",
+    "restarts": 1
+   }
+  },
+  "tk": 8.6,
+  "display": ":98"
+ },
+ "app_stderr_tail": ""
+}

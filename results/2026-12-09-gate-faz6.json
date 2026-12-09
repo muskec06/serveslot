@@ -1,7 +1,7 @@
 {
  "gate": "faz-6",
  "date": "2026-12-09",
- "passed": false,
+ "passed": true,
  "criteria": [
   {
    "criterion": "1 serveslotd in a user session",
@@ -17,26 +17,20 @@
   },
   {
    "criterion": "3 embedded soak",
-   "ok": false,
-   "note": "x86: 7200 s, 463 kills, 120 package cycles, RSS 4724 -> 4852 KB; arm64: 7200 s, 478 kills, 120 package cycles, RSS 3960 -> 4172 KB",
-   "problems": [
-    "x86: every package install/use/remove cycle worked",
-    "x86: passed is false",
-    "arm64: RSS: last third median <= 1.05 x first third",
-    "arm64: every package install/use/remove cycle worked",
-    "arm64: passed is false"
-   ]
+   "ok": true,
+   "note": "x86: 7200 s, 478 kills, 120 package cycles, RSS 4588 -> 4800 KB; arm64: 7200 s, 478 kills, 120 package cycles, RSS 3936 -> 4084 KB | x86: churn 11266 cycles, RSS 5236 -> 5252 KB (allowed +282); arm64: churn 11867 cycles, RSS 4576 -> 4584 KB (allowed +297)",
+   "problems": []
   },
   {
    "criterion": "4 desktop demo survives plugin crashes",
    "ok": true,
-   "note": "x86: 9 checks; 3 crashes, lost 18 of 843 frames, back after [0.24, 0.24, 0.17] s; arm64: 9 checks; 3 crashes, lost 15 of 855 frames, back after [0.2, 0.23, 0.17] s",
+   "note": "x86: 9 checks; 3 crashes, lost 13 of 878 frames, back after [0.17, 0.2, 0.17] s; arm64: 9 checks; 3 crashes, lost 14 of 855 frames, back after [0.17, 0.2, 0.17] s",
    "problems": []
   },
   {
    "criterion": "5 idle cost within budget",
    "ok": true,
-   "note": "x86: kullanici: 1.0 wake-ups/s, CPU 0.017 %, RSS [3640, 3640] KB; arm64: kullanici: 1.0 wake-ups/s, CPU 0.017 %, RSS [3252, 3252] KB | x86: sistem: 1.0 wake-ups/s, CPU 0.017 %, RSS [3640, 3640] KB; arm64: sistem: 1.0 wake-ups/s, CPU 0.017 %, RSS [3236, 3236] KB | x86: gomulu: 1.0 wake-ups/s, CPU 0.05 %, RSS [15124, 15128] KB; arm64: gomulu: 1.0 wake-ups/s, CPU 0.033 %, RSS [13824, 13828] KB",
+   "note": "x86: kullanici: 1.0 wake-ups/s, CPU 0.017 %, RSS [3824, 3824] KB; arm64: kullanici: 1.0 wake-ups/s, CPU 0.017 %, RSS [3236, 3236] KB | x86: sistem: 1.0 wake-ups/s, CPU 0.033 %, RSS [3836, 3836] KB; arm64: sistem: 1.0 wake-ups/s, CPU 0.017 %, RSS [3248, 3248] KB | x86: gomulu: 1.0 wake-ups/s, CPU 0.05 %, RSS [15088, 15092] KB; arm64: gomulu: 1.0 wake-ups/s, CPU 0.017 %, RSS [13828, 13832] KB",
    "problems": []
   },
   {
