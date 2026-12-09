@@ -236,7 +236,7 @@ jobs:
         run: |
           command -v cargo || { curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; }
           . "$HOME/.cargo/env" 2>/dev/null || true
-          cargo build --release --locked -p serveslotd -p serveslot --bins
+          cargo build --release --locked -p serveslotd -p serveslot
       - name: AppArmor profile (user namespaces for a non-root serveslotd)
         run: |
           sed "s|/usr/{,local/}bin/serveslotd|$PWD/target/release/serveslotd|" packaging/apparmor/serveslotd | sudo tee /etc/apparmor.d/serveslotd-ci >/dev/null
