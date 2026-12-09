@@ -136,6 +136,66 @@ fn host_reports_crash_and_restart_and_stops_plugins_on_drop() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+fn kill(pid: u32) {
+    let ok = if cfg!(windows) {
+        Command::new("taskkill")
+            .args(["/F", "/PID", &pid.to_string()])
+            .status()
+    } else {
+        Command::new("kill").args(["-9", &pid.to_string()]).status()
+    };
+    assert!(ok.unwrap().success(), "kill {pid}");
+}
+
+/// An idle host sleeps up to a second, but a plugin exit wakes it at once
+/// (faz-7/02: pidfd on Linux, kqueue on macOS; Windows polls).
+#[test]
+fn idle_host_notices_a_plugin_exit_at_once() {
+    let d = tmp("exitwake");
+    relay_slot(&d, 0);
+    let cfg = Config {
+        state_dir: d.join("state"),
+        run_as: RunAs::Same,
+        backoff_initial: Duration::from_millis(20),
+        max_failures: 100,
+        cgroup: false,
+        ..Config::default()
+    };
+    let host = Host::builder(d.join("slots")).config(cfg).start().unwrap();
+    let (mut worst, mut prev) = (Duration::ZERO, 0);
+    for round in 0..3 {
+        assert!(host.wait_for(Duration::from_secs(10), |s| matches!(
+            s[0].state,
+            State::Running { pid } if pid != prev
+        )));
+        let State::Running { pid } = host.status()[0].state else {
+            unreachable!()
+        };
+        prev = pid;
+        while host.events().try_recv().is_ok() {}
+        std::thread::sleep(Duration::from_millis(1500)); // idle: the long sleep
+        kill(pid);
+        let t = Instant::now();
+        loop {
+            let ev = host
+                .events()
+                .recv_timeout(Duration::from_secs(5))
+                .unwrap_or_else(|_| panic!("round {round}: no exit event"));
+            if matches!(ev, Event::Exited { .. }) {
+                break;
+            }
+        }
+        worst = worst.max(t.elapsed());
+    }
+    eprintln!("exit noticed within {worst:?} (worst of 3)");
+    assert!(
+        worst < Duration::from_millis(400),
+        "exit noticed after {worst:?}"
+    );
+    drop(host);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 #[test]
 #[allow(unsafe_code)] // exercises the C ABI (FFI boundary)
 fn c_abi_round_trip() {

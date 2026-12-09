@@ -11,6 +11,10 @@ Then pauses serveslotd for --pause seconds (SIGSTOP/SIGCONT, as a laptop
 suspend looks to a process whose clock keeps going) and every plugin as well,
 and checks that nothing is restarted afterwards and the status socket answers.
 
+On macOS (faz-7/02) the same numbers come from proc_pidinfo(PROC_PIDTASKINFO):
+context switches (pti_csw), CPU time and resident size; plugins are found
+with `ps`.
+
 Run it as a normal user (user mode: XDG folders, user namespaces) and as root
 (system mode: plugins as nobody, cgroups). Budgets (D-071): serveslotd at most
 2 wake-ups/s, plugins 0.5/s each, RSS of serveslotd <= 5 MB.
@@ -39,7 +43,37 @@ TICK = os.sysconf("SC_CLK_TCK")
 BUDGET = {"serveslotd_wakeups_per_s": 2.0, "plugin_wakeups_per_s": 0.5, "serveslotd_rss_kb": 5 * 1024}
 
 
+MAC = sys.platform == "darwin"
+
+
+if MAC:
+    import ctypes
+
+    class _TaskInfo(ctypes.Structure):
+        _fields_ = [(n, ctypes.c_uint64) for n in ("virtual_size", "resident_size", "total_user", "total_system",
+                                                     "threads_user", "threads_system")] + \
+                   [(n, ctypes.c_int32) for n in ("policy", "faults", "pageins", "cow_faults", "messages_sent",
+                                                  "messages_received", "syscalls_mach", "syscalls_unix", "csw",
+                                                  "threadnum", "numrunning", "priority")]
+
+    class _Timebase(ctypes.Structure):
+        _fields_ = [("numer", ctypes.c_uint32), ("denom", ctypes.c_uint32)]
+
+    _libc = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+    _tb = _Timebase()
+    _libc.mach_timebase_info(ctypes.byref(_tb))
+    PROC_PIDTASKINFO = 4
+
+    def _task(pid):
+        ti = _TaskInfo()
+        n = _libc.proc_pidinfo(pid, PROC_PIDTASKINFO, ctypes.c_uint64(0), ctypes.byref(ti), ctypes.sizeof(ti))
+        return ti if n == ctypes.sizeof(ti) else None
+
+
 def switches(pid):
+    if MAC:
+        t = _task(pid)
+        return t.csw if t else 0
     total = 0
     for st in Path(f"/proc/{pid}/task").glob("*/status"):
         try:
@@ -52,6 +86,9 @@ def switches(pid):
 
 
 def cpu_s(pid):
+    if MAC:  # mach absolute time units
+        t = _task(pid)
+        return (t.total_user + t.total_system) * _tb.numer / _tb.denom / 1e9 if t else 0.0
     try:
         f = Path(f"/proc/{pid}/stat").read_text()
     except OSError:
@@ -61,6 +98,9 @@ def cpu_s(pid):
 
 
 def rss_kb(pid):
+    if MAC:
+        t = _task(pid)
+        return t.resident_size // 1024 if t else 0
     try:
         for line in Path(f"/proc/{pid}/status").read_text().splitlines():
             if line.startswith("VmRSS"):
@@ -70,8 +110,27 @@ def rss_kb(pid):
     return 0
 
 
+def threads(pid):
+    if MAC:
+        t = _task(pid)
+        return t.threadnum if t else 0
+    return len(list(Path(f"/proc/{pid}/task").iterdir()))
+
+
 def plugin_pids(sd_pid):
     """Plugin processes under serveslotd (not its own threads)."""
+    if MAC:
+        kids = {}
+        for line in subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True).stdout.split("\n"):
+            if line.split():
+                c, par = map(int, line.split())
+                kids.setdefault(par, []).append(c)
+        out, todo = [], [sd_pid]
+        while todo:
+            for c in kids.get(todo.pop(), []):
+                out.append(c)
+                todo.append(c)
+        return sorted(out)
     procs, _ = descendants(sd_pid)
     return procs
 
@@ -122,7 +181,7 @@ def main():
         # The application: starts the host and sleeps; its own thread
         # count and wake-ups are what an idle desktop app would cost.
         app = (f"import sys, time; sys.path.insert(0, {str(ROOT / 'examples/desktop')!r}); import chain; "
-               f"h = chain.Serveslot({str(b / 'libserveslot.so')!r}, {str(slots)!r}, {str(state)!r}); "
+               f"h = chain.Serveslot({str(b / ('libserveslot.dylib' if MAC else 'libserveslot.so'))!r}, {str(slots)!r}, {str(state)!r}); "
                "print('ready', flush=True); time.sleep(10**6)")
         p = subprocess.Popen([sys.executable, "-c", app], stdout=log, stderr=log)
     else:
@@ -158,7 +217,7 @@ def main():
             "serveslotd_cpu_percent": round(100 * (s1["sd_cpu"] - s0["sd_cpu"]) / el, 3),
             "plugins_cpu_percent": round(100 * (s1["pl_cpu"] - s0["pl_cpu"]) / el, 3),
             "serveslotd_rss_kb": [rss0, rss_kb(p.pid)],
-            "serveslotd_threads": len(list(Path(f"/proc/{p.pid}/task").iterdir())),
+            "serveslotd_threads": threads(p.pid),
             "plugins_rss_kb": sum(rss_kb(x) for x in pids),
         }
         i = res["idle"]
@@ -192,8 +251,12 @@ def main():
     finally:
         if p.poll() is None:
             p.kill()
-    cpu = next((l.split(":", 1)[1].strip() for l in Path("/proc/cpuinfo").read_text().splitlines()
-                if l.lower().startswith(("model name", "cpu model"))), None)
+    if MAC:
+        cpu = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True,
+                             text=True).stdout.strip() or None
+    else:
+        cpu = next((l.split(":", 1)[1].strip() for l in Path("/proc/cpuinfo").read_text().splitlines()
+                    if l.lower().startswith(("model name", "cpu model"))), None)
     passed = all(checks.values())
     out = {"check": "idle-cost", "date": time.strftime("%Y-%m-%d"), "passed": passed,
            "mode": ("embedded, " if a.embedded else "") + ("system (root)" if root else "user"), "budget": BUDGET,

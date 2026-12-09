@@ -44,6 +44,11 @@ jobs:
         run: |
           cargo build -p serveslotd -p serveslot-stage
           sudo --preserve-env=GITHUB_SERVER_URL,GITHUB_REPOSITORY,GITHUB_RUN_ID,RUNNER_NAME python3 scripts/launchd_check.py --bin target/debug/serveslotd --stage target/debug/serveslot-stage --out launchd-check.json
+      - name: Idle cost (embedded host, faz-7/02)
+        if: always()
+        run: |
+          cargo build --release -p serveslot
+          python3 scripts/idle_cost.py --embedded --bin target/release --seconds 60 --out bosta-gomulu-arm64-macos.json
       - name: Build probe (each crate, errors as annotations)
         if: always()
         continue-on-error: true
@@ -59,6 +64,7 @@ jobs:
             macos-build.json
             core-tests.txt
             launchd-check.json
+            bosta-gomulu-arm64-macos.json
   # Competitor comparison on Apple Silicon (faz-2/07): manual runs only.
   bench:
     if: github.event_name == 'workflow_dispatch' && inputs.job != 'gate'

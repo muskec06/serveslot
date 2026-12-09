@@ -738,7 +738,8 @@ impl Supervisor {
         let mut next: Option<Instant> = None;
         let mut at = |t: Instant| next = Some(next.map_or(t, |n| n.min(t)));
         for s in &self.slots {
-            if !s.dead_groups.is_empty() || (cfg!(not(target_os = "linux")) && s.pid.is_some()) {
+            // Windows has no exit wake-up yet: poll running plugins.
+            if !s.dead_groups.is_empty() || (cfg!(windows) && s.pid.is_some()) {
                 at(now + soon);
             }
             if let Some(t) = s.restart_at {

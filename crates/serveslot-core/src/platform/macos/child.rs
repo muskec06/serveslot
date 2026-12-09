@@ -212,17 +212,81 @@ pub fn peer_trusted(_sock: std::os::fd::BorrowedFd<'_>) -> bool {
     true
 }
 
-/// Polling fallback: exits are noticed at the next `fallback` tick.
-pub struct Waker;
+/// Sleeps of the embedded host thread that end early on a plugin exit
+/// (kqueue `EVFILT_PROC` / `NOTE_EXIT`) or a request (a socket pair).
+pub struct Waker {
+    read: std::os::unix::net::UnixStream,
+    write: std::os::unix::net::UnixStream,
+}
 
 impl Waker {
-    pub fn new() -> std::io::Result<Self> {
-        Ok(Self)
+    pub fn new() -> io::Result<Self> {
+        let (read, write) = std::os::unix::net::UnixStream::pair()?;
+        read.set_nonblocking(true)?;
+        write.set_nonblocking(true)?;
+        Ok(Self { read, write })
     }
 
-    pub fn wake(&self) {}
+    /// Ends the current or next [`wait`](Self::wait) early.
+    pub fn wake(&self) {
+        let _ = io::Write::write(&mut &self.write, &[1]);
+    }
 
-    pub fn wait(&self, _pids: &[u32], timeout: std::time::Duration, fallback: std::time::Duration) {
-        std::thread::sleep(timeout.min(fallback));
+    /// Waits up to `timeout` for an exit of one of `pids` or a wake-up. A
+    /// pid that cannot be watched (already exiting: kqueue refuses it)
+    /// shortens the wait to `fallback`, so no exit is slept past.
+    #[allow(unsafe_code)]
+    pub fn wait(&self, pids: &[u32], timeout: std::time::Duration, fallback: std::time::Duration) {
+        use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+        // SAFETY: kqueue() takes no arguments; a non-negative result is a
+        // new descriptor we own.
+        let kq = unsafe { libc::kqueue() };
+        if kq < 0 {
+            std::thread::sleep(timeout.min(fallback));
+            return;
+        }
+        // SAFETY: `kq` was just created and is owned by nobody else.
+        let kq = unsafe { OwnedFd::from_raw_fd(kq) };
+        let event = |ident: usize, filter: i16, fflags: u32| libc::kevent {
+            ident,
+            filter,
+            flags: libc::EV_ADD | libc::EV_ONESHOT,
+            fflags,
+            data: 0,
+            udata: std::ptr::null_mut(),
+        };
+        let register = |ev: &libc::kevent| {
+            // SAFETY: one valid change, no event list; `kq` is open.
+            let r = unsafe {
+                libc::kevent(
+                    kq.as_raw_fd(),
+                    ev,
+                    1,
+                    std::ptr::null_mut(),
+                    0,
+                    std::ptr::null(),
+                )
+            };
+            r == 0
+        };
+        let mut timeout = timeout;
+        if !register(&event(self.read.as_raw_fd() as usize, libc::EVFILT_READ, 0)) {
+            timeout = timeout.min(fallback);
+        }
+        for &p in pids {
+            if !register(&event(p as usize, libc::EVFILT_PROC, libc::NOTE_EXIT)) {
+                timeout = timeout.min(fallback);
+            }
+        }
+        let ts = libc::timespec {
+            tv_sec: timeout.as_secs() as libc::time_t,
+            tv_nsec: timeout.subsec_nanos() as libc::c_long,
+        };
+        // SAFETY: zeroed kevent is valid output storage.
+        let mut out: libc::kevent = unsafe { std::mem::zeroed() };
+        // SAFETY: no changes, one output slot, a valid timespec.
+        unsafe { libc::kevent(kq.as_raw_fd(), std::ptr::null(), 0, &mut out, 1, &ts) };
+        let mut sink = [0u8; 64];
+        while io::Read::read(&mut &self.read, &mut sink).is_ok_and(|n| n > 0) {}
     }
 }
