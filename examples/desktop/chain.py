@@ -4,6 +4,10 @@ scripts/desktop_bench.py (the shared-memory vs socket comparison):
     app --app/frames--> invert (C) --fx/inverted--> posterize (Python)
         --fx/poster--> gain (Rust) --fx/out--> app
 
+With lossless=True every topic of the chain is lossless: a slow stage
+holds back the one before it, up to the application's own publisher
+(back-pressure, as a socket chain has) instead of overwriting frames.
+
 Records are a 16-byte header (seq u64, monotonic time ns u64) followed by
 grey pixels. The host is driven through the C ABI of libserveslot
 (ctypes; crates/serveslot/include/serveslot.h).
@@ -39,12 +43,14 @@ STATE = {1: "running", 2: "restarting", 3: "failed", 4: "done", 5: "stopped"}
 
 
 class Serveslot:
-    def __init__(self, lib, slots, state):
+    def __init__(self, lib, slots, state, lossless=()):
         L = self.L = ctypes.CDLL(str(lib))
         p, c, u32, sz = ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32, ctypes.c_size_t
         for name, res, args in [
             ("serveslot_abi_version", u32, []), ("serveslot_last_error", c, []),
             ("serveslot_start", p, [c, c]), ("serveslot_stop", None, [p]),
+            ("serveslot_start_lossless", p, [c, c, ctypes.POINTER(c)]),
+            ("serveslot_publisher_set_timeout", ctypes.c_int, [p, u32]),
             ("serveslot_publisher_open", p, [p, c]), ("serveslot_publish", ctypes.c_int, [p, c, sz]),
             ("serveslot_subscriber_open", p, [p, c]),
             ("serveslot_recv", ctypes.c_ssize_t, [p, ctypes.c_void_p, sz, u32]),
@@ -56,7 +62,11 @@ class Serveslot:
             f.restype, f.argtypes = res, args
         if L.serveslot_abi_version() != 1:
             raise RuntimeError("libserveslot: unexpected ABI version")
-        self.h = L.serveslot_start(str(slots).encode(), str(state).encode())
+        if lossless:
+            topics = (c * (len(lossless) + 1))(*[t.encode() for t in lossless], None)
+            self.h = L.serveslot_start_lossless(str(slots).encode(), str(state).encode(), topics)
+        else:
+            self.h = L.serveslot_start(str(slots).encode(), str(state).encode())
         if not self.h:
             raise RuntimeError(self.error())
 
@@ -86,14 +96,16 @@ class Serveslot:
 
 # --- Plugins ---------------------------------------------------------------
 
-def write_slots(slots, invert, gain, record=RECORD):
+def write_slots(slots, invert, gain, record=RECORD, lossless=False):
+    flow = "lossless = true\n" if lossless else ""
+
     def slot(name, exec_, args, sub, pub):
         d = slots / name
         d.mkdir(parents=True, exist_ok=True)
         (d / "slot.toml").write_text(
             f'name = "{name}"\nversion = "1"\nexec = {json.dumps(str(exec_))}\nargs = {json.dumps(args)}\n\n'
             f'[[subscribe]]\ntopic = "{sub}"\nrecord_size = {record}\n\n'
-            f'[[publish]]\ntopic = "{pub}"\nrecord_size = {record}\n')
+            f'[[publish]]\ntopic = "{pub}"\nrecord_size = {record}\n{flow}')
         return d
 
     slot("invert", invert, ["app/frames", "fx/inverted"], "app/frames", "fx/inverted")

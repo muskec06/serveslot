@@ -9,9 +9,10 @@ memory) and once through a chain of Unix stream sockets (each filter's
 latency (driver send -> driver receive, same clock) p50/p99, achieved
 frames/s and CPU of every process involved (driver included).
 
-Differences, on purpose and kept small: the shared-memory rings are lossy
-(a slow stage loses old frames), the socket chain applies back-pressure
-(a slow stage slows the sender); both are reported. Every filter does one
+Three transports: shared memory with lossy rings (a slow stage loses old
+frames), shared memory with lossless rings (faz-7/01c: a slow stage holds
+back the one before it, up to the driver's publish), and the socket chain
+(a slow stage slows the sender). Lost frames are reported for each. Every filter does one
 read, its work and one write per frame in both modes.
 
   python3 scripts/desktop_bench.py [--bin target/release] [--seconds 15] [--out result.json]
@@ -127,18 +128,24 @@ class Run:
                 "cpu_ms_per_delivered_frame": round(1000 * (c1 - c0) / max(1, seen1 - seen0), 3)}
 
 
-def shm_run(bins, invert, w, h, fps, seconds, warm, work):
+def shm_run(bins, invert, w, h, fps, seconds, warm, work, lossless=False):
     r = Run(w, h, fps, seconds)
-    slots = work / f"slots-{w}x{h}-{fps}"
-    write_slots(slots, invert, bins / "serveslot-demo-relay", record=r.record)
-    host = Serveslot(bins / "libserveslot.so", slots, work / f"state-{w}x{h}-{fps}")
+    tag = f"{w}x{h}-{fps}-{'lossless' if lossless else 'lossy'}"
+    slots = work / f"slots-{tag}"
+    write_slots(slots, invert, bins / "serveslot-demo-relay", record=r.record, lossless=lossless)
+    host = Serveslot(bins / "libserveslot.so", slots, work / f"state-{tag}",
+                     lossless=("app/frames",) if lossless else ())
     L = host.L
     publ = host.check(L.serveslot_publisher_open(host.h, b"app/frames"))
     sub = host.check(L.serveslot_subscriber_open(host.h, b"fx/out"))
     buf = ctypes.create_string_buffer(r.record)
+    # Lossless: a publish waits for room like a blocking socket write; in
+    # slices, so the sender notices the end of the run.
+    L.serveslot_publisher_set_timeout(publ, 100)
 
     def send(rec):
-        L.serveslot_publish(publ, rec, len(rec))
+        while L.serveslot_publish(publ, rec, len(rec)) == 1 and not r.stop.is_set():
+            pass
 
     def recv_loop():
         while not r.stop.is_set():
@@ -231,12 +238,15 @@ def main():
         for w, h, fps in CONFIGS:
             row = {"frame": [w, h], "record_bytes": HEADER + w * h, "fps_target": fps}
             row["shared_memory"] = shm_run(bins, invert, w, h, fps, a.seconds, a.warm, work)
+            row["shared_memory_lossless"] = shm_run(bins, invert, w, h, fps, a.seconds, a.warm, work, True)
             row["unix_socket"] = socket_run(bins, invert, w, h, fps, a.seconds, a.warm)
-            s, u = row["shared_memory"], row["unix_socket"]
-            print(f"{w}x{h}@{fps}: shm {s['delivered_per_s']}/s p50 {s['latency_ms_p50']} ms p99 "
-                  f"{s['latency_ms_p99']} ms cpu {s['cpu_ms_per_delivered_frame']} ms/frame lost {s['lost']} | socket "
-                  f"{u['delivered_per_s']}/s p50 {u['latency_ms_p50']} ms p99 {u['latency_ms_p99']} ms "
-                  f"cpu {u['cpu_ms_per_delivered_frame']} ms/frame lost {u['lost']}", flush=True)
+            parts = []
+            for k, label in (("shared_memory", "shm"), ("shared_memory_lossless", "shm-lossless"),
+                             ("unix_socket", "socket")):
+                x = row[k]
+                parts.append(f"{label} {x['delivered_per_s']}/s p50 {x['latency_ms_p50']} p99 {x['latency_ms_p99']} ms "
+                             f"cpu {x['cpu_ms_per_delivered_frame']} ms/frame lost {x['lost']}")
+            print(f"{w}x{h}@{fps}: " + " | ".join(parts), flush=True)
             rows.append(row)
     cpu = next((l.split(":", 1)[1].strip() for l in Path("/proc/cpuinfo").read_text().splitlines()
                 if l.lower().startswith(("model name", "cpu model"))), None)
@@ -246,6 +256,9 @@ def main():
            "chain": "invert (C) -> posterize (Python) -> gain (Rust); driver in Python",
            "settings": {"shared_memory": "Serveslot embedded host (C ABI), lossy rings of default capacity, "
                                          "plugins under the embedded defaults",
+                        "shared_memory_lossless": "same, every topic lossless (serveslot_start_lossless for "
+                                                  "app/frames, lossless = true in each filter's publish); the "
+                                                  "driver's publish waits for room in 100 ms slices",
                         "unix_socket": "socketpair(AF_UNIX, SOCK_STREAM) per link, default buffers, "
                                        "u32 length framing, blocking"},
            "runs": rows}
