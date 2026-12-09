@@ -86,15 +86,19 @@ stays up, a banner says what happened, and the plugin is back in about
 
 The same chain over Unix sockets (each filter's `--stdio` mode, same driver,
 frames and rate; scripts/desktop_bench.py) shows what shared memory buys on a
-desktop: little. At 30-60 frames/s, the pixel work dominates. Both paths
-deliver every frame with the same median latency (1080p: 4.2-5.0 ms). Shared
-memory has the lower p99 latency in most runs and up to 18% less CPU per frame
-on arm64, but on x86_64 the CPU difference is within ±5%. Driven past what
-the chain can do (1000 frames/s requested), sockets deliver more frames
-(405 vs 318-331 /s): the lossy rings let a stage drop frames an earlier stage
-already processed, while socket back-pressure slows the sender instead
-(results/2026-12-08-{x86,arm64}-masaustu-kiyas.json). Serveslot's measured
-advantage is with large records and many readers (below), not in this chain.
+desktop. At 30-60 frames/s the pixel work dominates: every path delivers every
+frame (1080p median latency 2.7-5.4 ms), with shared memory at equal or lower
+CPU per frame. Driven past what the chain can do (1080p, 1000 frames/s
+requested), lossy rings waste work: a stage drops frames an earlier stage
+already processed (4000-8600 lost in 15 s). With every topic lossless
+(back-pressure up to the application, faz-7/01c) nothing is lost and CPU per
+frame is the lowest of the three (3.0-4.2 ms vs 4.2-4.8 ms over sockets).
+Throughput against sockets: 1.06x on arm64, 1.03x and 0.86x on two x86_64
+runners (EPYC 9V74, EPYC 7763), so we claim no throughput lead. Lossless rings
+queue whole frames: under overload their latency is higher (median 26-37 ms
+vs 5-6 ms) (results/2026-12-09-{arm64,x86}-masaustu-kiyas-kayipsiz*.json).
+Serveslot's measured advantage is with large records and many readers
+(below), not in this chain.
 
 ## Benchmarks
 

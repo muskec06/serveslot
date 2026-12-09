@@ -66,3 +66,10 @@
 - Karar: D-071 (bütçeler)
 - Ek: gömülü `Host` de pidfd + istek borusu ile bekler (`platform::child::Waker`, D-072): boşta 193,6 → 1,0 uyanma/sn, CPU %0,85 → %0,05 (root, yerel kapsayıcı); `idle_cost.py --embedded`
 - Açık/sorun: macOS/Windows gömülü kip 5 ms yoklamada; gerçek askıya alma (BOOTTIME) donanım ister, SIGSTOP benzetimi yapıldı
+
+### faz-6/06-faz6-kapisi — tamam (be1071b)
+- Ne var: scripts/gate_faz6.py (6 ölçüt, Faz 5 kapısını aynı kanıtla çalıştırır); embedded_soak.py `--churn` (20 ms'de bir paket kur/kaldır, RSS düzleşmeli); gömülü `Host` sync cevabını durum güncellendikten sonra verir (install/remove bayat durum yarışı; 20 döngülü test)
+- Çalıştır: `python3 scripts/gate_faz6.py --evidence <CI artefakt klasörü> --out results/<tarih>-gate-faz6.json`
+- Ölçüm: 6/6 iki mimaride, CI run 48291343519 (be1071b) + fuzz 48254053038 ve rc.3 taslağı 48254056454 (abe3471, çekirdek aynı); gömülü 2 sa 478 öldürme, 120 paket döngüsü, hata 0; churn ~11 bin döngüde RSS +8/+16 KB; results/2026-12-09-gate-faz6.json, results/2026-12-09-*-kapi6-*.json
+- Karar: D-073 (gömülü RSS ölçütü + churn), D-074 (kapı geçti)
+- Açık/sorun: ilk 2 saatlik koşu yarışı yakaladı (10 ve 30 dk koşular yakalamamıştı); macOS/Windows gömülü kip yoklamada
