@@ -1,0 +1,49 @@
+{
+ "gate": "faz-6",
+ "date": "2026-12-09",
+ "passed": false,
+ "criteria": [
+  {
+   "criterion": "1 serveslotd in a user session",
+   "ok": true,
+   "note": "x86: 17 checks; arm64: 17 checks",
+   "problems": []
+  },
+  {
+   "criterion": "2 hostile plugins without root",
+   "ok": true,
+   "note": "x86: 61/61 checks; arm64: 61/61 checks",
+   "problems": []
+  },
+  {
+   "criterion": "3 embedded soak",
+   "ok": false,
+   "note": "x86: 7200 s, 463 kills, 120 package cycles, RSS 4724 -> 4852 KB; arm64: 7200 s, 478 kills, 120 package cycles, RSS 3960 -> 4172 KB",
+   "problems": [
+    "x86: every package install/use/remove cycle worked",
+    "x86: passed is false",
+    "arm64: RSS: last third median <= 1.05 x first third",
+    "arm64: every package install/use/remove cycle worked",
+    "arm64: passed is false"
+   ]
+  },
+  {
+   "criterion": "4 desktop demo survives plugin crashes",
+   "ok": true,
+   "note": "x86: 9 checks; 3 crashes, lost 18 of 843 frames, back after [0.24, 0.24, 0.17] s; arm64: 9 checks; 3 crashes, lost 15 of 855 frames, back after [0.2, 0.23, 0.17] s",
+   "problems": []
+  },
+  {
+   "criterion": "5 idle cost within budget",
+   "ok": true,
+   "note": "x86: kullanici: 1.0 wake-ups/s, CPU 0.017 %, RSS [3640, 3640] KB; arm64: kullanici: 1.0 wake-ups/s, CPU 0.017 %, RSS [3252, 3252] KB | x86: sistem: 1.0 wake-ups/s, CPU 0.017 %, RSS [3640, 3640] KB; arm64: sistem: 1.0 wake-ups/s, CPU 0.017 %, RSS [3236, 3236] KB | x86: gomulu: 1.0 wake-ups/s, CPU 0.05 %, RSS [15124, 15128] KB; arm64: gomulu: 1.0 wake-ups/s, CPU 0.033 %, RSS [13824, 13828] KB",
+   "problems": []
+  },
+  {
+   "criterion": "6 phase 5 gate still passes",
+   "ok": true,
+   "note": "gate faz-5: PASSED",
+   "problems": []
+  }
+ ]
+}

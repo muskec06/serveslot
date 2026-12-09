@@ -37,6 +37,16 @@ mod soak {
     const KILL_EVERY: Duration = Duration::from_secs(15);
     const PACKAGE_EVERY: Duration = Duration::from_secs(60);
 
+    /// `var` in milliseconds if set (for leak hunting), else `default`;
+    /// 0 turns the action off.
+    fn every(var: &str, default: Duration) -> Option<Duration> {
+        match std::env::var(var).ok().and_then(|v| v.parse::<u64>().ok()) {
+            Some(0) => None,
+            Some(ms) => Some(Duration::from_millis(ms)),
+            None => Some(default),
+        }
+    }
+
     fn slot(slots: &Path, name: &str, relay: &Path, crash_after: u64) -> io::Result<()> {
         std::fs::create_dir_all(slots.join(name))?;
         std::fs::write(
@@ -178,7 +188,11 @@ mod soak {
 
         let (mut kills, mut kill_misses, mut exits, mut failed) = (0u64, 0u64, 0u64, Vec::new());
         let (mut cycles, mut cycle_errors, mut extra_publ) = (0u64, Vec::new(), None);
-        let (mut next_kill, mut next_pkg) = (start + KILL_EVERY, start + PACKAGE_EVERY / 2);
+        let kill_every = every("SERVESLOT_SOAK_KILL_MS", KILL_EVERY);
+        let pkg_every = every("SERVESLOT_SOAK_PACKAGE_MS", PACKAGE_EVERY);
+        let far = Duration::from_secs(secs + 3600);
+        let mut next_kill = start + kill_every.unwrap_or(far);
+        let mut next_pkg = start + pkg_every.map_or(far, |d| d / 2);
         let end = start + Duration::from_secs(secs);
         let mut buf = [0u8; 64];
         let mut tick = 0u64;
@@ -208,7 +222,7 @@ mod soak {
                 }
             }
             if now >= next_kill {
-                next_kill += KILL_EVERY;
+                next_kill += kill_every.unwrap_or(far);
                 let name = streams[(tick % 2) as usize].name;
                 tick += 1;
                 match pid_of(&host, name) {
@@ -224,7 +238,7 @@ mod soak {
                 }
             }
             if now >= next_pkg {
-                next_pkg += PACKAGE_EVERY;
+                next_pkg += pkg_every.unwrap_or(far);
                 cycles += 1;
                 if let Err(e) = package_cycle(&host, &pkg, &trust, &mut extra_publ) {
                     cycle_errors.push(e);

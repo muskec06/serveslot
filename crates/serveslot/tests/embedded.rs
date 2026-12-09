@@ -353,6 +353,15 @@ fn host_installs_and_removes_signed_packages_while_running() {
     assert!(!d.join("slots/extra").exists(), "slot folder left");
     assert!(host.remove("extra").is_err(), "removed twice");
     assert_eq!(relay_pid(&host), before);
+
+    // install/remove answer only once the status shows the change (the
+    // 2-hour embedded soak saw a stale "still running" before the fix).
+    for n in 0..20 {
+        host.install(&good, &trust)
+            .unwrap_or_else(|e| panic!("cycle {n}: {e}"));
+        host.remove("extra")
+            .unwrap_or_else(|e| panic!("cycle {n}: {e}"));
+    }
     drop(host);
     let _ = std::fs::remove_dir_all(&d);
 }

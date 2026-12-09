@@ -180,7 +180,12 @@ jobs:
           command -v cargo || { curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; }
           . "$HOME/.cargo/env" 2>/dev/null || true
           cargo build --release --locked -p serveslot --bins
+      - name: Embedded package churn (leak check, D-073)
+        run: |
+          python3 scripts/embedded_soak.py --churn --bin target/release --duration 600 --every 10 \
+            --out gomulu-churn-${{ matrix.tag }}.json
       - name: Embedded soak
+        if: success() || failure()
         run: |
           case "$MINUTES" in ''|*[!0-9]*) echo "::error::soak_minutes must be a number"; exit 1 ;; esac
           every=$(( MINUTES >= 60 ? 60 : 30 ))
@@ -190,7 +195,7 @@ jobs:
         if: always()
         with:
           name: embedded-soak-${{ matrix.arch }}
-          path: gomulu-soak-*.json
+          path: gomulu-*.json
   desktop-demo:
     # faz-6/04a: the Tk desktop demo under Xvfb; each plugin of the
     # C -> Python -> Rust chain is crashed while the window runs.

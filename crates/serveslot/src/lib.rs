@@ -231,6 +231,7 @@ impl Host {
                     while !stop.load(Ordering::Relaxed) {
                         sup.tick();
                         let asked = sync_rx.try_recv().ok();
+                        let mut answer = None;
                         if asked.is_some() || Instant::now() >= next_sync {
                             next_sync = Instant::now() + SYNC_EVERY;
                             let msgs = sup.sync_installed(&dir);
@@ -240,9 +241,7 @@ impl Host {
                                     reason: format!("bus topics: {e}"),
                                 });
                             }
-                            if let Some(reply) = asked {
-                                let _ = reply.send(msgs);
-                            }
+                            answer = asked.map(|reply| (reply, msgs));
                         }
                         let now = sup.status();
                         if now != last {
@@ -254,6 +253,11 @@ impl Host {
                             }
                             *status.lock().unwrap() = now.clone();
                             last = now;
+                        }
+                        // Answer only after the status snapshot shows the
+                        // sync: install/remove read it right after.
+                        if let Some((reply, msgs)) = answer {
+                            let _ = reply.send(msgs);
                         }
                         let mut until = next_sync;
                         if let Some(t) = sup.next_wakeup(TICK) {

@@ -7,8 +7,15 @@ same way as soak.py (last third against first third after warm-up), plus
 what the application saw: both streams flowing at the end, every package
 cycle working, no plugin left after the application stops.
 
+At one package cycle a minute RSS is still warming up after hours (ring
+pages touched for the first time, allocator), so the soak only bounds the
+growth (+1 MB); leaks are judged by --churn (D-073): no kills, a package
+cycle every 20 ms (thousands of cycles, days of soak), RSS must level off:
+from the second quarter's median to the last quarter's it may grow at most
+0.05 KB per package cycle (72 KB a day at one cycle a minute).
+
   python3 scripts/embedded_soak.py [--bin target/release] [--duration 1800]
-                                   [--every 30] [--out result.json]
+                                   [--every 30] [--churn] [--out result.json]
 """
 
 import argparse
@@ -43,7 +50,7 @@ def judge(samples, warm_s, report, leftover):
     streams = report["streams"].values()
     expected_cycles = max(1, (report["seconds"] - 30) // 60 + 1)
     c = {
-        "RSS: last third median <= 1.05 x first third": rss1 <= rss0 * 1.05,
+        "RSS: last third median <= first third + 1 MB": rss1 <= rss0 + 1024,
         "fds do not grow": mx(last, "fds") <= mx(first, "fds"),
         "threads do not grow": mx(last, "threads") <= mx(first, "threads"),
         # Restarts jitter the count by one (see soak.py).
@@ -68,6 +75,43 @@ def judge(samples, warm_s, report, leftover):
     return c, summary
 
 
+CHURN_MIN_CYCLES = 5000
+CHURN_KB_PER_CYCLE = 0.05
+
+
+def judge_churn(samples, report, leftover):
+    """Package churn: RSS levels off (second against last quarter)."""
+    if len(samples) < 8 or report is None:
+        return {"enough samples and a final report": False}, {}
+    q = len(samples) // 4
+    second, last = samples[q:2 * q], samples[-q:]
+
+    def mx(rows, k):
+        return max(r[k] for r in rows)
+
+    rss0, rss1 = statistics.median(r["rss_kb"] for r in second), statistics.median(r["rss_kb"] for r in last)
+    span_s = statistics.mean(r["t"] for r in last) - statistics.mean(r["t"] for r in second)
+    cycles = report["package_cycles"] * span_s / max(1, report["seconds"])
+    allowed = CHURN_KB_PER_CYCLE * cycles
+    c = {
+        f"at least {CHURN_MIN_CYCLES} package cycles": report["package_cycles"] >= CHURN_MIN_CYCLES,
+        "every package install/use/remove cycle worked": not report["package_errors"],
+        f"RSS levels off: second to last quarter <= {CHURN_KB_PER_CYCLE} KB per package cycle": rss1 - rss0 <= allowed,
+        "fds do not grow": mx(last, "fds") <= mx(second, "fds"),
+        "threads do not grow": mx(last, "threads") <= mx(second, "threads"),
+        "/dev/shm entries do not grow": mx(last, "shm") <= mx(second, "shm"),
+        "both streams flowing at the end (last record < 2 s ago)":
+            all(s["last_s_ago"] < 2 for s in report["streams"].values()),
+        "no plugin left failed": not report["failed"],
+        "no plugin process left after the application exits": not leftover,
+    }
+    summary = {"rss_kb_second_quarter_median": rss0, "rss_kb_last_quarter_median": rss1,
+               "rss_kb_first": samples[0]["rss_kb"], "rss_kb_max": mx(samples, "rss_kb"),
+               "package_cycles": report["package_cycles"], "cycles_between_quarters": round(cycles),
+               "rss_kb_allowed_growth": round(allowed)}
+    return c, summary
+
+
 def leftovers(work):
     """Processes still running a binary from the work folder or the relay."""
     out = []
@@ -86,8 +130,12 @@ def main():
     ap.add_argument("--bin")
     ap.add_argument("--duration", type=int, default=1800)
     ap.add_argument("--every", type=int, default=30)
+    ap.add_argument("--churn", action="store_true", help="leak check: package cycle every 20 ms, no kills")
     ap.add_argument("--out")
     a = ap.parse_args()
+    env = dict(os.environ)
+    if a.churn:
+        env.update(SERVESLOT_SOAK_KILL_MS="0", SERVESLOT_SOAK_PACKAGE_MS="20")
     if a.bin:
         bins = Path(a.bin)
     else:
@@ -98,7 +146,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="serveslot-esoak-") as work:
         errf = open(Path(work) / "app.err", "w+")
         app = subprocess.Popen([str(bins / "serveslot-demo-soak"), work, str(a.duration)],
-                               stdout=subprocess.PIPE, stderr=errf, text=True)
+                               stdout=subprocess.PIPE, stderr=errf, text=True, env=env)
         ready = app.stdout.readline()
         if not ready.startswith("{\"ready\""):
             app.kill()
@@ -130,23 +178,29 @@ def main():
                 report = json.loads(line)
         time.sleep(1)
         left = leftovers(work)
-        checks, summary = judge(samples, warm_s, report, left)
+        if a.churn:
+            checks, summary = judge_churn(samples, report, left)
+        else:
+            checks, summary = judge(samples, warm_s, report, left)
         checks["application exited 0"] = app.returncode == 0
     passed = all(checks.values())
     cpu = next((l.split(":", 1)[1].strip() for l in Path("/proc/cpuinfo").read_text().splitlines()
                 if l.lower().startswith(("model name", "cpu model"))), None)
-    res = {"check": "embedded-soak", "date": datetime.date.today().isoformat(), "passed": passed,
+    load = {"streams": 2, "records_per_s_per_stream": 1000, "record_bytes": 64, "kill_every_s": 15,
+            "package_cycle_every_s": 60, "self_crash_after_records": 30000}
+    if a.churn:
+        load.update(kill_every_s=None, package_cycle_every_s=0.02)
+    res = {"check": "embedded-churn" if a.churn else "embedded-soak", "date": datetime.date.today().isoformat(), "passed": passed,
            "duration_s": a.duration, "every_s": a.every, "warm_up_s": warm_s, "user": os.getuid(),
            "machine": {"arch": platform.machine(), "kernel": platform.release(), "cpu": cpu, "cpus": os.cpu_count()},
-           "load": {"streams": 2, "records_per_s_per_stream": 1000, "record_bytes": 64, "kill_every_s": 15,
-                    "package_cycle_every_s": 60, "self_crash_after_records": 30000},
+           "load": load,
            "checks": checks, "summary": summary, "report": report, "leftover_processes": left,
            "samples": samples, "stderr_tail": err[-2000:]}
     for k, v in checks.items():
         print(f"  {'ok  ' if v else 'FAIL'}  {k}")
     if a.out:
         Path(a.out).write_text(json.dumps(res, indent=1) + "\n")
-    print(f"embedded soak: {'PASS' if passed else 'FAIL'} ({sum(checks.values())}/{len(checks)})")
+    print(f"embedded {'churn' if a.churn else 'soak'}: {'PASS' if passed else 'FAIL'} ({sum(checks.values())}/{len(checks)})")
     sys.exit(0 if passed else 1)
 
 

@@ -8,8 +8,10 @@ Criteria (docs/steps/faz-6/06-faz6-kapisi.md):
      (scripts/user_session_check.py, linux.yml `user-session`);
   2. hostile plugins without root: every check of the user-mode suite
      (scripts/hostile_check.py --user, linux.yml `user-session`);
-  3. embedded soak: at least 30 minutes, every criterion met
-     (scripts/embedded_soak.py, linux.yml `embedded-soak`);
+  3. embedded soak: at least 30 minutes, every criterion met, and the
+     package churn leak check (thousands of install/remove cycles, RSS
+     levels off; D-073) (scripts/embedded_soak.py [--churn], linux.yml
+     `embedded-soak`);
   4. desktop demo: the Tk window stays up while each plugin of the
      C -> Python -> Rust chain crashes, headless (scripts/
      desktop_demo_check.py, linux.yml `desktop-demo`);
@@ -20,7 +22,7 @@ Criteria (docs/steps/faz-6/06-faz6-kapisi.md):
 
 Evidence files in --evidence (CI artifact names):
   kullanici-oturumu-{x86,arm64}.json, guvenlik-kullanici-{x86,arm64}.json,
-  gomulu-soak-{x86,arm64}.json, masaustu-{x86,arm64}.json,
+  gomulu-soak-{x86,arm64}.json, gomulu-churn-{x86,arm64}.json, masaustu-{x86,arm64}.json,
   bosta-{kullanici,sistem,gomulu}-{x86,arm64}.json, and the phase 5 set
   (upgrade-, soak-, guvenlik-, gate-faz4-{x86,arm64}.json, fuzz.json).
 
@@ -60,6 +62,15 @@ def judge_embedded_soak(d):
     r, s = d.get("report") or {}, d.get("summary", {})
     return bad, (f"{d.get('duration_s')} s, {r.get('kills')} kills, {r.get('package_cycles')} package cycles, "
                  f"RSS {s.get('rss_kb_first_third_median')} -> {s.get('rss_kb_last_third_median')} KB")
+
+
+def judge_churn(d):
+    bad = passed_checks(d)
+    if d.get("check") != "embedded-churn":
+        bad.append(f"check is {d.get('check')!r}, not 'embedded-churn'")
+    s = d.get("summary", {})
+    return bad, (f"churn {s.get('package_cycles')} cycles, RSS {s.get('rss_kb_second_quarter_median')} -> "
+                 f"{s.get('rss_kb_last_quarter_median')} KB (allowed +{s.get('rss_kb_allowed_growth')})")
 
 
 def judge_desktop(d):
@@ -113,7 +124,9 @@ def main():
 
     record("1 serveslotd in a user session", *per_arch(ev, "kullanici-oturumu", judge_session))
     record("2 hostile plugins without root", *per_arch(ev, "guvenlik-kullanici", judge_hostile))
-    record("3 embedded soak", *per_arch(ev, "gomulu-soak", judge_embedded_soak))
+    soak_bad, soak_note = per_arch(ev, "gomulu-soak", judge_embedded_soak)
+    churn_bad, churn_note = per_arch(ev, "gomulu-churn", judge_churn)
+    record("3 embedded soak", soak_bad + churn_bad, f"{soak_note} | {churn_note}")
     record("4 desktop demo survives plugin crashes", *per_arch(ev, "masaustu", judge_desktop))
     record("5 idle cost within budget", *idle(ev))
     record("6 phase 5 gate still passes", *gate5(ev, a.skip_tests))
