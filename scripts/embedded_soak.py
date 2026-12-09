@@ -15,7 +15,7 @@ from the second quarter's median to the last quarter's it may grow at most
 0.05 KB per package cycle (72 KB a day at one cycle a minute).
 
   python3 scripts/embedded_soak.py [--bin target/release] [--duration 1800]
-                                   [--every 30] [--churn] [--out result.json]
+                                   [--every 29] [--churn] [--out result.json]
 """
 
 import argparse
@@ -140,7 +140,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--bin")
     ap.add_argument("--duration", type=int, default=1800)
-    ap.add_argument("--every", type=int, default=30)
+    # Not a multiple of the 15 s kill period: samples would all fall on a
+    # kill (one plugin restarting) for minutes and skew every third.
+    ap.add_argument("--every", type=int, default=29)
     ap.add_argument("--churn", action="store_true", help="leak check: package cycle every 20 ms, no kills")
     ap.add_argument("--out")
     a = ap.parse_args()

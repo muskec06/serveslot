@@ -188,7 +188,8 @@ jobs:
         if: success() || failure()
         run: |
           case "$MINUTES" in ''|*[!0-9]*) echo "::error::soak_minutes must be a number"; exit 1 ;; esac
-          every=$(( MINUTES >= 60 ? 60 : 30 ))
+          # Not multiples of the 15 s kill period (samples would sit on kills).
+          every=$(( MINUTES >= 60 ? 59 : 29 ))
           python3 scripts/embedded_soak.py --bin target/release --duration $(( MINUTES * 60 )) --every $every \
             --out gomulu-soak-${{ matrix.tag }}.json
       - uses: actions/upload-artifact@v4
