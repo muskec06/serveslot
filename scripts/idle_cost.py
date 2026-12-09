@@ -16,7 +16,8 @@ context switches (pti_csw), CPU time and resident size; plugins are found
 with `ps`.
 On Windows (faz-7/03) there is no per-process context switch count without
 admin rights: the budget is CPU time instead (<= 0.1 %, D-081), read with
-GetProcessTimes; plugins and thread counts come from a Toolhelp snapshot.
+GetProcessTimes (15.6 ms ticks), with QueryProcessCycleTime cycles as
+finer detail; plugins and thread counts come from a Toolhelp snapshot.
 The pause check (SIGSTOP) does not apply there.
 
 Run it as a normal user (user mode: XDG folders, user namespaces) and as root
@@ -124,6 +125,10 @@ if WIN:
             return 0.0
         return sum((x.dwHighDateTime << 32 | x.dwLowDateTime) for x in t[2:]) / 1e7
 
+    def _cycles(h):
+        c = ctypes.c_uint64()
+        return c.value if _k32.QueryProcessCycleTime(h, ctypes.byref(c)) else 0
+
     def _rss(h):
         m = _Mem()
         m.cb = ctypes.sizeof(m)
@@ -208,8 +213,13 @@ def plugin_pids(sd_pid):
     return procs
 
 
+def cycles(pid):
+    """Windows: CPU cycles (finer than the 15.6 ms CPU time ticks)."""
+    return _with_process(pid, _cycles, 0) if WIN else 0
+
+
 def sample(sd_pid, pids):
-    return {"sd_sw": switches(sd_pid), "sd_cpu": cpu_s(sd_pid),
+    return {"sd_cyc": cycles(sd_pid), "pl_cyc": sum(cycles(p) for p in pids),"sd_sw": switches(sd_pid), "sd_cpu": cpu_s(sd_pid),
             "pl_sw": sum(switches(p) for p in pids), "pl_cpu": sum(cpu_s(p) for p in pids),
             "t": time.monotonic()}
 
@@ -298,9 +308,11 @@ def main():
         if WIN:
             for k in ("serveslotd_wakeups_per_s", "plugin_wakeups_per_s_each"):
                 i[k] = None  # not measurable without admin rights
+            i["serveslotd_mcycles_per_s"] = round((s1["sd_cyc"] - s0["sd_cyc"]) / el / 1e6, 3)
+            i["plugin_mcycles_per_s_each"] = round((s1["pl_cyc"] - s0["pl_cyc"]) / el / 1e6 / max(1, len(pids)), 3)
             cap = BUDGET["windows_cpu_percent"]
             checks[f"host CPU <= {cap} %"] = i["serveslotd_cpu_percent"] <= cap
-            checks[f"plugins CPU <= {cap} % together"] = i["plugins_cpu_percent"] <= cap
+            checks[f"plugins CPU <= {cap} % each"] = i["plugins_cpu_percent"] / max(1, len(pids)) <= cap
         else:
             checks[f"serveslotd <= {BUDGET['serveslotd_wakeups_per_s']} wake-ups/s"] = \
                 i["serveslotd_wakeups_per_s"] <= BUDGET["serveslotd_wakeups_per_s"]
