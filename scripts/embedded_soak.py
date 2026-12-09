@@ -46,13 +46,18 @@ def judge(samples, warm_s, report, leftover):
     def mx(rows, k):
         return max(r[k] for r in rows)
 
+    def mn(rows, k):
+        return min(r[k] for r in rows)
+
     rss0, rss1 = statistics.median(r["rss_kb"] for r in first), statistics.median(r["rss_kb"] for r in last)
     streams = report["streams"].values()
     expected_cycles = max(1, (report["seconds"] - 30) // 60 + 1)
     c = {
         "RSS: last third median <= first third + 1 MB": rss1 <= rss0 + 1024,
-        "fds do not grow": mx(last, "fds") <= mx(first, "fds"),
-        "threads do not grow": mx(last, "threads") <= mx(first, "threads"),
+        # Floors: a package cycle adds a plugin (threads, fds) for a moment,
+        # so a peak depends on when the sample falls; a leak lifts the floor.
+        "fds do not grow (floor)": mn(last, "fds") <= mn(first, "fds") + 2,
+        "threads do not grow (floor)": mn(last, "threads") <= mn(first, "threads"),
         # Restarts jitter the count by one (see soak.py).
         "plugin processes do not grow": statistics.median(r["procs"] for r in last) <= mx(first, "procs") + 1,
         "/dev/shm entries do not grow": mx(last, "shm") <= mx(first, "shm"),

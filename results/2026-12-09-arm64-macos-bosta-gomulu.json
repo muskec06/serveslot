@@ -1,0 +1,79 @@
+{
+ "check": "idle-cost",
+ "date": "2026-12-09",
+ "passed": true,
+ "mode": "embedded, user",
+ "budget": {
+  "serveslotd_wakeups_per_s": 2.0,
+  "plugin_wakeups_per_s": 0.5,
+  "serveslotd_rss_kb": 5120
+ },
+ "machine": {
+  "arch": "arm64",
+  "kernel": "24.6.0",
+  "cpu": "Apple M1 (Virtual)",
+  "cpus": 3
+ },
+ "checks": {
+  "all plugins running": true,
+  "serveslotd <= 2.0 wake-ups/s": true,
+  "plugins <= 0.5 wake-ups/s each": true,
+  "no restart after a 20 s pause": true,
+  "status answers after the pause": true,
+  "stops within 10 s": true
+ },
+ "idle": {
+  "seconds": 60.1,
+  "plugins": 10,
+  "serveslotd_wakeups_per_s": 1.18,
+  "plugin_wakeups_per_s_each": 0.0,
+  "serveslotd_cpu_percent": 0.075,
+  "plugins_cpu_percent": 0.0,
+  "serveslotd_rss_kb": [
+   16688,
+   16688
+  ],
+  "serveslotd_threads": 22,
+  "plugins_rss_kb": 13504
+ },
+ "pause": {
+  "seconds": 20,
+  "restarts_before": {
+   "5650": 0,
+   "5651": 0,
+   "5652": 0,
+   "5653": 0,
+   "5654": 0,
+   "5655": 0,
+   "5656": 0,
+   "5657": 0,
+   "5658": 0,
+   "5659": 0
+  },
+  "restarts_after": {
+   "5650": 0,
+   "5651": 0,
+   "5652": 0,
+   "5653": 0,
+   "5654": 0,
+   "5655": 0,
+   "5656": 0,
+   "5657": 0,
+   "5658": 0,
+   "5659": 0
+  },
+  "same_pids": true
+ },
+ "stop_s": 0.006,
+ "serveslotd_log_tail": "ready\n",
+ "source": {
+  "ci_run": 48372649961,
+  "commit": "c564459",
+  "workflow": "macos.yml"
+ },
+ "exit_wakeup_test": {
+  "test": "idle_host_notices_a_plugin_exit_at_once",
+  "worst_of_3_ms": 0.596,
+  "limit_ms": 400
+ }
+}
