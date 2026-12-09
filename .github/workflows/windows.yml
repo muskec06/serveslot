@@ -47,6 +47,12 @@ jobs:
           cargo build -p serveslotd -p serveslot-stage
           python scripts/windows_service_check.py --bin target/debug/serveslotd.exe \
             --stage target/debug/serveslot-stage.exe --out windows-service.json
+      - name: Idle cost (embedded host, faz-7/03)
+        if: always()
+        shell: bash
+        run: |
+          cargo build --release -p serveslot
+          python scripts/idle_cost.py --embedded --bin target/release --seconds 60 --out bosta-gomulu-x86-windows.json
       - name: IPC comparison (faz-3/07a; default and 4 MiB buffers, D-031)
         if: ${{ always() && !inputs.quick }}
         shell: bash
@@ -112,6 +118,7 @@ jobs:
           path: |
             windows-build.json
             windows-service.json
+            bosta-gomulu-x86-windows.json
             win-ipc.json
             win-ipc-buf.json
             win-fanout.json

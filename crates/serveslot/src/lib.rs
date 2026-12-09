@@ -63,7 +63,7 @@ pub enum Event {
 /// Supervisor poll interval on the host thread.
 const TICK: Duration = Duration::from_millis(5);
 /// Longest sleep of the host thread when nothing is pending: plugin exits
-/// and requests wake it at once (Linux, macOS; Windows polls every TICK).
+/// and requests wake it at once (pidfd, kqueue or process handles).
 const IDLE_MAX: Duration = Duration::from_secs(1);
 /// How often the host looks at the slots folder by itself (packages put
 /// there by other means, probation of new versions).

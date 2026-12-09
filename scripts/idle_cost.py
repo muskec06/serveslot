@@ -14,6 +14,10 @@ and checks that nothing is restarted afterwards and the status socket answers.
 On macOS (faz-7/02) the same numbers come from proc_pidinfo(PROC_PIDTASKINFO):
 context switches (pti_csw), CPU time and resident size; plugins are found
 with `ps`.
+On Windows (faz-7/03) there is no per-process context switch count without
+admin rights: the budget is CPU time instead (<= 0.1 %, D-081), read with
+GetProcessTimes; plugins and thread counts come from a Toolhelp snapshot.
+The pause check (SIGSTOP) does not apply there.
 
 Run it as a normal user (user mode: XDG folders, user namespaces) and as root
 (system mode: plugins as nobody, cgroups). Budgets (D-071): serveslotd at most
@@ -39,8 +43,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from soak import descendants  # noqa: E402
 
 PLUGINS = 10
-TICK = os.sysconf("SC_CLK_TCK")
-BUDGET = {"serveslotd_wakeups_per_s": 2.0, "plugin_wakeups_per_s": 0.5, "serveslotd_rss_kb": 5 * 1024}
+WIN = sys.platform == "win32"
+TICK = 100 if WIN else os.sysconf("SC_CLK_TCK")
+BUDGET = {"serveslotd_wakeups_per_s": 2.0, "plugin_wakeups_per_s": 0.5, "serveslotd_rss_kb": 5 * 1024,
+          "windows_cpu_percent": 0.1}
 
 
 MAC = sys.platform == "darwin"
@@ -70,7 +76,64 @@ if MAC:
         return ti if n == ctypes.sizeof(ti) else None
 
 
+if WIN:
+    import ctypes
+    from ctypes import wintypes
+
+    _k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _k32.OpenProcess.restype = wintypes.HANDLE
+    _k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+
+    class _Entry(ctypes.Structure):
+        _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD), ("th32ProcessID", wintypes.DWORD),
+                    ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", wintypes.DWORD),
+                    ("cntThreads", wintypes.DWORD), ("th32ParentProcessID", wintypes.DWORD),
+                    ("pcPriClassBase", ctypes.c_long), ("dwFlags", wintypes.DWORD),
+                    ("szExeFile", ctypes.c_wchar * 260)]
+
+    class _Mem(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD)] + \
+                   [(n, ctypes.c_size_t) for n in ("PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage",
+                                                   "QuotaPagedPoolUsage", "QuotaPeakNonPagedPoolUsage",
+                                                   "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage")]
+
+    def _procs():
+        """{pid: (parent, threads)} from a Toolhelp snapshot."""
+        snap = _k32.CreateToolhelp32Snapshot(2, 0)  # TH32CS_SNAPPROCESS
+        out, e = {}, _Entry()
+        e.dwSize = ctypes.sizeof(e)
+        ok = _k32.Process32FirstW(snap, ctypes.byref(e))
+        while ok:
+            out[e.th32ProcessID] = (e.th32ParentProcessID, e.cntThreads, e.szExeFile)
+            ok = _k32.Process32NextW(snap, ctypes.byref(e))
+        _k32.CloseHandle(snap)
+        return out
+
+    def _with_process(pid, f, default):
+        h = _k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return default
+        try:
+            return f(h)
+        finally:
+            _k32.CloseHandle(h)
+
+    def _cpu(h):
+        t = [wintypes.FILETIME() for _ in range(4)]
+        if not _k32.GetProcessTimes(h, *[ctypes.byref(x) for x in t]):
+            return 0.0
+        return sum((x.dwHighDateTime << 32 | x.dwLowDateTime) for x in t[2:]) / 1e7
+
+    def _rss(h):
+        m = _Mem()
+        m.cb = ctypes.sizeof(m)
+        ok = ctypes.WinDLL("psapi").GetProcessMemoryInfo(h, ctypes.byref(m), m.cb)
+        return m.WorkingSetSize // 1024 if ok else 0
+
+
 def switches(pid):
+    if WIN:  # not readable without admin rights: see the CPU budget
+        return 0
     if MAC:
         t = _task(pid)
         return t.csw if t else 0
@@ -86,6 +149,8 @@ def switches(pid):
 
 
 def cpu_s(pid):
+    if WIN:
+        return _with_process(pid, _cpu, 0.0)
     if MAC:  # mach absolute time units
         t = _task(pid)
         return (t.total_user + t.total_system) * _tb.numer / _tb.denom / 1e9 if t else 0.0
@@ -98,6 +163,8 @@ def cpu_s(pid):
 
 
 def rss_kb(pid):
+    if WIN:
+        return _with_process(pid, _rss, 0)
     if MAC:
         t = _task(pid)
         return t.resident_size // 1024 if t else 0
@@ -111,6 +178,8 @@ def rss_kb(pid):
 
 
 def threads(pid):
+    if WIN:
+        return _procs().get(pid, (0, 0, ""))[1]
     if MAC:
         t = _task(pid)
         return t.threadnum if t else 0
@@ -119,9 +188,13 @@ def threads(pid):
 
 def plugin_pids(sd_pid):
     """Plugin processes under serveslotd (not its own threads)."""
-    if MAC:
+    if MAC or WIN:
         kids = {}
-        for line in subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True).stdout.split("\n"):
+        if WIN:
+            for c, (par, _, name) in _procs().items():
+                if name.lower() != "conhost.exe":  # console hosts are not plugins
+                    kids.setdefault(par, []).append(c)
+        for line in [] if WIN else subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True).stdout.split("\n"):
             if line.split():
                 c, par = map(int, line.split())
                 kids.setdefault(par, []).append(c)
@@ -160,15 +233,16 @@ def main():
         subprocess.run(["cargo", "build", "-q", "--release", "--locked", "-p", "serveslotd", "-p", "serveslot",
                         "--bins"], cwd=ROOT, check=True)
     b = Path(a.bin or ROOT / "target/release").resolve()
-    sd, relay = str(b / "serveslotd"), b / "serveslot-demo-relay"
-    root = os.geteuid() == 0
+    exe = ".exe" if WIN else ""
+    sd, relay = str(b / f"serveslotd{exe}"), b / f"serveslot-demo-relay{exe}"
+    root = not WIN and os.geteuid() == 0
     d = Path(tempfile.mkdtemp(prefix="serveslot-idle-"))
     os.chmod(d, 0o755)
     slots, state = d / "slots", d / "state"
     # Plugins run as nobody in system mode: the binary must be reachable
     # (a home folder often is not).
-    shutil.copy2(relay, d / "serveslot-demo-relay")
-    relay = d / "serveslot-demo-relay"
+    shutil.copy2(relay, d / relay.name)
+    relay = d / relay.name
     for i in range(PLUGINS):
         (slots / f"idle{i}").mkdir(parents=True)
         (slots / f"idle{i}" / "slot.toml").write_text(
@@ -181,7 +255,7 @@ def main():
         # The application: starts the host and sleeps; its own thread
         # count and wake-ups are what an idle desktop app would cost.
         app = (f"import sys, time; sys.path.insert(0, {str(ROOT / 'examples/desktop')!r}); import chain; "
-               f"h = chain.Serveslot({str(b / ('libserveslot.dylib' if MAC else 'libserveslot.so'))!r}, {str(slots)!r}, {str(state)!r}); "
+               f"h = chain.Serveslot({str(b / ('serveslot.dll' if WIN else 'libserveslot.dylib' if MAC else 'libserveslot.so'))!r}, {str(slots)!r}, {str(state)!r}); "
                "print('ready', flush=True); time.sleep(10**6)")
         p = subprocess.Popen([sys.executable, "-c", app], stdout=log, stderr=log)
     else:
@@ -221,28 +295,24 @@ def main():
             "plugins_rss_kb": sum(rss_kb(x) for x in pids),
         }
         i = res["idle"]
-        checks[f"serveslotd <= {BUDGET['serveslotd_wakeups_per_s']} wake-ups/s"] = \
-            i["serveslotd_wakeups_per_s"] <= BUDGET["serveslotd_wakeups_per_s"]
-        checks[f"plugins <= {BUDGET['plugin_wakeups_per_s']} wake-ups/s each"] = \
-            i["plugin_wakeups_per_s_each"] <= BUDGET["plugin_wakeups_per_s"]
+        if WIN:
+            for k in ("serveslotd_wakeups_per_s", "plugin_wakeups_per_s_each"):
+                i[k] = None  # not measurable without admin rights
+            cap = BUDGET["windows_cpu_percent"]
+            checks[f"host CPU <= {cap} %"] = i["serveslotd_cpu_percent"] <= cap
+            checks[f"plugins CPU <= {cap} % together"] = i["plugins_cpu_percent"] <= cap
+        else:
+            checks[f"serveslotd <= {BUDGET['serveslotd_wakeups_per_s']} wake-ups/s"] = \
+                i["serveslotd_wakeups_per_s"] <= BUDGET["serveslotd_wakeups_per_s"]
+            checks[f"plugins <= {BUDGET['plugin_wakeups_per_s']} wake-ups/s each"] = \
+                i["plugin_wakeups_per_s_each"] <= BUDGET["plugin_wakeups_per_s"]
         if not a.embedded:  # embedded: the process is the application (here a Python interpreter)
             checks["serveslotd RSS <= 5 MB"] = max(i["serveslotd_rss_kb"]) <= BUDGET["serveslotd_rss_kb"]
 
-        # Suspend: serveslotd and the plugins stop, the clock goes on.
-        before = {x["name"]: x["restarts"] for x in status(sd, state)["plugins"]}
-        for x in [p.pid] + pids:
-            os.kill(x, signal.SIGSTOP)
-        time.sleep(a.pause)
-        for x in pids + [p.pid]:
-            os.kill(x, signal.SIGCONT)
-        time.sleep(3)
-        after_snap = status(sd, state)
-        after = {x["name"]: x["restarts"] for x in after_snap["plugins"]} if after_snap else {}
-        res["pause"] = {"seconds": a.pause, "restarts_before": before, "restarts_after": after,
-                        "same_pids": plugin_pids(p.pid) == pids}
-        checks[f"no restart after a {a.pause} s pause"] = bool(after) and after == before \
-            and res["pause"]["same_pids"]
-        checks["status answers after the pause"] = after_snap is not None
+        # Suspend: serveslotd and the plugins stop, the clock goes on
+        # (no SIGSTOP on Windows).
+        if not WIN:
+            pause(a, p, pids, sd, state, status, checks, res)
         t = time.monotonic()
         p.terminate()
         p.wait(20)
@@ -251,7 +321,30 @@ def main():
     finally:
         if p.poll() is None:
             p.kill()
-    if MAC:
+    _report(a, d, root, checks, res)
+
+
+def pause(a, p, pids, sd, state, status, checks, res):
+    before = {x["name"]: x["restarts"] for x in status(sd, state)["plugins"]}
+    for x in [p.pid] + pids:
+        os.kill(x, signal.SIGSTOP)
+    time.sleep(a.pause)
+    for x in pids + [p.pid]:
+        os.kill(x, signal.SIGCONT)
+    time.sleep(3)
+    after_snap = status(sd, state)
+    after = {x["name"]: x["restarts"] for x in after_snap["plugins"]} if after_snap else {}
+    res["pause"] = {"seconds": a.pause, "restarts_before": before, "restarts_after": after,
+                    "same_pids": plugin_pids(p.pid) == pids}
+    checks[f"no restart after a {a.pause} s pause"] = bool(after) and after == before \
+        and res["pause"]["same_pids"]
+    checks["status answers after the pause"] = after_snap is not None
+
+
+def _report(a, d, root, checks, res):
+    if WIN:
+        cpu = platform.processor() or None
+    elif MAC:
         cpu = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True,
                              text=True).stdout.strip() or None
     else:

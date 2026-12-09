@@ -456,15 +456,15 @@ fn quote(arg: &OsStr, out: &mut Vec<u16>) {
         }
         if c == u16::from(b'"') {
             // Backslashes before a quote are doubled, plus one for the quote.
-            out.extend(std::iter::repeat(u16::from(b'\\')).take(backslashes * 2 + 1));
+            out.extend(std::iter::repeat_n(u16::from(b'\\'), backslashes * 2 + 1));
         } else {
-            out.extend(std::iter::repeat(u16::from(b'\\')).take(backslashes));
+            out.extend(std::iter::repeat_n(u16::from(b'\\'), backslashes));
         }
         backslashes = 0;
         out.push(c);
     }
     // Backslashes before the closing quote are doubled.
-    out.extend(std::iter::repeat(u16::from(b'\\')).take(backslashes * 2));
+    out.extend(std::iter::repeat_n(u16::from(b'\\'), backslashes * 2));
     out.push(u16::from(b'"'));
 }
 
@@ -553,17 +553,71 @@ impl UserNs {
     }
 }
 
-/// Polling fallback: exits are noticed at the next `fallback` tick.
-pub struct Waker;
+/// Sleeps of the embedded host thread that end early on a plugin exit
+/// (a process handle per plugin) or a request (an auto-reset event), with
+/// `WaitForMultipleObjects` (faz-7/02 on macOS, faz-7/03 here).
+pub struct Waker {
+    event: OwnedHandle,
+}
+
+// SAFETY: an event handle may be signalled and waited on from any thread.
+unsafe impl Send for Waker {}
+unsafe impl Sync for Waker {}
+
+/// Handles one `WaitForMultipleObjects` call can take (the event is one).
+const WAIT_MAX: usize = 64;
 
 impl Waker {
-    pub fn new() -> std::io::Result<Self> {
-        Ok(Self)
+    pub fn new() -> io::Result<Self> {
+        use windows_sys::Win32::System::Threading::CreateEventW;
+        // SAFETY: auto-reset, initially unsignalled, unnamed event; a
+        // non-null result is a handle we own.
+        let h = unsafe { CreateEventW(std::ptr::null(), 0, 0, std::ptr::null()) };
+        if h.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: `h` was just created and is owned by nobody else.
+        Ok(Self {
+            event: unsafe { OwnedHandle::from_raw_handle(h as _) },
+        })
     }
 
-    pub fn wake(&self) {}
+    /// Ends the current or next [`wait`](Self::wait) early.
+    pub fn wake(&self) {
+        use windows_sys::Win32::System::Threading::SetEvent;
+        // SAFETY: the event handle is open for the life of `self`.
+        unsafe { SetEvent(self.event.as_raw_handle() as HANDLE) };
+    }
 
-    pub fn wait(&self, _pids: &[u32], timeout: std::time::Duration, fallback: std::time::Duration) {
-        std::thread::sleep(timeout.min(fallback));
+    /// Waits up to `timeout` for an exit of one of `pids` or a wake-up. A
+    /// pid that cannot be opened, or more plugins than one wait can take,
+    /// shortens the wait to `fallback`, so no exit is slept past. The
+    /// supervisor keeps each child's handle open, so a pid is not reused
+    /// while it is still listed here.
+    pub fn wait(&self, pids: &[u32], timeout: Duration, fallback: Duration) {
+        use windows_sys::Win32::System::Threading::{
+            OpenProcess, WaitForMultipleObjects, PROCESS_SYNCHRONIZE,
+        };
+        let mut timeout = timeout;
+        let mut procs: Vec<OwnedHandle> = Vec::with_capacity(pids.len().min(WAIT_MAX - 1));
+        for &pid in pids {
+            if procs.len() == WAIT_MAX - 1 {
+                timeout = timeout.min(fallback);
+                break;
+            }
+            // SAFETY: plain call; a non-null result is a handle we own.
+            let h = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, 0, pid) };
+            if h.is_null() {
+                timeout = timeout.min(fallback);
+            } else {
+                // SAFETY: `h` was just opened and is owned by nobody else.
+                procs.push(unsafe { OwnedHandle::from_raw_handle(h as _) });
+            }
+        }
+        let mut handles: Vec<HANDLE> = vec![self.event.as_raw_handle() as HANDLE];
+        handles.extend(procs.iter().map(|h| h.as_raw_handle() as HANDLE));
+        let ms = u32::try_from(timeout.as_millis()).unwrap_or(u32::MAX - 1);
+        // SAFETY: every handle stays open until after the call returns.
+        unsafe { WaitForMultipleObjects(handles.len() as u32, handles.as_ptr(), 0, ms) };
     }
 }
