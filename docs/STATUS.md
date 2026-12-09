@@ -28,7 +28,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | --- | --- | --- |
 | [01a-kayipsiz-gomulu-host](steps/faz-7/01a-kayipsiz-gomulu-host.md) | tamam | (1bb9458) |
 | [01b-sdk-kayipsiz](steps/faz-7/01b-sdk-kayipsiz.md) | tamam | (ac81ed9) |
-| [01c-kayipsiz-kiyas](steps/faz-7/01c-kayipsiz-kiyas.md) | tamam | (bu commit) |
+| [01c-kayipsiz-kiyas](steps/faz-7/01c-kayipsiz-kiyas.md) | tamam | (5ce7356) |
 | [02-macos-gomulu-uyandirici](steps/faz-7/02-macos-gomulu-uyandirici.md) | bekliyor | |
 | [03-windows-gomulu-uyandirici](steps/faz-7/03-windows-gomulu-uyandirici.md) | bekliyor | |
 | [04-faz7-kapisi](steps/faz-7/04-faz7-kapisi.md) | bekliyor | |
@@ -42,7 +42,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-7/01c-kayipsiz-kiyas — tamam (bu commit)
+### faz-7/01c-kayipsiz-kiyas — tamam (5ce7356)
 - Ne var: examples/desktop/chain.py (`write_slots(lossless=)`, `Serveslot(lossless=)` → `serveslot_start_lossless`); scripts/desktop_bench.py üçüncü yol `shared_memory_lossless` (sürücü 100 ms dilimlerle bekler); Python SDK `Topic.send_parts`; posterize iki yolda tek okuma/çeviri/yazma; README "Desktop demo"
 - Çalıştır: `python3 scripts/desktop_bench.py --seconds 15`
 - Ölçüm: 1080p@1000 istek, lossless/soket verimi arm64 736,8/694,1 (1,06×), x86 EPYC 9V74 653,8/636,2 (1,03×), EPYC 7763 471,4/546,5 (0,86×); lossless kayıp 0, kare başı CPU 3,0–4,2 ms (soket 4,2–4,8); lossy 4000–8600 kayıp; aşırı yükte lossless medyan gecikme 26–37 ms (soket 5–6); CI run 48364190631 (+x86 yeniden koşu); results/2026-12-09-*-masaustu-kiyas-kayipsiz*.json
