@@ -34,6 +34,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [04-faz7-kapisi](steps/faz-7/04-faz7-kapisi.md) | bekliyor | |
 
 ## Kullanıcıdan beklenen
+- Faz 7 kapısından sonra önerilen faz: güvenlik denetimi ve sertleştirme ([taslak](plans/faz-8-guvenlik-taslak.md), D-080).
 - Kararlar devredildi (2026-12-04). Repo public, lisans çift: AGPL-3.0-only + ticari (D-047); ticari sözleşme metni, CLA ve marka tescili kullanıcıda.
 
 ## Denenip alınmayanlar (en fazla 5 satır; eskiler history'ye)
