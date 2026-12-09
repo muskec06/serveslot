@@ -4,7 +4,7 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** kullanıcı kararı (Faz 6 kapısı geçti; devam / yön değiştir / dur). Sonraki faz tanımlanmadı.
+**Sıradaki adım:** faz-7/01 Geri basınçlı masaüstü zinciri.
 **Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-09 faz-6 faz sonu](reports/2026-12-09-faz-6-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074)
@@ -20,10 +20,16 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | 4 | Yayın hazırlığı (Linux; macOS/Windows paketleri ertelendi) | 10 | tamam |
 | 5 | Linux üretim sağlamlığı | 6 | tamam |
 | 6 | Linux masaüstü | 8 | tamam |
+| 7 | Masaüstü akışı ve gömülü kip uyandırıcıları | 4 | aktif |
 
-## Faz 6
+## Faz 7
 
-Tablo: docs/history/faz-6.md.
+| Adım | Durum | Commit |
+| --- | --- | --- |
+| [01-geri-basincli-zincir](steps/faz-7/01-geri-basincli-zincir.md) | bekliyor | |
+| [02-macos-gomulu-uyandirici](steps/faz-7/02-macos-gomulu-uyandirici.md) | bekliyor | |
+| [03-windows-gomulu-uyandirici](steps/faz-7/03-windows-gomulu-uyandirici.md) | bekliyor | |
+| [04-faz7-kapisi](steps/faz-7/04-faz7-kapisi.md) | bekliyor | |
 
 ## Kullanıcıdan beklenen
 - Kararlar devredildi (2026-12-04). Repo public, lisans çift: AGPL-3.0-only + ticari (D-047); ticari sözleşme metni, CLA ve marka tescili kullanıcıda.
