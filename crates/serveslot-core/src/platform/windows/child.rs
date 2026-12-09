@@ -552,3 +552,18 @@ impl UserNs {
         None
     }
 }
+
+/// Polling fallback: exits are noticed at the next `fallback` tick.
+pub struct Waker;
+
+impl Waker {
+    pub fn new() -> std::io::Result<Self> {
+        Ok(Self)
+    }
+
+    pub fn wake(&self) {}
+
+    pub fn wait(&self, _pids: &[u32], timeout: std::time::Duration, fallback: std::time::Duration) {
+        std::thread::sleep(timeout.min(fallback));
+    }
+}

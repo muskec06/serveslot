@@ -246,6 +246,9 @@ jobs:
       - name: Idle cost (system)
         if: always()
         run: sudo python3 scripts/idle_cost.py --bin target/release --seconds 60 --out bosta-sistem-${{ matrix.tag }}.json
+      - name: Idle cost (embedded host, user)
+        if: always()
+        run: python3 scripts/idle_cost.py --embedded --bin target/release --seconds 60 --out bosta-gomulu-${{ matrix.tag }}.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

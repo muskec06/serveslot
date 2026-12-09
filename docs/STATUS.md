@@ -48,7 +48,8 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Çalıştır: `python3 scripts/idle_cost.py` (root ile sistem kipi)
 - Ölçüm: serveslotd boşta 19,9 → 1,0 uyanma/sn (önceki sürüm, root, yerel kapsayıcı), CPU %0,017, RSS 3744–3816 KB x86 (Xeon 6975P-C), 3248–3252 KB arm64; eklenti uyanması 0; duraklatma sonrası yeniden başlatma yok; 4/4 koşu 7/7; CI run 48251206902; results/2026-12-09-{x86,arm64}-bosta-{kullanici,sistem}.json
 - Karar: D-071 (bütçeler)
-- Açık/sorun: gömülü `Host` iş parçacığı 5 ms'de bir yokluyor (kodda, ölçülmedi; ~200 uyanma/sn) → kapıda değerlendir; gerçek askıya alma (BOOTTIME) donanım ister, SIGSTOP benzetimi yapıldı
+- Ek: gömülü `Host` de pidfd + istek borusu ile bekler (`platform::child::Waker`, D-072): boşta 193,6 → 1,0 uyanma/sn, CPU %0,85 → %0,05 (root, yerel kapsayıcı); `idle_cost.py --embedded`
+- Açık/sorun: macOS/Windows gömülü kip 5 ms yoklamada; gerçek askıya alma (BOOTTIME) donanım ister, SIGSTOP benzetimi yapıldı
 
 ### faz-6/04b-masaustu-kiyas — tamam (f338a08)
 - Ne var: examples/desktop/chain.py (ortak C ABI + slot yazımı), filtrelerde `--stdio` kipi (u32 uzunluk + kayıt); scripts/desktop_bench.py (aynı sürücü/kare/hız, paylaşımlı bellek vs socketpair; 5 yapılandırma); linux.yml desktop-demo'da kıyas adımı; README "Desktop demo"

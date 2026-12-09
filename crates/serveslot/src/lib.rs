@@ -61,6 +61,9 @@ pub enum Event {
 
 /// Supervisor poll interval on the host thread.
 const TICK: Duration = Duration::from_millis(5);
+/// Longest sleep of the host thread when nothing is pending: plugin exits
+/// and requests wake it at once (Linux; elsewhere it polls every TICK).
+const IDLE_MAX: Duration = Duration::from_secs(1);
 /// How often the host looks at the slots folder by itself (packages put
 /// there by other means, probation of new versions).
 const SYNC_EVERY: Duration = Duration::from_secs(1);
@@ -119,6 +122,8 @@ pub struct Host {
     /// Asks the host thread to apply the slots folder now; the answer is
     /// what changed.
     sync: Mutex<mpsc::Sender<mpsc::Sender<Vec<String>>>>,
+    /// Ends the host thread's sleep (a request, stop).
+    waker: Arc<serveslot_core::platform::child::Waker>,
 }
 
 /// The bus topics the application can open.
@@ -202,14 +207,19 @@ impl Host {
         let stop = Arc::new(AtomicBool::new(false));
         let (tx, events) = mpsc::channel();
         let (sync_tx, sync_rx) = mpsc::channel::<mpsc::Sender<Vec<String>>>();
+        let waker = Arc::new(serveslot_core::platform::child::Waker::new()?);
         for s in &first {
             if let Some(e) = event(None, s) {
                 let _ = tx.send(e);
             }
         }
         let thread = {
-            let (stop, status, topics) =
-                (Arc::clone(&stop), Arc::clone(&status), Arc::clone(&topics));
+            let (stop, status, topics, waker) = (
+                Arc::clone(&stop),
+                Arc::clone(&status),
+                Arc::clone(&topics),
+                Arc::clone(&waker),
+            );
             let dir = slots.to_path_buf();
             std::thread::Builder::new()
                 .name("serveslot".into())
@@ -245,7 +255,21 @@ impl Host {
                             *status.lock().unwrap() = now.clone();
                             last = now;
                         }
-                        std::thread::sleep(TICK);
+                        let mut until = next_sync;
+                        if let Some(t) = sup.next_wakeup(TICK) {
+                            until = until.min(t);
+                        }
+                        let pids: Vec<u32> = last
+                            .iter()
+                            .filter_map(|s| match s.state {
+                                State::Running { pid } => Some(pid),
+                                _ => None,
+                            })
+                            .collect();
+                        let wait = until
+                            .saturating_duration_since(Instant::now())
+                            .min(IDLE_MAX);
+                        waker.wait(&pids, wait, TICK);
                     }
                     sup.shutdown();
                 })?
@@ -259,6 +283,7 @@ impl Host {
             topics,
             app_publishers: Mutex::default(),
             sync: Mutex::new(sync_tx),
+            waker,
         })
     }
 
@@ -270,6 +295,7 @@ impl Host {
             .unwrap()
             .send(tx)
             .map_err(|_| io::Error::other("host stopped"))?;
+        self.waker.wake();
         rx.recv_timeout(Duration::from_secs(30))
             .map_err(|_| io::Error::other("host thread did not answer"))
     }
@@ -401,6 +427,7 @@ impl Host {
 
     fn shutdown(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
+        self.waker.wake();
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }

@@ -211,3 +211,18 @@ pub fn stop_leftover(dir: &std::path::Path) -> Option<u32> {
 pub fn peer_trusted(_sock: std::os::fd::BorrowedFd<'_>) -> bool {
     true
 }
+
+/// Polling fallback: exits are noticed at the next `fallback` tick.
+pub struct Waker;
+
+impl Waker {
+    pub fn new() -> std::io::Result<Self> {
+        Ok(Self)
+    }
+
+    pub fn wake(&self) {}
+
+    pub fn wait(&self, _pids: &[u32], timeout: std::time::Duration, fallback: std::time::Duration) {
+        std::thread::sleep(timeout.min(fallback));
+    }
+}

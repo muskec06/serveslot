@@ -363,3 +363,58 @@ pub fn peer_trusted(sock: std::os::fd::BorrowedFd<'_>) -> bool {
     let pid = cred.pid.as_raw_nonzero();
     std::fs::read_link(format!("/proc/{pid}/ns/user")).is_ok_and(|peer| peer == me)
 }
+
+/// Lets a loop sleep until a plugin process exits, someone calls
+/// [`wake`](Self::wake), or a timeout passes (faz-6/05: the embedded host
+/// thread need not poll). Exits are seen through pidfds (Linux 5.3+); with
+/// none, the wait is capped at `fallback`.
+pub struct Waker {
+    read: std::os::unix::net::UnixStream,
+    write: std::os::unix::net::UnixStream,
+}
+
+impl Waker {
+    pub fn new() -> io::Result<Self> {
+        let (read, write) = std::os::unix::net::UnixStream::pair()?;
+        read.set_nonblocking(true)?;
+        write.set_nonblocking(true)?;
+        Ok(Self { read, write })
+    }
+
+    /// Ends the current or next [`wait`](Self::wait) early.
+    pub fn wake(&self) {
+        let _ = io::Write::write(&mut &self.write, &[1]);
+    }
+
+    /// Waits up to `timeout` for an exit of one of `pids` (unreaped
+    /// children: their pidfd stays readable until reaped) or a wake-up.
+    #[allow(unsafe_code)]
+    pub fn wait(&self, pids: &[u32], timeout: std::time::Duration, fallback: std::time::Duration) {
+        use std::os::fd::AsRawFd;
+        let mut timeout = timeout;
+        let mut owned = Vec::with_capacity(pids.len());
+        for &p in pids {
+            match Pid::from_raw(p as i32)
+                .map(|pid| rustix::process::pidfd_open(pid, rustix::process::PidfdFlags::empty()))
+            {
+                Some(Ok(fd)) => owned.push(fd),
+                // Gone already, or no pidfd: do not sleep past an exit.
+                _ => timeout = timeout.min(fallback),
+            }
+        }
+        let mut fds: Vec<libc::pollfd> = std::iter::once(self.read.as_raw_fd())
+            .chain(owned.iter().map(|f| f.as_raw_fd()))
+            .map(|fd| libc::pollfd {
+                fd,
+                events: libc::POLLIN,
+                revents: 0,
+            })
+            .collect();
+        let ms = timeout.as_millis().min(i32::MAX as u128) as libc::c_int;
+        // SAFETY: `fds` is a valid, initialized pollfd array of the given
+        // length; the descriptors stay open for the call.
+        unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, ms) };
+        let mut sink = [0u8; 64];
+        while io::Read::read(&mut &self.read, &mut sink).is_ok_and(|n| n > 0) {}
+    }
+}

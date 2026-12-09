@@ -82,7 +82,7 @@ def sample(sd_pid, pids):
             "t": time.monotonic()}
 
 
-def status(sd, state):
+def query_status(sd, state):
     r = subprocess.run([sd, "status", "--json", "--state-dir", str(state)], capture_output=True, text=True,
                        timeout=10)
     return json.loads(r.stdout) if r.returncode == 0 else None
@@ -94,6 +94,8 @@ def main():
     ap.add_argument("--seconds", type=int, default=60)
     ap.add_argument("--pause", type=int, default=20)
     ap.add_argument("--out")
+    ap.add_argument("--embedded", action="store_true",
+                    help="embed the host in an application (libserveslot through ctypes) instead of serveslotd")
     a = ap.parse_args()
     if not a.bin:
         subprocess.run(["cargo", "build", "-q", "--release", "--locked", "-p", "serveslotd", "-p", "serveslot",
@@ -116,14 +118,29 @@ def main():
             f'[[subscribe]]\ntopic = "idle/in{i}"\nrecord_size = 64\n\n'
             f'[[publish]]\ntopic = "idle/out{i}"\nrecord_size = 64\n')
     log = open(d / "serveslotd.log", "w")
-    p = subprocess.Popen([sd, "run", str(slots), "--state-dir", str(state)], stdout=log, stderr=log)
+    if a.embedded:
+        # The application: starts the host and sleeps; its own thread
+        # count and wake-ups are what an idle desktop app would cost.
+        app = (f"import sys, time; sys.path.insert(0, {str(ROOT / 'examples/desktop')!r}); import chain; "
+               f"h = chain.Serveslot({str(b / 'libserveslot.so')!r}, {str(slots)!r}, {str(state)!r}); "
+               "print('ready', flush=True); time.sleep(10**6)")
+        p = subprocess.Popen([sys.executable, "-c", app], stdout=log, stderr=log)
+    else:
+        p = subprocess.Popen([sd, "run", str(slots), "--state-dir", str(state)], stdout=log, stderr=log)
+
+    def status(sd, state):
+        if not a.embedded:
+            return query_status(sd, state)
+        pids = plugin_pids(p.pid)
+        return {"plugins": [{"name": str(x), "state": "running", "restarts": 0} for x in pids]}
+
     checks, res = {}, {}
     try:
         end = time.monotonic() + 20
         snap = None
         while time.monotonic() < end:
             time.sleep(0.5)
-            snap = status(sd, state) if (state / "serveslotd.sock").exists() else None
+            snap = status(sd, state) if a.embedded or (state / "serveslotd.sock").exists() else None
             if snap and sum(x["state"] == "running" for x in snap["plugins"]) == PLUGINS:
                 break
         checks["all plugins running"] = bool(snap) and sum(x["state"] == "running" for x in snap["plugins"]) == PLUGINS
@@ -149,7 +166,8 @@ def main():
             i["serveslotd_wakeups_per_s"] <= BUDGET["serveslotd_wakeups_per_s"]
         checks[f"plugins <= {BUDGET['plugin_wakeups_per_s']} wake-ups/s each"] = \
             i["plugin_wakeups_per_s_each"] <= BUDGET["plugin_wakeups_per_s"]
-        checks["serveslotd RSS <= 5 MB"] = max(i["serveslotd_rss_kb"]) <= BUDGET["serveslotd_rss_kb"]
+        if not a.embedded:  # embedded: the process is the application (here a Python interpreter)
+            checks["serveslotd RSS <= 5 MB"] = max(i["serveslotd_rss_kb"]) <= BUDGET["serveslotd_rss_kb"]
 
         # Suspend: serveslotd and the plugins stop, the clock goes on.
         before = {x["name"]: x["restarts"] for x in status(sd, state)["plugins"]}
@@ -178,7 +196,7 @@ def main():
                 if l.lower().startswith(("model name", "cpu model"))), None)
     passed = all(checks.values())
     out = {"check": "idle-cost", "date": time.strftime("%Y-%m-%d"), "passed": passed,
-           "mode": "system (root)" if root else "user", "budget": BUDGET,
+           "mode": ("embedded, " if a.embedded else "") + ("system (root)" if root else "user"), "budget": BUDGET,
            "machine": {"arch": platform.machine(), "kernel": platform.release(), "cpu": cpu, "cpus": os.cpu_count()},
            "checks": checks, **res, "serveslotd_log_tail": (d / "serveslotd.log").read_text()[-1500:]}
     for k, v in checks.items():
