@@ -20,7 +20,13 @@ sleep on the topic's event in slices of at most 2 ms (D-036).
 Python has no atomic read-modify-write on shared memory, so a Python
 subscriber counts itself in the shared waiter counter non-atomically; a
 lost update only costs extra wake-ups or a wake-up delayed until the
-fallback poll interval, never data.
+fallback poll interval, never data. The same holds for the counters of a
+lossless topic (joins, release): any write changes the value a waiter
+compares against.
+
+Lossless topics (protocol 4): a subscriber announces how far it has read
+in its cursor slot; `send` waits for the slowest reader (`timeout`: give
+up with TimeoutError, nothing written). `close` frees the slot.
 """
 
 import ctypes
@@ -32,10 +38,13 @@ import struct
 import time
 
 __version__ = "0.1.0"  # Serveslot version (docs/VERSIONING.md)
-PROTOCOL_VERSION = 3
+PROTOCOL_VERSION = 4
 MAX_FRAME = 4096
 HEADER = 128
 OFF_WRITE_SEQ = 64
+MAX_CURSORS = 256
+SIGNAL_LEN_LOSSLESS = 64 + 8 * MAX_CURSORS
+NO_CURSOR = 0xFFFFFFFF
 
 HELLO, WELCOME, OPEN, GRANTED, ERROR, DEVICE, CONNECT, CONNECTED = 1, 2, 3, 4, 5, 6, 7, 8
 KINDS = {"serial": 0, "i2c": 1, "gpio": 2}
@@ -142,30 +151,49 @@ def _map_view(handle, length, writable):
 class Topic:
     """One end of a topic. Use `send` on publishers, `recv` on subscribers."""
 
-    def __init__(self, fds, record_size, capacity, ring_len, signal_len, writable):
+    def __init__(self, fds, record_size, capacity, ring_len, signal_len, writable,
+                 lossless=False, cursor=NO_CURSOR):
         self.record_size, self.capacity = record_size, capacity
         self.stride = (16 + record_size + 63) // 64 * 64
-        if record_size == 0 or capacity == 0 or signal_len < 64 or ring_len < HEADER + capacity * self.stride:
+        self.lossless = lossless
+        self.cursor = cursor if lossless and not writable else NO_CURSOR
+        if (record_size == 0 or capacity == 0 or signal_len < 64 or ring_len < HEADER + capacity * self.stride
+                or (lossless and signal_len < SIGNAL_LEN_LOSSLESS)
+                or (self.cursor != NO_CURSOR and self.cursor >= MAX_CURSORS)):
             for f in fds:
                 _close(f)
             raise Error(1, "bad topic parameters")
-        self._event = None
+        self._event = self._release_event = None
         if _WINDOWS:
             self.ring = _map_view(fds[0], ring_len, writable)
             self.signal = _map_view(fds[1], signal_len, True)
-            self._event = fds[2]
-            _close(fds[3])  # release event: lossless cursors, not used here
+            self._event, self._release_event = fds[2], fds[3]
         else:
             prot = mmap.PROT_READ | (mmap.PROT_WRITE if writable else 0)
             self.ring = mmap.mmap(fds[0], ring_len, mmap.MAP_SHARED, prot)
             self.signal = mmap.mmap(fds[1], signal_len, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE)
         _close(fds[0])
         _close(fds[1])
-        self._notify = ctypes.c_uint32.from_buffer(self.signal, 0)
-        self._waiters = ctypes.c_uint32.from_buffer(self.signal, 4)
+        u32 = lambda off: ctypes.c_uint32.from_buffer(self.signal, off)  # noqa: E731
+        self._notify, self._waiters = u32(0), u32(4)
+        self._release, self._pwait, self._joins, self._ncursors = u32(8), u32(12), u32(16), u32(20)
         self._notify_addr = ctypes.addressof(self._notify)
+        self._release_addr = ctypes.addressof(self._release)
+        self._limit, self._joins_seen = 0, 0
         self.next = self._write_seq()
         self.lost = 0
+        if self.cursor != NO_CURSOR:
+            # Hold the publisher back at a lower bound, announce the join (it
+            # rescans cursors), then start at the newest record.
+            self._mine = self._cursor(self.cursor)
+            self._mine.value = self.next + 1
+            self._joins.value = (self._joins.value + 1) & 0xFFFFFFFF
+            self.next = self._write_seq()
+            self._mine.value = self.next + 1
+            self._bump_release()
+
+    def _cursor(self, i):
+        return ctypes.c_uint64.from_buffer(self.signal, 64 + 8 * i)
 
     def _write_seq(self):
         return struct.unpack_from("<Q", self.ring, OFF_WRITE_SEQ)[0]
@@ -173,11 +201,60 @@ class Topic:
     def _slot(self, seq):
         return HEADER + (seq % self.capacity) * self.stride
 
-    def send(self, data):
-        """Publishes `data` (at most record_size bytes)."""
+    def _bump_release(self):
+        self._release.value = (self._release.value + 1) & 0xFFFFFFFF
+        if self._release_event is not None:
+            _k32.SetEvent(self._release_event)
+        else:
+            _futex(self._release_addr, _FUTEX_WAKE, 0x7FFFFFFF)
+
+    def _moved(self):
+        """Lossless subscriber: announce progress, wake a waiting publisher."""
+        if self.cursor != NO_CURSOR:
+            self._mine.value = self.next + 1
+            if self._pwait.value:
+                self._bump_release()
+
+    def _scan(self):
+        """Lowest next sequence number of all active readers plus capacity."""
+        low = None
+        for i in range(min(self._ncursors.value, MAX_CURSORS)):
+            c = struct.unpack_from("<Q", self.signal, 64 + 8 * i)[0]
+            if c and (low is None or c - 1 < low):
+                low = c - 1
+        return float("inf") if low is None else low + self.capacity
+
+    def _wait_room(self, seq, timeout):
+        joins = self._joins.value
+        if joins == self._joins_seen and seq < self._limit:
+            return
+        self._joins_seen = joins
+        end = None if timeout is None else time.monotonic() + timeout
+        while True:
+            self._limit = self._scan()
+            if seq < self._limit:
+                return
+            left = 0.1
+            if end is not None:
+                left = min(left, end - time.monotonic())
+                if left <= 0:
+                    raise TimeoutError("subscribers did not keep up")
+            self._pwait.value += 1
+            seen = self._release.value
+            if seq >= self._scan():
+                self._wait_word(self._release_addr, self._release, self._release_event, seen, left)
+            self._pwait.value = max(self._pwait.value - 1, 0)
+            self._joins_seen = self._joins.value
+
+    def send(self, data, timeout=None):
+        """Publishes `data` (at most record_size bytes). On a lossless topic
+        waits for the slowest reader: up to `timeout` seconds (None: as long
+        as it takes), then TimeoutError and nothing is written."""
         if len(data) > self.record_size:
             raise ValueError(f"record of {len(data)} bytes exceeds {self.record_size}")
         seq = self._write_seq()
+        if self.lossless:
+            self._wait_room(seq, timeout)
         off = self._slot(seq)
         struct.pack_into("<Q", self.ring, off, 2 * seq + 1)
         struct.pack_into("<I", self.ring, off + 8, len(data))
@@ -191,16 +268,19 @@ class Topic:
             else:
                 _futex(self._notify_addr, _FUTEX_WAKE, 0x7FFFFFFF)
 
-    def _wait(self, seen, timeout):
-        if self._event is None:
-            _futex(self._notify_addr, _FUTEX_WAIT, seen, timeout)
+    def _wait_word(self, addr, word, event, seen, timeout):
+        if event is None:
+            _futex(addr, _FUTEX_WAIT, seen, timeout)
             return
         # Reset, re-check, then a short slice (two waiters may reset each
         # other's wake-up).
-        _k32.ResetEvent(self._event)
-        if self._notify.value != seen:
+        _k32.ResetEvent(event)
+        if word.value != seen:
             return
-        _k32.WaitForSingleObject(self._event, max(1, min(int(timeout * 1000), _WAIT_SLICE_MS)))
+        _k32.WaitForSingleObject(event, max(1, min(int(timeout * 1000), _WAIT_SLICE_MS)))
+
+    def _wait(self, seen, timeout):
+        self._wait_word(self._notify_addr, self._notify, self._event, seen, timeout)
 
     def try_recv(self):
         """The next record as bytes, or None if there is nothing new."""
@@ -216,15 +296,25 @@ class Topic:
             if struct.unpack_from("<Q", self.ring, off)[0] != expect:
                 self.lost += 1
                 self.next += 1
+                self._moved()
                 continue
             n = min(struct.unpack_from("<I", self.ring, off + 8)[0], self.record_size)
             data = self.ring[off + 16 : off + 16 + n]
             if struct.unpack_from("<Q", self.ring, off)[0] != expect:
                 self.lost += 1
                 self.next += 1
+                self._moved()
                 continue
             self.next += 1
+            self._moved()
             return data
+
+    def close(self):
+        """Frees a lossless reader's slot (the runtime also does on exit)."""
+        if self.cursor != NO_CURSOR:
+            self._mine.value = 0
+            self.cursor = NO_CURSOR
+            self._bump_release()
 
     def recv(self, timeout=None):
         """Waits for the next record; None after `timeout` seconds."""
@@ -361,7 +451,10 @@ class Client:
         r.take("<B")
         r.str()
         rs, cap, rl, sl = r.take("<I"), r.take("<I"), r.take("<Q"), r.take("<Q")
-        return Topic(fds, rs, cap, rl, sl, kind == 0)
+        lossless, cursor = False, NO_CURSOR
+        if len(r.d) - r.i >= 8:  # protocol 4 flow fields
+            lossless, cursor = bool(r.take("<I") & 1), r.take("<I")
+        return Topic(fds, rs, cap, rl, sl, kind == 0, lossless, cursor)
 
     def publish(self, topic):
         return self._open(0, topic)

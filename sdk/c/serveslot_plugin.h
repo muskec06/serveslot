@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 muskec06 (https://github.com/muskec06/serveslot) */
 /*
- * serveslot_plugin.h - single-header C client for Serveslot plugins (protocol 3).
+ * serveslot_plugin.h - single-header C client for Serveslot plugins (protocol 4).
  *
  * In exactly one .c file:   #define _GNU_SOURCE   (before any #include)
  *                           #define SERVESLOT_IMPLEMENTATION
@@ -33,7 +33,7 @@
 
 /* Serveslot version this header belongs to (docs/VERSIONING.md). */
 #define SSP_VERSION "0.1.0"
-#define SSP_PROTOCOL_VERSION 3
+#define SSP_PROTOCOL_VERSION 4
 #define SSP_MAX_DEVICES 16
 #define SSP_NAME_MAX 128
 
@@ -67,8 +67,13 @@ typedef struct {
     unsigned char *signal;
     uint64_t next; /* subscriber: next sequence number */
     uint64_t lost; /* subscriber: records overwritten before read */
+    int lossless;    /* the publisher waits for the slowest reader */
+    uint32_t cursor; /* subscriber's cursor slot, or SSP__NO_CURSOR */
+    uint64_t limit;  /* publisher: sequence numbers below are free to write */
+    uint32_t joins_seen;
 #ifdef _WIN32
-    void *notify_event; /* wakes waiters on the notify word */
+    void *notify_event;  /* wakes waiters on the notify word */
+    void *release_event; /* wakes a lossless publisher waiting for room */
 #endif
 } ssp_topic;
 
@@ -77,8 +82,12 @@ int ssp_init(ssp_client *c);
 ssp_handle ssp_device_fd(ssp_client *c, int kind, const char *name);
 int ssp_publish(ssp_client *c, const char *topic, ssp_topic *t);
 int ssp_subscribe(ssp_client *c, const char *topic, ssp_topic *t);
-/* Publishes len <= record_size bytes; returns 0. */
+/* Publishes len <= record_size bytes; returns 0. On a lossless topic it
+ * first waits until every reader has read the slot it overwrites. */
 int ssp_send(ssp_topic *t, const void *data, size_t len);
+/* Like ssp_send, waiting at most timeout_ms (-1 = forever) for room on a
+ * lossless topic; -1 with errno EAGAIN when it stays full (nothing sent). */
+int ssp_send_timeout(ssp_topic *t, const void *data, size_t len, int timeout_ms);
 /* Copies the next record (truncated to cap) and returns its length;
  * waits up to timeout_ms (-1 = forever); returns -1 with errno EAGAIN on
  * timeout. */
@@ -106,6 +115,14 @@ void ssp_close(ssp_topic *t);
 #define SSP__WSEQ(t) ((uint64_t *)((t)->ring + SSP__OFF_WRITE_SEQ))
 #define SSP__NOTIFY(t) ((uint32_t *)((t)->signal))
 #define SSP__WAITERS(t) ((uint32_t *)((t)->signal + 4))
+#define SSP__RELEASE(t) ((uint32_t *)((t)->signal + 8))
+#define SSP__PWAIT(t) ((uint32_t *)((t)->signal + 12))
+#define SSP__JOINS(t) ((uint32_t *)((t)->signal + 16))
+#define SSP__NCURSORS(t) ((uint32_t *)((t)->signal + 20))
+#define SSP__CURSOR(t, i) ((uint64_t *)((t)->signal + 64 + 8 * (size_t)(i)))
+#define SSP__MAX_CURSORS 256u
+#define SSP__SIGNAL_LOSSLESS (64u + 8u * SSP__MAX_CURSORS)
+#define SSP__NO_CURSOR 0xffffffffu
 
 /* Platform layer: control channel I/O (ssp__write, ssp__recv_raw), handle
  * closing, mapping, a monotonic clock, and wait/wake on the notify word.
@@ -185,15 +202,17 @@ static unsigned char *ssp__map(ssp_handle h, size_t len, int writable) {
 }
 static void ssp__unmap(unsigned char *p, size_t len) { (void)len; UnmapViewOfFile(p); }
 
-static void ssp__wait(ssp_topic *t, uint32_t seen, uint64_t left_ns) {
+static void ssp__wait_on(uint32_t *word, void *ev, uint32_t seen, uint64_t left_ns) {
     /* Reset, re-check, then sleep at most 2 ms: two waiters may reset each
      * other's wake-up, the short slice bounds that (D-036). */
-    ResetEvent((HANDLE)t->notify_event);
-    if (__atomic_load_n(SSP__NOTIFY(t), __ATOMIC_SEQ_CST) != seen) return;
+    ResetEvent((HANDLE)ev);
+    if (__atomic_load_n(word, __ATOMIC_SEQ_CST) != seen) return;
     uint64_t ms = left_ns / 1000000u;
-    WaitForSingleObject((HANDLE)t->notify_event, ms < 1 ? 1 : ms > 2 ? 2 : (DWORD)ms);
+    WaitForSingleObject((HANDLE)ev, ms < 1 ? 1 : ms > 2 ? 2 : (DWORD)ms);
 }
-static void ssp__wake(ssp_topic *t) { SetEvent((HANDLE)t->notify_event); }
+static void ssp__wake_on(uint32_t *word, void *ev) { (void)word; SetEvent((HANDLE)ev); }
+#define SSP__NOTIFY_EV(t) ((t)->notify_event)
+#define SSP__RELEASE_EV(t) ((t)->release_event)
 
 #else /* Unix */
 
@@ -217,12 +236,14 @@ static uint64_t ssp__now_ns(void) {
 #define SSP__STREAM 0
 #define SSP__SEND_FLAGS MSG_NOSIGNAL
 #define SSP__RECV_FLAGS MSG_CMSG_CLOEXEC
-static void ssp__wait(ssp_topic *t, uint32_t seen, uint64_t left_ns) {
+static void ssp__wait_on(uint32_t *word, void *ev, uint32_t seen, uint64_t left_ns) {
+    (void)ev;
     struct timespec left = { (time_t)(left_ns / 1000000000u), (long)(left_ns % 1000000000u) };
-    syscall(SYS_futex, SSP__NOTIFY(t), FUTEX_WAIT, seen, &left, NULL, 0);
+    syscall(SYS_futex, word, FUTEX_WAIT, seen, &left, NULL, 0);
 }
-static void ssp__wake(ssp_topic *t) {
-    syscall(SYS_futex, SSP__NOTIFY(t), FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
+static void ssp__wake_on(uint32_t *word, void *ev) {
+    (void)ev;
+    syscall(SYS_futex, word, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
 }
 #elif defined(__APPLE__)
 #define SSP__STREAM 1
@@ -232,18 +253,22 @@ extern int __ulock_wait(uint32_t op, void *addr, uint64_t value, uint32_t timeou
 extern int __ulock_wake(uint32_t op, void *addr, uint64_t wake_value);
 #define SSP__UL_COMPARE_AND_WAIT_SHARED 3u
 #define SSP__ULF_WAKE_ALL 0x100u
-static void ssp__wait(ssp_topic *t, uint32_t seen, uint64_t left_ns) {
+static void ssp__wait_on(uint32_t *word, void *ev, uint32_t seen, uint64_t left_ns) {
+    (void)ev;
     uint64_t us = left_ns / 1000u;
     if (us == 0) us = 1; /* 0 would mean "no timeout" */
     if (us > UINT32_MAX) us = UINT32_MAX;
-    __ulock_wait(SSP__UL_COMPARE_AND_WAIT_SHARED, SSP__NOTIFY(t), seen, (uint32_t)us);
+    __ulock_wait(SSP__UL_COMPARE_AND_WAIT_SHARED, word, seen, (uint32_t)us);
 }
-static void ssp__wake(ssp_topic *t) {
-    __ulock_wake(SSP__UL_COMPARE_AND_WAIT_SHARED | SSP__ULF_WAKE_ALL, SSP__NOTIFY(t), 0);
+static void ssp__wake_on(uint32_t *word, void *ev) {
+    (void)ev;
+    __ulock_wake(SSP__UL_COMPARE_AND_WAIT_SHARED | SSP__ULF_WAKE_ALL, word, 0);
 }
 #else
 #error "serveslot_plugin.h supports Linux, macOS and Windows"
 #endif
+#define SSP__NOTIFY_EV(t) NULL
+#define SSP__RELEASE_EV(t) NULL
 
 static int ssp__send_frame(ssp_handle sock, unsigned char *frame, size_t len) {
     size_t done = 0;
@@ -310,6 +335,11 @@ static unsigned char *ssp__map(ssp_handle fd, size_t len, int writable) {
 static void ssp__unmap(unsigned char *p, size_t len) { munmap(p, len); }
 
 #endif /* platform */
+
+static void ssp__wait(ssp_topic *t, uint32_t seen, uint64_t left_ns) {
+    ssp__wait_on(SSP__NOTIFY(t), SSP__NOTIFY_EV(t), seen, left_ns);
+}
+static void ssp__wake(ssp_topic *t) { ssp__wake_on(SSP__NOTIFY(t), SSP__NOTIFY_EV(t)); }
 
 enum { SSP__HELLO = 1, SSP__WELCOME = 2, SSP__OPEN = 3, SSP__GRANTED = 4,
        SSP__ERROR = 5, SSP__DEVICE = 6, SSP__CONNECT = 7, SSP__CONNECTED = 8 };
@@ -454,9 +484,17 @@ static int ssp__open(ssp_client *c, int kind, const char *topic, ssp_topic *t) {
     t->capacity = ssp__u(&d, 4);
     t->ring_len = (size_t)ssp__u64(&d);
     t->signal_len = (size_t)ssp__u64(&d);
+    t->cursor = SSP__NO_CURSOR;
+    if (d.n >= 8) { /* protocol 4 flow fields */
+        t->lossless = (int)(ssp__u(&d, 4) & 1);
+        t->cursor = ssp__u(&d, 4);
+    }
+    if (!t->lossless) t->cursor = SSP__NO_CURSOR;
     size_t stride = (16 + t->record_size + 63) / 64 * 64;
     if (d.bad || !t->record_size || !t->capacity || t->signal_len < 64 ||
-        t->ring_len < SSP__HEADER + t->capacity * stride) {
+        t->ring_len < SSP__HEADER + t->capacity * stride ||
+        (t->lossless && t->signal_len < SSP__SIGNAL_LOSSLESS) ||
+        (t->cursor != SSP__NO_CURSOR && t->cursor >= SSP__MAX_CURSORS)) {
         ssp__close_all(fds, nfds); errno = EPROTO; return -1;
     }
     unsigned char *ring = ssp__map(fds[0], t->ring_len, kind == 0);
@@ -464,19 +502,79 @@ static int ssp__open(ssp_client *c, int kind, const char *topic, ssp_topic *t) {
     SSP__CLOSE(fds[0]); SSP__CLOSE(fds[1]);
 #ifdef _WIN32
     t->notify_event = (void *)fds[2];
-    SSP__CLOSE(fds[3]); /* release event: lossless cursors, not used here */
+    t->release_event = (void *)fds[3];
 #endif
     if (!ring || !sig) {
         if (ring) ssp__unmap(ring, t->ring_len);
         if (sig) ssp__unmap(sig, t->signal_len);
 #ifdef _WIN32
-        SSP__CLOSE(fds[2]);
+        SSP__CLOSE(fds[2]); SSP__CLOSE(fds[3]);
 #endif
         return -1;
     }
     t->ring = ring; t->signal = sig;
     t->next = __atomic_load_n(SSP__WSEQ(t), __ATOMIC_ACQUIRE);
+    if (t->cursor != SSP__NO_CURSOR) {
+        /* Hold the publisher back at a lower bound, announce the join (it
+         * rescans cursors), then start at the newest record: nothing we
+         * are told to read can be overwritten. */
+        __atomic_store_n(SSP__CURSOR(t, t->cursor), t->next + 1, __ATOMIC_SEQ_CST);
+        __atomic_fetch_add(SSP__JOINS(t), 1, __ATOMIC_SEQ_CST);
+        t->next = __atomic_load_n(SSP__WSEQ(t), __ATOMIC_SEQ_CST);
+        __atomic_store_n(SSP__CURSOR(t, t->cursor), t->next + 1, __ATOMIC_SEQ_CST);
+        __atomic_fetch_add(SSP__RELEASE(t), 1, __ATOMIC_SEQ_CST);
+        ssp__wake_on(SSP__RELEASE(t), SSP__RELEASE_EV(t));
+    }
     return 0;
+}
+
+/* Lossless subscriber: announce how far we have read; wake a publisher
+ * waiting for room. */
+static void ssp__moved(ssp_topic *t) {
+    if (t->cursor == SSP__NO_CURSOR) return;
+    __atomic_store_n(SSP__CURSOR(t, t->cursor), t->next + 1, __ATOMIC_SEQ_CST);
+    if (__atomic_load_n(SSP__PWAIT(t), __ATOMIC_SEQ_CST) > 0) {
+        __atomic_fetch_add(SSP__RELEASE(t), 1, __ATOMIC_SEQ_CST);
+        ssp__wake_on(SSP__RELEASE(t), SSP__RELEASE_EV(t));
+    }
+}
+
+/* Lowest next sequence number of all active readers plus capacity. */
+static uint64_t ssp__scan(ssp_topic *t) {
+    uint32_t n = __atomic_load_n(SSP__NCURSORS(t), __ATOMIC_RELAXED);
+    if (n > SSP__MAX_CURSORS) n = SSP__MAX_CURSORS;
+    uint64_t min = UINT64_MAX;
+    for (uint32_t i = 0; i < n; i++) {
+        uint64_t c = __atomic_load_n(SSP__CURSOR(t, i), __ATOMIC_SEQ_CST);
+        if (c != 0 && c - 1 < min) min = c - 1;
+    }
+    return min > UINT64_MAX - t->capacity ? UINT64_MAX : min + t->capacity;
+}
+
+/* Lossless publisher: waits until slot seq is no longer needed. */
+static int ssp__wait_room(ssp_topic *t, uint64_t seq, int timeout_ms) {
+    uint32_t joins = __atomic_load_n(SSP__JOINS(t), __ATOMIC_SEQ_CST);
+    if (joins == t->joins_seen && seq < t->limit) return 0;
+    t->joins_seen = joins;
+    uint64_t end = ssp__now_ns() + (timeout_ms >= 0 ? (uint64_t)timeout_ms * 1000000u : 0);
+    for (;;) {
+        t->limit = ssp__scan(t);
+        if (seq < t->limit) return 0;
+        uint64_t left = 100000000u; /* rescan at least every 100 ms */
+        if (timeout_ms >= 0) {
+            uint64_t now = ssp__now_ns();
+            if (now >= end) { errno = EAGAIN; return -1; }
+            if (end - now < left) left = end - now;
+        }
+        __atomic_fetch_add(SSP__PWAIT(t), 1, __ATOMIC_SEQ_CST);
+        uint32_t seen = __atomic_load_n(SSP__RELEASE(t), __ATOMIC_SEQ_CST);
+        /* Re-check after announcing ourselves: a reader that moved its
+         * cursor either is visible here or sees the waiter. */
+        if (seq >= ssp__scan(t))
+            ssp__wait_on(SSP__RELEASE(t), SSP__RELEASE_EV(t), seen, left);
+        __atomic_fetch_sub(SSP__PWAIT(t), 1, __ATOMIC_SEQ_CST);
+        t->joins_seen = __atomic_load_n(SSP__JOINS(t), __ATOMIC_SEQ_CST);
+    }
 }
 
 int ssp_publish(ssp_client *c, const char *topic, ssp_topic *t) { return ssp__open(c, 0, topic, t); }
@@ -487,9 +585,12 @@ static unsigned char *ssp__slot(ssp_topic *t, uint64_t seq) {
     return t->ring + SSP__HEADER + (size_t)(seq % t->capacity) * stride;
 }
 
-int ssp_send(ssp_topic *t, const void *data, size_t len) {
+int ssp_send(ssp_topic *t, const void *data, size_t len) { return ssp_send_timeout(t, data, len, -1); }
+
+int ssp_send_timeout(ssp_topic *t, const void *data, size_t len, int timeout_ms) {
     if (len > t->record_size) { errno = EMSGSIZE; return -1; }
     uint64_t seq = __atomic_load_n(SSP__WSEQ(t), __ATOMIC_RELAXED);
+    if (t->lossless && ssp__wait_room(t, seq, timeout_ms) != 0) return -1;
     unsigned char *s = ssp__slot(t, seq);
     __atomic_store_n((uint64_t *)s, 2 * seq + 1, __ATOMIC_RELAXED);
     __atomic_thread_fence(__ATOMIC_RELEASE);
@@ -515,7 +616,7 @@ static int ssp__try(ssp_topic *t, void *buf, size_t cap) {
         unsigned char *s = ssp__slot(t, t->next);
         uint64_t expect = 2 * t->next + 2;
         if (__atomic_load_n((uint64_t *)s, __ATOMIC_ACQUIRE) != expect) {
-            t->lost++; t->next++; continue;
+            t->lost++; t->next++; ssp__moved(t); continue;
         }
         uint32_t len;
         memcpy(&len, s + 8, 4);
@@ -523,9 +624,10 @@ static int ssp__try(ssp_topic *t, void *buf, size_t cap) {
         memcpy(buf, s + 16, len < cap ? len : cap);
         __atomic_thread_fence(__ATOMIC_ACQUIRE);
         if (__atomic_load_n((uint64_t *)s, __ATOMIC_RELAXED) != expect) {
-            t->lost++; t->next++; continue;
+            t->lost++; t->next++; ssp__moved(t); continue;
         }
         t->next++;
+        ssp__moved(t);
         return (int)len;
     }
 }
@@ -569,12 +671,20 @@ ssp_handle ssp_connect(ssp_client *c, const char *addr) {
 }
 
 void ssp_close(ssp_topic *t) {
+    if (t->signal && t->cursor != SSP__NO_CURSOR) {
+        /* A lossless reader stops holding back the publisher. */
+        __atomic_store_n(SSP__CURSOR(t, t->cursor), 0, __ATOMIC_SEQ_CST);
+        __atomic_fetch_add(SSP__RELEASE(t), 1, __ATOMIC_SEQ_CST);
+        ssp__wake_on(SSP__RELEASE(t), SSP__RELEASE_EV(t));
+        t->cursor = SSP__NO_CURSOR;
+    }
     if (t->ring) ssp__unmap(t->ring, t->ring_len);
     if (t->signal) ssp__unmap(t->signal, t->signal_len);
     t->ring = t->signal = NULL;
 #ifdef _WIN32
     if (t->notify_event) CloseHandle((HANDLE)t->notify_event);
-    t->notify_event = NULL;
+    if (t->release_event) CloseHandle((HANDLE)t->release_event);
+    t->notify_event = t->release_event = NULL;
 #endif
 }
 

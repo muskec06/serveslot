@@ -36,6 +36,7 @@ def main():
             gaps += 1
         prev = v
     print(f"summary py n={arg} first={first} last={prev} gaps={gaps} lost={t.lost}", flush=True)
+    t.close()  # a lossless reader stops holding back the publisher
     while True:
         time.sleep(3600)
 

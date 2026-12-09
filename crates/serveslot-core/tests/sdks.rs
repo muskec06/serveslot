@@ -105,6 +105,18 @@ fn stage(dir: &Path) -> Option<(PathBuf, PathBuf)> {
 const PY: &str = "counter.py";
 
 fn plugin(dir: &Path, name: &str, exec: &Path, args: &[&str], section: &str) -> Loaded {
+    plugin_with(dir, name, exec, args, section, "")
+}
+
+/// `extra`: more lines of the topic entry (e.g. `lossless = true`).
+fn plugin_with(
+    dir: &Path,
+    name: &str,
+    exec: &Path,
+    args: &[&str],
+    section: &str,
+    extra: &str,
+) -> Loaded {
     let pdir = dir.join("plugins").join(name);
     fs::create_dir_all(&pdir).unwrap();
     if exec == Path::new(PY) {
@@ -128,7 +140,7 @@ fn plugin(dir: &Path, name: &str, exec: &Path, args: &[&str], section: &str) -> 
     }
     let text = format!(
         "name = {name:?}\nversion = \"1\"\nexec = {exec:?}\nargs = [{}]\n\
-         [[{section}]]\ntopic = \"nums\"\nrecord_size = 8\n",
+         [[{section}]]\ntopic = \"nums\"\nrecord_size = 8\n{extra}",
         args.join(", ")
     );
     let file = pdir.join("slot.toml");
@@ -217,6 +229,63 @@ fn c_and_python_publish_to_each_other() {
                 &exe(pub_lang),
                 &["pub", "nums", "500"],
                 "publish",
+            ),
+            plugin(&d, "sub", &exe(sub_lang), &["sub", "nums", &n], "subscribe"),
+        ];
+        let l = summaries(&d, plugins, &["sub"]).remove(0);
+        assert!(l.starts_with(&format!("summary {sub_lang} ")), "{l}");
+        check(&l);
+    }
+}
+
+/// Lossless topic, small ring, publishers as fast as they go: without the
+/// cursor protocol a slow (Python) reader would miss records. Every SDK
+/// reads and writes it without a gap.
+const LOSSLESS: &str = "capacity = 8\nlossless = true\n";
+
+#[test]
+fn lossless_rust_publisher_c_and_python_subscribers() {
+    let d = tmp("lossless-rust-pub");
+    let Some((c, py)) = stage(&d) else {
+        eprintln!("SKIP: cc or python3 (3.9+) missing");
+        return;
+    };
+    let n = N.to_string();
+    let plugins = vec![
+        plugin_with(
+            &d,
+            "rs-pub",
+            Path::new(TESTEE),
+            &["pub", "nums", "0"],
+            "publish",
+            LOSSLESS,
+        ),
+        plugin(&d, "c-sub", &c, &["sub", "nums", &n], "subscribe"),
+        plugin(&d, "py-sub", &py, &["sub", "nums", &n], "subscribe"),
+    ];
+    for l in summaries(&d, plugins, &["c-sub", "py-sub"]) {
+        check(&l);
+    }
+}
+
+#[test]
+fn lossless_c_and_python_publish_to_each_other() {
+    for (pub_lang, sub_lang) in [("c", "py"), ("py", "c")] {
+        let d = tmp(&format!("lossless-{pub_lang}-pub"));
+        let Some((c, py)) = stage(&d) else {
+            eprintln!("SKIP: cc or python3 (3.9+) missing");
+            return;
+        };
+        let exe = |lang| if lang == "c" { c.clone() } else { py.clone() };
+        let n = N.to_string();
+        let plugins = vec![
+            plugin_with(
+                &d,
+                "pub",
+                &exe(pub_lang),
+                &["pub", "nums", "0"],
+                "publish",
+                LOSSLESS,
             ),
             plugin(&d, "sub", &exe(sub_lang), &["sub", "nums", &n], "subscribe"),
         ];

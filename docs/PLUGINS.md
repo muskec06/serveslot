@@ -43,9 +43,10 @@ from the newest record on. By default a slow subscriber loses old records
 (counted as `lost`) rather than slowing the publisher. With `lossless =
 true`, the publisher instead waits for the slowest subscriber. Such a
 subscriber reads records in place, without a copy: Rust
-`Subscriber::recv_with(|bytes| ..)`. Under the C and Python SDKs, which
-still speak protocol 3, it reads lossy. A subscriber that exits or crashes
-stops holding back the publisher. A subscriber installed while serveslotd
+`Subscriber::recv_with(|bytes| ..)`; the C and Python SDKs copy it out.
+A plugin built with an SDK that speaks protocol 3 reads it lossy. A
+subscriber that exits or crashes, or closes the topic (`ssp_close`,
+`Topic.close()`), stops holding back the publisher. A subscriber installed while serveslotd
 runs reads lossy until serveslotd restarts. Size the ring (`capacity`) for
 the bursts a subscriber must absorb; `record_size × capacity` is at most
 1 GiB. The full field reference is
@@ -64,8 +65,9 @@ on macOS the runtime enforces `memory_mb` itself (see MANIFEST.md).
 | C | single header `sdk/c/serveslot_plugin.h` (`ssp_init`, `ssp_publish`, `ssp_subscribe`, `ssp_send`, `ssp_recv`) | `examples/polyglot/relay.c` |
 | Python | single file `sdk/python/serveslot_plugin.py`, standard library only | `examples/polyglot/relay.py` |
 
-The C and Python SDKs are single files in `sdk/`. They speak protocol 3,
-so on a lossless topic they read lossy. A Python plugin keeps its script
+The C and Python SDKs are single files in `sdk/` and speak protocol 4:
+they honour lossless topics (`ssp_send_timeout` / `send(data, timeout=..)`
+bound the publisher's wait). A Python plugin keeps its script
 and `serveslot_plugin.py` in its own slot folder: the sandbox lets a plugin
 read its folder, not the rest of the file system.
 

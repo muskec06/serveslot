@@ -84,9 +84,8 @@ of in the middle of a chain.
 The application's first `Host::subscriber` of a lossless topic is a
 lossless reader as well (`Subscriber::is_lossless`): the publishing plugin
 waits for it. A second reader of that topic is refused until the first is
-dropped; an unused slot holds nobody back. Plugins written with the Rust
-SDK read and write lossless topics; the C and Python plugin SDKs still read
-and write them lossily.
+dropped; an unused slot holds nobody back. Plugins written with the Rust,
+C or Python SDK read and write lossless topics.
 
 ## C (and anything with a C FFI)
 

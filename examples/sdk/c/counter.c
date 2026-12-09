@@ -57,5 +57,6 @@ int main(int argc, char **argv) {
     }
     printf("summary c n=%ld first=%" PRIu64 " last=%" PRIu64 " gaps=%" PRIu64 " lost=%" PRIu64 "\n",
            n, first, prev, gaps, t.lost);
+    ssp_close(&t); /* a lossless reader stops holding back the publisher */
     idle();
 }
