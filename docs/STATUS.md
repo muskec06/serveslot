@@ -30,7 +30,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [01-tehdit-modeli](steps/faz-8/01-tehdit-modeli.md) | tamam | (ece4685) |
 | [02-bagimlilik-aciklari](steps/faz-8/02-bagimlilik-aciklari.md) | tamam | (2eebc19) |
 | [03a-paylasimli-bellek-saldirilari](steps/faz-8/03a-paylasimli-bellek-saldirilari.md) | tamam | (ba0579b) |
-| [03b-paylasimli-bellek-duzeltmeler](steps/faz-8/03b-paylasimli-bellek-duzeltmeler.md) | tamam | (HASH) |
+| [03b-paylasimli-bellek-duzeltmeler](steps/faz-8/03b-paylasimli-bellek-duzeltmeler.md) | tamam | (0af6637) |
 | [03c-halka-fuzz](steps/faz-8/03c-halka-fuzz.md) | bekliyor | |
 | [03d-okuyucu-imlec-sayfalari](steps/faz-8/03d-okuyucu-imlec-sayfalari.md) | bekliyor | |
 | [04-unsafe-denetimi](steps/faz-8/04-unsafe-denetimi.md) | bekliyor | |
@@ -47,7 +47,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-8/03b-paylasimli-bellek-duzeltmeler — tamam (HASH)
+### faz-8/03b-paylasimli-bellek-duzeltmeler — tamam (0af6637)
 - Ne var: ring.rs `Subscriber::wait_for` uyarlanır dilim (SLICE_MIN 5 ms/SLICE_MAX 4 s), C `ssp_recv` aynısı (`slice_ns`); supervisor.rs `restart_stalled_readers` + `Config::lossless_stall` (10 s); bus.rs `Topic::blocking_readers` (sahipsiz yuvaları temizler)
 - Sonraki adımın kullanacağı: saldırı testi beklenti düzeyleri (2/1/0); 03d cursors-* durumlarını 2'ye çıkarır
 - Çalıştır: `cargo test -p serveslot-core --test sdks hostile_plugin_on_shared_memory`
