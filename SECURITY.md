@@ -13,6 +13,10 @@ long-term branches.
 
 ## What Serveslot defends
 
+The full map of assets, attackers and trust boundaries, with the test
+that covers each, is in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+
+
 A plugin is untrusted code. On Linux, run as root under systemd (the
 packaged setup), each plugin:
 

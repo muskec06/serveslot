@@ -35,3 +35,11 @@
 - Ölçüm: 1080p@1000 istek, lossless/soket verimi arm64 736,8/694,1 (1,06×), x86 EPYC 9V74 653,8/636,2 (1,03×), EPYC 7763 471,4/546,5 (0,86×); lossless kayıp 0, kare başı CPU 3,0–4,2 ms (soket 4,2–4,8); lossy 4000–8600 kayıp; aşırı yükte lossless medyan gecikme 26–37 ms (soket 5–6); CI run 48364190631 (+x86 yeniden koşu); results/2026-12-09-*-masaustu-kiyas-kayipsiz*.json
 - Karar: D-078 (verim üstünlüğü iddia edilmez)
 - Açık/sorun: ilk ölçümde darboğaz posterize'nin fazladan kopyalarıydı (düzeltildi); EPYC 7763'te kalan fark açıklanmadı
+
+### faz-7/02-macos-gomulu-uyandirici — tamam (c564459)
+- Ne var: serveslot-core platform/macos/child.rs (`Waker`: kqueue, eklenti pid'leri EVFILT_PROC/NOTE_EXIT + istek soketi EVFILT_READ); supervisor `next_wakeup` yalnız Windows'ta yoklar; idle_cost.py macOS (proc_pidinfo `pti_csw`/CPU/RSS, `ps` ile eklentiler); macos.yml boşta ölçüm adımı; test `idle_host_notices_a_plugin_exit_at_once`
+- Sonraki adımın kullanacağı: aynı `Waker` arayüzü (`new`/`wake`/`wait(pids, timeout, fallback)`), Windows'ta süreç tanıtıcıları + olay
+- Çalıştır: `cargo test -p serveslot --test embedded idle_host -- --nocapture`
+- Ölçüm: macOS arm64 (Apple M1 sanal, CI 48372649961) gömülü host boşta 1,18 uyanma/sn, %0,075 CPU, eklentiler 0/sn; ölüm fark etme en kötü 0,6 ms (results/2026-12-09-arm64-macos-bosta-gomulu.json)
+- Karar: D-079; embedded_soak fd/iş parçacığı ölçütü taban (min) oldu (arm64'te paket döngüsü anına denk gelen tepe)
+- Açık/sorun: yok

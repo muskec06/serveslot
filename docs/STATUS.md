@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-8/01 Tehdit modeli.
-**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-8/02 Bağımlılık açıkları (RUSTSEC).
+**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-10 faz-7 faz sonu](reports/2026-12-10-faz-7-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074), Faz 7 masaüstü akışı (kapı geçti 2026-12-10, D-082)
 
@@ -27,7 +27,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 | Adım | Durum | Commit |
 | --- | --- | --- |
-| [01-tehdit-modeli](steps/faz-8/01-tehdit-modeli.md) | bekliyor | |
+| [01-tehdit-modeli](steps/faz-8/01-tehdit-modeli.md) | tamam | (bu commit) |
 | [02-bagimlilik-aciklari](steps/faz-8/02-bagimlilik-aciklari.md) | bekliyor | |
 | [03-paylasimli-bellek-saldirilari](steps/faz-8/03-paylasimli-bellek-saldirilari.md) | bekliyor | |
 | [04-unsafe-denetimi](steps/faz-8/04-unsafe-denetimi.md) | bekliyor | |
@@ -44,6 +44,14 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
+### faz-8/01-tehdit-modeli — tamam (bu commit)
+- Ne var: docs/THREAT_MODEL.md (varlıklar, 4 saldırgan, 12 güven sınırı B1–B12, her biri test adıyla ya da eksik → adım); SECURITY.md bağlantısı
+- Sonraki adımın kullanacağı: B12 → 02 (RUSTSEC), B5/B6 → 03, B11 → 04, B1/B2 macOS/Windows → 05, B7–B10 → 06
+- Çalıştır: yok (belge)
+- Ölçüm: yok
+- Karar: yok (sınır listesi kapı adımında gate_faz8.py ölçütlerine bağlanır)
+- Açık/sorun: paket yolunda sürüm düşürme koruması bulunamadı (B7/B8, 06'ya yazıldı); B10 slots klasörü yalnız izinle korunuyor
+
 ### faz-7/04-faz7-kapisi — tamam (8d68d79, a01d7d5)
 - Ne var: scripts/gate_faz7.py (`judge_lossless`, `idle_platforms`, faz 6 kapısını çağırır); desktop_bench.py kaybı kare kimliğiyle sayar (yolda kalan kare kayıp değil)
 - Sonraki adımın kullanacağı: docs/plans/faz-8-guvenlik-taslak.md (kullanıcı seçerse docs/steps/faz-8/)
@@ -59,11 +67,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm: Windows x86 (AMD EPYC, CI 48447398078) host %0 CPU (tik), 0,70 Mdöngü/sn (önce 2,6–3,9); eklenti başı 0,23–0,32 Mdöngü/sn (önce 1,24); ölüm fark etme 4 µs
 - Karar: D-081
 - Açık/sorun: Windows'ta süreç başı bağlam geçişi yetkisiz okunamıyor, bütçe CPU (%0,1); eklentiler boşta ~10 uyanma/sn (dilim), D-071'in 0,5/sn'si Windows'ta tutmuyor
-
-### faz-7/02-macos-gomulu-uyandirici — tamam (c564459)
-- Ne var: serveslot-core platform/macos/child.rs (`Waker`: kqueue, eklenti pid'leri EVFILT_PROC/NOTE_EXIT + istek soketi EVFILT_READ); supervisor `next_wakeup` yalnız Windows'ta yoklar; idle_cost.py macOS (proc_pidinfo `pti_csw`/CPU/RSS, `ps` ile eklentiler); macos.yml boşta ölçüm adımı; test `idle_host_notices_a_plugin_exit_at_once`
-- Sonraki adımın kullanacağı: aynı `Waker` arayüzü (`new`/`wake`/`wait(pids, timeout, fallback)`), Windows'ta süreç tanıtıcıları + olay
-- Çalıştır: `cargo test -p serveslot --test embedded idle_host -- --nocapture`
-- Ölçüm: macOS arm64 (Apple M1 sanal, CI 48372649961) gömülü host boşta 1,18 uyanma/sn, %0,075 CPU, eklentiler 0/sn; ölüm fark etme en kötü 0,6 ms (results/2026-12-09-arm64-macos-bosta-gomulu.json)
-- Karar: D-079; embedded_soak fd/iş parçacığı ölçütü taban (min) oldu (arm64'te paket döngüsü anına denk gelen tepe)
-- Açık/sorun: yok
