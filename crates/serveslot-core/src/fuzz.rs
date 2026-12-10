@@ -8,6 +8,7 @@
 
 use std::path::Path;
 
+#[cfg(unix)]
 use serveslot_proto::layout::SIGNAL_OFF_CURSORS;
 use serveslot_proto::msg::Msg;
 
@@ -66,8 +67,10 @@ pub fn message(data: &[u8]) {
 
 /// Bytes of the signal page taken from a `ring` input: the words and the
 /// first 16 cursor slots (the rest stays zero).
+#[cfg(unix)]
 const RING_SIGNAL_BYTES: usize = SIGNAL_OFF_CURSORS + 8 * 16;
 /// One step of a `ring` input: op, 16-bit offset, 64-bit value.
+#[cfg(unix)]
 const RING_OP: usize = 11;
 
 /// A topic's shared memory as a hostile publisher (the ring) and hostile

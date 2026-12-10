@@ -46,6 +46,17 @@ from soak import descendants  # noqa: E402
 PLUGINS = 10
 WIN = sys.platform == "win32"
 TICK = 100 if WIN else os.sysconf("SC_CLK_TCK")
+def nominal_mhz():
+    """Windows: the processor's nominal clock in MHz (None if unknown)."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                            r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+            return int(winreg.QueryValueEx(k, "~MHz")[0]) or None
+    except (ImportError, OSError, ValueError):
+        return None
+
+
 BUDGET = {"serveslotd_wakeups_per_s": 2.0, "plugin_wakeups_per_s": 0.5, "serveslotd_rss_kb": 5 * 1024,
           "windows_cpu_percent": 0.1}
 
@@ -353,7 +364,16 @@ def main():
             busy = {k: round((v - t0.get(k, 0)) / el / 1e6, 3) for k, v in t1.items()}
             i["host_threads_mcycles_per_s"] = dict(sorted(busy.items(), key=lambda kv: -kv[1])[:8])
             cap = BUDGET["windows_cpu_percent"]
-            checks[f"host CPU <= {cap} %"] = i["serveslotd_cpu_percent"] <= cap
+            # CPU times tick at 15.6 ms: over 60 s one tick is 0.026 %, so
+            # the cap of 0.1 % sits between 3 and 4 ticks. Cycle counts are
+            # exact; at the nominal clock they give the finer percentage.
+            mhz = nominal_mhz()
+            host_pct = i["serveslotd_cpu_percent"]
+            if mhz:
+                i["nominal_mhz"] = mhz
+                i["serveslotd_cpu_percent_from_cycles"] = round(100 * i["serveslotd_mcycles_per_s"] / mhz, 4)
+                host_pct = i["serveslotd_cpu_percent_from_cycles"]
+            checks[f"host CPU <= {cap} %"] = host_pct <= cap
             checks[f"plugins CPU <= {cap} % each"] = i["plugins_cpu_percent"] / max(1, len(pids)) <= cap
         else:
             checks[f"serveslotd <= {BUDGET['serveslotd_wakeups_per_s']} wake-ups/s"] = \
