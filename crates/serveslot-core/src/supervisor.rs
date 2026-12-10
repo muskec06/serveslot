@@ -62,6 +62,11 @@ pub struct Config {
     /// The embedding application's part in flow control (lossless topics
     /// it publishes, its cursor slot); empty for serveslotd.
     pub app: crate::bus::AppFlow,
+    /// A lossless subscriber whose cursor holds back a full ring this long
+    /// without moving is restarted (it counts as a failure), so a frozen
+    /// or hostile reader cannot stall a topic for good (D-085). `None`:
+    /// never.
+    pub lossless_stall: Option<Duration>,
 }
 
 /// User plugins run as.
@@ -109,6 +114,7 @@ impl Default for Config {
             sandbox: true,
             line_sink: None,
             app: crate::bus::AppFlow::default(),
+            lossless_stall: Some(Duration::from_secs(10)),
         }
     }
 }
@@ -216,6 +222,10 @@ pub struct Supervisor {
     slots: Vec<Slot>,
     /// Installed manifests that could not be applied (reported once).
     rejected: Vec<PathBuf>,
+    /// Lossless readers holding back a full ring: (topic, plugin) →
+    /// (cursor, since when).
+    stalls: std::collections::HashMap<(String, String), (u64, Instant)>,
+    next_stall_check: Instant,
 }
 
 impl Supervisor {
@@ -300,6 +310,8 @@ impl Supervisor {
             isolation,
             slots: Vec::new(),
             rejected: Vec::new(),
+            stalls: Default::default(),
+            next_stall_check: Instant::now(),
         };
         for loaded in plugins {
             let slot = sup.new_slot(loaded)?;
@@ -711,6 +723,12 @@ impl Supervisor {
     /// Reaps exited processes and restarts due plugins. Call periodically.
     pub fn tick(&mut self) {
         let now = Instant::now();
+        if let Some(limit) = self.stall_limit() {
+            if now >= self.next_stall_check {
+                self.next_stall_check = now + limit / 2;
+                self.restart_stalled_readers(now, limit);
+            }
+        }
         for i in 0..self.slots.len() {
             let slot = &mut self.slots[i];
             slot.dead_groups.retain(|g| g.reap(false).is_some());
@@ -754,7 +772,66 @@ impl Supervisor {
                 at(s.started + self.cfg.stable_after);
             }
         }
+        if self.stall_limit().is_some() {
+            at(self.next_stall_check);
+        }
         next
+    }
+
+    /// The stall limit, if any lossless topic has subscribers to watch.
+    fn stall_limit(&self) -> Option<Duration> {
+        self.cfg
+            .lossless_stall
+            .filter(|_| self.bus.topics().any(|t| t.has_cursors()))
+    }
+
+    /// Kills each lossless subscriber whose cursor has held back a full
+    /// ring for `limit`; the exit path frees its cursor and restarts it.
+    fn restart_stalled_readers(&mut self, now: Instant, limit: Duration) {
+        use std::io::Write as _;
+        let mut seen = std::collections::HashSet::new();
+        let mut stalled = Vec::new();
+        for t in self.bus.topics() {
+            let readers = match t.blocking_readers() {
+                Ok(r) => r,
+                Err(e) => {
+                    eprintln!("serveslotd: {}: reading cursors: {e}", t.name);
+                    continue;
+                }
+            };
+            for (plugin, cursor) in readers {
+                let key = (t.name.clone(), plugin);
+                let since = match self.stalls.get(&key) {
+                    Some(&(c, since)) if c == cursor => since,
+                    _ => now,
+                };
+                if now - since >= limit {
+                    stalled.push(key.clone());
+                    continue;
+                }
+                self.stalls.insert(key.clone(), (cursor, since));
+                seen.insert(key);
+            }
+        }
+        self.stalls.retain(|k, _| seen.contains(k));
+        for (topic, plugin) in stalled {
+            let Some(slot) = self.slots.iter().find(|s| s.loaded.manifest.name == plugin) else {
+                continue;
+            };
+            let Some(group) = &slot.pid else { continue };
+            let msg = format!(
+                "serveslotd: {plugin}: lossless reader of {topic} held back the publisher \
+                 for {limit:?}; restarting it"
+            );
+            eprintln!("{msg}");
+            if let Ok(mut f) = fs::OpenOptions::new()
+                .append(true)
+                .open(self.log_path(&plugin))
+            {
+                let _ = writeln!(f, "{msg}");
+            }
+            group.kill();
+        }
     }
 
     fn on_exit(&mut self, i: usize, exit: Exit) {

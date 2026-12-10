@@ -149,6 +149,42 @@ impl Topic {
         }
     }
 
+    /// Lossless topic with at least one subscriber cursor.
+    pub fn has_cursors(&self) -> bool {
+        self.lossless && !self.cursors.is_empty()
+    }
+
+    /// Lossless: the subscribers whose cursor holds back a full ring (the
+    /// publisher has no room until they read), with their cursor. Slots no
+    /// subscriber owns are cleared on the way: any reader can write them,
+    /// and a forged one would stall the publisher with no one to blame.
+    pub fn blocking_readers(&self) -> io::Result<Vec<(String, u64)>> {
+        use std::sync::atomic::Ordering::SeqCst;
+        if !self.has_cursors() {
+            return Ok(Vec::new());
+        }
+        let ring = serveslot_sdk::map::Mapping::new(&self.ring, HEADER_LEN, false)?;
+        let sig = serveslot_sdk::map::Mapping::new(&self.signal, self.signal_len as usize, true)?;
+        let written = ring.u64_at(OFF_WRITE_SEQ).load(SeqCst);
+        let owned = self.cursors.len();
+        sig.u32_at(SIGNAL_OFF_NCURSORS).store(owned as u32, SeqCst);
+        for i in owned..MAX_CURSORS {
+            let c = sig.u64_at(cursor_offset(i));
+            if c.load(SeqCst) != 0 {
+                c.store(0, SeqCst);
+            }
+        }
+        let mut out = Vec::new();
+        for (plugin, &i) in &self.cursors {
+            // Cursor = next sequence number to read + 1; 0 = free.
+            let c = sig.u64_at(cursor_offset(i as usize)).load(SeqCst);
+            if c != 0 && written >= (c - 1).saturating_add(u64::from(self.capacity)) {
+                out.push((plugin.clone(), c));
+            }
+        }
+        Ok(out)
+    }
+
     fn info(&self) -> serveslot_sdk::TopicInfo {
         serveslot_sdk::TopicInfo {
             record_size: self.record_size,

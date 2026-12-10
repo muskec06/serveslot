@@ -1,0 +1,238 @@
+{
+ "name": "paylasimli-bellek-duzeltmeler",
+ "date": "2026-12-10",
+ "step": "faz-8/03b",
+ "machine": "x86_64 Intel Xeon @ 2.30GHz, 4 vCPU, Linux 6.18 (cloud container)",
+ "command": "SERVESLOT_ATTACK_OUT=... cargo test -p serveslot-core --test sdks hostile_plugin_on_shared_memory",
+ "config": {
+  "lossless_stall_s": 1,
+  "records_per_victim": 1500,
+  "max_seconds_per_case": 30
+ },
+ "changes": [
+  "Rust/C subscriber adaptive wait slice 5 ms..4 s",
+  "runtime lossless stall guard (default 10 s) + clearing unowned cursor slots"
+ ],
+ "summary": {
+  "before_03a": "stalls: zero-waiters/lossy rs-sub; freeze, cursors-low, zero-waiters lossless all",
+  "after": "all victims finish without restart except garbage-ring (hostile publisher) and cursors-low (forged cursors of every reader); cursors-free/high and spam-words on lossless may drop records (forged cursors)"
+ },
+ "cases": [
+  {
+   "attack": "zero-waiters",
+   "lossless": false,
+   "hostile_ran": true,
+   "hostile_state": "Running { pid: 6335 }",
+   "c-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6326 }",
+    "summary": "summary c n=1500 first=0 last=1499 gaps=0 lost=0"
+   },
+   "py-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6329 }",
+    "summary": "summary py n=1500 first=21 last=1520 gaps=0 lost=0"
+   },
+   "rs-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6332 }",
+    "summary": "first 0 last 1499 gaps 0 lost 0"
+   }
+  },
+  {
+   "attack": "spam-words",
+   "lossless": false,
+   "hostile_ran": true,
+   "hostile_state": "Running { pid: 6354 }",
+   "c-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6345 }",
+    "summary": "summary c n=1500 first=0 last=1499 gaps=0 lost=0"
+   },
+   "py-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6348 }",
+    "summary": "summary py n=1500 first=27 last=1526 gaps=0 lost=0"
+   },
+   "rs-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6351 }",
+    "summary": "first 0 last 1499 gaps 0 lost 0"
+   }
+  },
+  {
+   "attack": "garbage-ring",
+   "lossless": false,
+   "hostile_ran": true,
+   "hostile_state": "Failed(\"5 consecutive failures, last: Code(101)\")",
+   "c-sub": {
+    "finished": false,
+    "restarts": 0,
+    "state": "Running { pid: 6364 }",
+    "summary": ""
+   },
+   "py-sub": {
+    "finished": false,
+    "restarts": 0,
+    "state": "Running { pid: 6367 }",
+    "summary": ""
+   },
+   "rs-sub": {
+    "finished": false,
+    "restarts": 0,
+    "state": "Running { pid: 6370 }",
+    "summary": ""
+   }
+  },
+  {
+   "attack": "freeze",
+   "lossless": true,
+   "hostile_ran": true,
+   "hostile_state": "Running { pid: 6403 }",
+   "c-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6394 }",
+    "summary": "summary c n=1500 first=0 last=1499 gaps=0 lost=0"
+   },
+   "py-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6397 }",
+    "summary": "summary py n=1500 first=20 last=1519 gaps=0 lost=0"
+   },
+   "rs-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Backoff",
+    "summary": "first 0 last 1499 gaps 0 lost 0"
+   }
+  },
+  {
+   "attack": "cursors-low",
+   "lossless": true,
+   "hostile_ran": true,
+   "hostile_state": "Failed(\"5 consecutive failures, last: Signal(9)\")",
+   "c-sub": {
+    "finished": false,
+    "restarts": 4,
+    "state": "Failed(\"5 consecutive failures, last: Signal(9)\")",
+    "summary": ""
+   },
+   "py-sub": {
+    "finished": false,
+    "restarts": 4,
+    "state": "Failed(\"5 consecutive failures, last: Signal(9)\")",
+    "summary": ""
+   },
+   "rs-sub": {
+    "finished": false,
+    "restarts": 4,
+    "state": "Failed(\"5 consecutive failures, last: Signal(9)\")",
+    "summary": ""
+   }
+  },
+  {
+   "attack": "cursors-free",
+   "lossless": true,
+   "hostile_ran": true,
+   "hostile_state": "Running { pid: 6491 }",
+   "c-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6482 }",
+    "summary": "summary c n=1500 first=0 last=1499 gaps=0 lost=0"
+   },
+   "py-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6485 }",
+    "summary": "summary py n=1500 first=17 last=1516 gaps=0 lost=0"
+   },
+   "rs-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6488 }",
+    "summary": "first 0 last 1499 gaps 0 lost 0"
+   }
+  },
+  {
+   "attack": "cursors-high",
+   "lossless": true,
+   "hostile_ran": true,
+   "hostile_state": "Running { pid: 6510 }",
+   "c-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6501 }",
+    "summary": "summary c n=1500 first=0 last=1500 gaps=1 lost=1"
+   },
+   "py-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6504 }",
+    "summary": "summary py n=1500 first=15 last=1551 gaps=1 lost=37"
+   },
+   "rs-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6507 }",
+    "summary": "first 0 last 1500 gaps 1 lost 1"
+   }
+  },
+  {
+   "attack": "zero-waiters",
+   "lossless": true,
+   "hostile_ran": true,
+   "hostile_state": "Running { pid: 6530 }",
+   "c-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6521 }",
+    "summary": "summary c n=1500 first=0 last=1499 gaps=0 lost=0"
+   },
+   "py-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6524 }",
+    "summary": "summary py n=1500 first=16 last=1515 gaps=0 lost=0"
+   },
+   "rs-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Backoff",
+    "summary": "first 0 last 1499 gaps 0 lost 0"
+   }
+  },
+  {
+   "attack": "spam-words",
+   "lossless": true,
+   "hostile_ran": true,
+   "hostile_state": "Running { pid: 6549 }",
+   "c-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6540 }",
+    "summary": "summary c n=1500 first=0 last=1499 gaps=0 lost=0"
+   },
+   "py-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6543 }",
+    "summary": "summary py n=1500 first=17 last=1516 gaps=0 lost=0"
+   },
+   "rs-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 6546 }",
+    "summary": "first 0 last 1499 gaps 0 lost 0"
+   }
+  }
+ ]
+}

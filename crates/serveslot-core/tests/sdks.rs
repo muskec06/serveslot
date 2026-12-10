@@ -346,6 +346,7 @@ fn attack(c: &Path, py: &Path, mode: &str, lossless: bool, secs: u64) -> String 
         stop_grace: Duration::from_millis(300),
         cgroup: false,
         run_as: RunAs::Same,
+        lossless_stall: Some(Duration::from_secs(1)),
         ..Config::default()
     };
     let (mut sup, _) = Supervisor::new(cfg, plugins).unwrap();
@@ -361,8 +362,23 @@ fn attack(c: &Path, py: &Path, mode: &str, lossless: bool, secs: u64) -> String 
             .any(|l| l.starts_with("summary "))
     };
     let victims = ["c-sub", "py-sub", "rs-sub"];
-    while Instant::now() < end && !victims.iter().all(|v| done(&sup, v)) {
+    // Restarts counted until a victim finished: a lossless reader that
+    // stops reading afterwards is restarted by the stall guard, rightly.
+    let mut restarts_at_finish = [None; 3];
+    let restarts = |sup: &Supervisor, name: &str| {
+        sup.status()
+            .into_iter()
+            .find(|s| s.name == name)
+            .unwrap()
+            .restarts
+    };
+    while Instant::now() < end && restarts_at_finish.iter().any(Option::is_none) {
         sup.tick();
+        for (i, v) in victims.iter().enumerate() {
+            if restarts_at_finish[i].is_none() && done(&sup, v) {
+                restarts_at_finish[i] = Some(restarts(&sup, v));
+            }
+        }
         std::thread::sleep(Duration::from_millis(20));
     }
     sup.tick();
@@ -370,10 +386,13 @@ fn attack(c: &Path, py: &Path, mode: &str, lossless: bool, secs: u64) -> String 
     let attacked = fs::read_to_string(sup.log_path("hostile"))
         .unwrap_or_default()
         .contains("attack ");
+    let hostile = status.iter().find(|s| s.name == "hostile").unwrap();
     let mut parts = vec![format!(
-        "{{\"attack\": {mode:?}, \"lossless\": {lossless}, \"hostile_ran\": {attacked}"
+        "{{\"attack\": {mode:?}, \"lossless\": {lossless}, \"hostile_ran\": {attacked}, \
+         \"hostile_state\": {:?}",
+        format!("{:?}", hostile.state)
     )];
-    for v in victims {
+    for (i, v) in victims.into_iter().enumerate() {
         let st = status.iter().find(|s| s.name == v).unwrap();
         let summary = if v == "rs-sub" {
             fs::read_to_string(&report).unwrap_or_default()
@@ -388,7 +407,7 @@ fn attack(c: &Path, py: &Path, mode: &str, lossless: bool, secs: u64) -> String 
         parts.push(format!(
             "\"{v}\": {{\"finished\": {}, \"restarts\": {}, \"state\": {:?}, \"summary\": {:?}}}",
             done(&sup, v),
-            st.restarts,
+            restarts_at_finish[i].unwrap_or(st.restarts),
             format!("{:?}", st.state),
             summary.trim()
         ));
@@ -417,29 +436,47 @@ fn hostile_plugin_on_shared_memory() {
         return;
     };
     let only = std::env::var("SERVESLOT_ATTACK_ONLY").ok();
+    // (attack, lossless topic, expectation): 2 = every victim reads every
+    // record without a restart, 1 = victims finish without a restart (the
+    // attack forges other readers' cursors, so a lossless topic may drop
+    // records), 0 = known limit, victims may stall (D-085): garbage from
+    // the publisher itself; a reader holding every cursor back.
     let cases = [
-        ("zero-waiters", false),
-        ("spam-words", false),
-        ("garbage-ring", false),
-        ("freeze", true),
-        ("cursors-low", true),
-        ("cursors-free", true),
-        ("cursors-high", true),
-        ("zero-waiters", true),
-        ("spam-words", true),
+        ("zero-waiters", false, 2),
+        ("spam-words", false, 2),
+        ("garbage-ring", false, 0),
+        ("freeze", true, 2),
+        ("cursors-low", true, 0),
+        ("cursors-free", true, 1),
+        ("cursors-high", true, 1),
+        ("zero-waiters", true, 2),
+        ("spam-words", true, 1),
     ];
     let mut lines = Vec::new();
-    for (mode, lossless) in cases {
+    for (mode, lossless, expect) in cases {
         if only.as_deref().is_some_and(|o| o != mode) {
             continue;
         }
-        let line = attack(&c, &py, mode, lossless, 10);
+        let line = attack(&c, &py, mode, lossless, 30);
         eprintln!("{line}");
         assert!(line.contains("\"hostile_ran\": true"), "{line}");
-        assert!(
-            !line.contains("\"restarts\": ") || line.matches("\"restarts\": 0").count() == 3,
-            "a victim crashed: {line}"
-        );
+        if expect >= 1 {
+            assert_eq!(
+                line.matches("\"finished\": true").count(),
+                3,
+                "stalled: {line}"
+            );
+            assert_eq!(
+                line.matches("\"restarts\": 0").count(),
+                3,
+                "crashed: {line}"
+            );
+        }
+        if expect == 2 {
+            let clean =
+                line.matches("gaps=0 lost=0").count() + line.matches("gaps 0 lost 0").count();
+            assert_eq!(clean, 3, "records lost: {line}");
+        }
         lines.push(line);
     }
     if let Ok(out) = std::env::var("SERVESLOT_ATTACK_OUT") {

@@ -341,7 +341,18 @@ pub struct Subscriber {
     lost: u64,
     cursor: Option<usize>,
     scratch: Vec<u8>,
+    /// Longest sleep without a wake-up; see [`SLICE_MIN`].
+    slice: Duration,
 }
+
+/// Wait slices of a subscriber. The publisher wakes sleepers only while
+/// the shared waiter count is non-zero, and any reader can write that
+/// word: a hostile co-subscriber that zeroes it must not stall us. A slice
+/// that ends with records waiting (a missed wake-up) drops to the minimum;
+/// a quiet one doubles, up to a maximum that keeps an idle subscriber
+/// within the idle wake-up budget (D-085).
+const SLICE_MIN: Duration = Duration::from_millis(5);
+const SLICE_MAX: Duration = Duration::from_secs(4);
 
 impl Subscriber {
     /// Maps a topic from the fds the runtime granted (ring may be read-only).
@@ -405,6 +416,7 @@ impl Subscriber {
             lost: 0,
             cursor,
             scratch: Vec::new(),
+            slice: SLICE_MIN,
         }
     }
 
@@ -587,7 +599,16 @@ impl Subscriber {
             // Re-check after announcing ourselves so a concurrent send
             // either sees the waiter or is visible here.
             if self.s.write_seq().load(Ordering::SeqCst) <= self.next {
-                platform::wait(self.s.notify(), seen, Some(left));
+                let slice = left.min(self.slice);
+                let start = Instant::now();
+                platform::wait(self.s.notify(), seen, Some(slice));
+                if start.elapsed() >= slice {
+                    self.slice = if self.s.write_seq().load(Ordering::SeqCst) > self.next {
+                        SLICE_MIN
+                    } else {
+                        (self.slice * 2).min(SLICE_MAX)
+                    };
+                }
             }
             self.s.waiters().fetch_sub(1, Ordering::SeqCst);
         }
@@ -685,6 +706,43 @@ pub(crate) mod tests {
     fn oversized_record_is_rejected() {
         let (mut p, _) = pair(8, 0);
         assert!(p.send(&[0u8; 17]).is_err());
+    }
+
+    #[test]
+    fn zeroed_waiter_count_does_not_stall_a_subscriber() {
+        // A hostile co-subscriber keeps the waiter count at zero, so the
+        // publisher never wakes anyone: the subscriber must still progress.
+        let (mut p, mut subs) = pair(64, 2);
+        let hostile = subs.pop().unwrap();
+        let mut s = subs.pop().unwrap();
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stop2 = stop.clone();
+        let zeroer = std::thread::spawn(move || {
+            while !stop2.load(Ordering::Relaxed) {
+                hostile.s.waiters().store(0, Ordering::SeqCst);
+                std::hint::spin_loop();
+            }
+        });
+        let reader = std::thread::spawn(move || {
+            let mut buf = [0u8; 16];
+            let start = Instant::now();
+            loop {
+                s.recv_timeout(&mut buf, Duration::from_secs(10))
+                    .expect("subscriber stalled");
+                if u64::from_le_bytes(buf[..8].try_into().unwrap()) == 299 {
+                    return start.elapsed();
+                }
+            }
+        });
+        std::thread::sleep(Duration::from_millis(20));
+        for i in 0u64..300 {
+            p.send(&i.to_le_bytes()).unwrap();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let took = reader.join().unwrap();
+        stop.store(true, Ordering::Relaxed);
+        zeroer.join().unwrap();
+        assert!(took < Duration::from_secs(5), "took {took:?}");
     }
 
     #[test]

@@ -71,6 +71,7 @@ typedef struct {
     uint32_t cursor; /* subscriber's cursor slot, or SSP__NO_CURSOR */
     uint64_t limit;  /* publisher: sequence numbers below are free to write */
     uint32_t joins_seen;
+    uint64_t slice_ns; /* subscriber: longest sleep without a wake-up (0 = minimum) */
 #ifdef _WIN32
     void *notify_event;  /* wakes waiters on the notify word */
     void *release_event; /* wakes a lossless publisher waiting for room */
@@ -632,6 +633,9 @@ static int ssp__try(ssp_topic *t, void *buf, size_t cap) {
     }
 }
 
+#define SSP__SLICE_MIN_NS 5000000u
+#define SSP__SLICE_MAX_NS 4000000000u
+
 int ssp_recv(ssp_topic *t, void *buf, size_t cap, int timeout_ms) {
     uint64_t end = ssp__now_ns() + (timeout_ms >= 0 ? (uint64_t)timeout_ms * 1000000u : 0);
     for (;;) {
@@ -644,9 +648,24 @@ int ssp_recv(ssp_topic *t, void *buf, size_t cap, int timeout_ms) {
             if (now >= end) { errno = EAGAIN; return -1; }
             left = end - now;
         }
+        /* Any reader can zero the waiter count, and then the publisher
+         * wakes no one: sleep in slices that drop to the minimum after a
+         * missed wake-up and double while quiet (D-085). */
+        if (t->slice_ns < SSP__SLICE_MIN_NS) t->slice_ns = SSP__SLICE_MIN_NS;
+        uint64_t slice = left < t->slice_ns ? left : t->slice_ns;
         __atomic_fetch_add(SSP__WAITERS(t), 1, __ATOMIC_SEQ_CST);
-        if (__atomic_load_n(SSP__WSEQ(t), __ATOMIC_SEQ_CST) <= t->next)
-            ssp__wait(t, seen, left);
+        if (__atomic_load_n(SSP__WSEQ(t), __ATOMIC_SEQ_CST) <= t->next) {
+            uint64_t start = ssp__now_ns();
+            ssp__wait(t, seen, slice);
+            if (ssp__now_ns() - start >= slice) {
+                if (__atomic_load_n(SSP__WSEQ(t), __ATOMIC_SEQ_CST) > t->next)
+                    t->slice_ns = SSP__SLICE_MIN_NS;
+                else if (t->slice_ns < SSP__SLICE_MAX_NS / 2)
+                    t->slice_ns *= 2;
+                else
+                    t->slice_ns = SSP__SLICE_MAX_NS;
+            }
+        }
         __atomic_fetch_sub(SSP__WAITERS(t), 1, __ATOMIC_SEQ_CST);
     }
 }
