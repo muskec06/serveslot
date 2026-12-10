@@ -110,7 +110,8 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   İngilizce. STATUS, devir notları, kararlar, adım dosyaları ve raporlar Türkçe.
 
 ## Mevcut faz
-Faz 7 — Masaüstü akışı ve gömülü kip uyandırıcıları: geri basınçlı (lossless) masaüstü zinciri,
-macOS/Windows gömülü host olay güdümlü bekleme. Faz 0–6 kapıları geçti (Faz 4–6 yalnız Linux, D-055/D-063/D-074).
-macOS/Windows paketleri ertelendi. v0.1.0 yayını, yayın anahtarı, ücretli imza ve paket deposu kullanıcı
-kararıdır. Lisans çift: AGPL-3.0-only + ticari (D-047).
+Faz 8 — Güvenlik denetimi ve sertleştirme: tehdit modeli, RUSTSEC taraması, paylaşımlı bellek protokolü
+saldırıları, unsafe denetimi, macOS/Windows saldırgan takımı, paket saldırıları ve kod incelemesi (D-083).
+Faz 0–7 kapıları geçti (Faz 4–6 yalnız Linux, D-055/D-063/D-074; Faz 7 D-082). macOS/Windows paketleri
+ertelendi. v0.1.0 yayını, yayın anahtarı, ücretli imza/denetim ve paket deposu kullanıcı kararıdır.
+Lisans çift: AGPL-3.0-only + ticari (D-047).

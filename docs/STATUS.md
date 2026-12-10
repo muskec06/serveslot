@@ -4,7 +4,7 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** kullanıcı kararı (Faz 7 kapısı geçti): devam (Faz 8 güvenlik) / yön değiştir / dur.
+**Sıradaki adım:** faz-8/01 Tehdit modeli.
 **Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-10 faz-7 faz sonu](reports/2026-12-10-faz-7-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074), Faz 7 masaüstü akışı (kapı geçti 2026-12-10, D-082)
@@ -21,13 +21,21 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | 5 | Linux üretim sağlamlığı | 6 | tamam |
 | 6 | Linux masaüstü | 8 | tamam |
 | 7 | Masaüstü akışı ve gömülü kip uyandırıcıları | 6 | tamam |
+| 8 | Güvenlik denetimi ve sertleştirme | 7 | aktif |
 
 ## Faz 8
 
-Kullanıcı kararı bekleniyor (faz-7/04 kapısı). Seçilirse tablo docs/steps/faz-8/ dosya adlarından kurulur.
+| Adım | Durum | Commit |
+| --- | --- | --- |
+| [01-tehdit-modeli](steps/faz-8/01-tehdit-modeli.md) | bekliyor | |
+| [02-bagimlilik-aciklari](steps/faz-8/02-bagimlilik-aciklari.md) | bekliyor | |
+| [03-paylasimli-bellek-saldirilari](steps/faz-8/03-paylasimli-bellek-saldirilari.md) | bekliyor | |
+| [04-unsafe-denetimi](steps/faz-8/04-unsafe-denetimi.md) | bekliyor | |
+| [05-macos-windows-saldirgan](steps/faz-8/05-macos-windows-saldirgan.md) | bekliyor | |
+| [06-paket-saldirilari-inceleme](steps/faz-8/06-paket-saldirilari-inceleme.md) | bekliyor | |
+| [07-faz8-kapisi](steps/faz-8/07-faz8-kapisi.md) | bekliyor | |
 
 ## Kullanıcıdan beklenen
-- Faz 7 kapısından sonra önerilen faz: güvenlik denetimi ve sertleştirme ([taslak](plans/faz-8-guvenlik-taslak.md), D-080).
 - Kararlar devredildi (2026-12-04). Repo public, lisans çift: AGPL-3.0-only + ticari (D-047); ticari sözleşme metni, CLA ve marka tescili kullanıcıda.
 
 ## Denenip alınmayanlar (en fazla 5 satır; eskiler history'ye)
