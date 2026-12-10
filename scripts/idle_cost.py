@@ -129,6 +129,35 @@ if WIN:
         c = ctypes.c_uint64()
         return c.value if _k32.QueryProcessCycleTime(h, ctypes.byref(c)) else 0
 
+    class _ThreadEntry(ctypes.Structure):
+        _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD), ("th32ThreadID", wintypes.DWORD),
+                    ("th32OwnerProcessID", wintypes.DWORD), ("tpBasePri", ctypes.c_long),
+                    ("tpDeltaPri", ctypes.c_long), ("dwFlags", wintypes.DWORD)]
+
+    _k32.OpenThread.restype = wintypes.HANDLE
+
+    def thread_cycles(pid):
+        """{thread name or id: cycles} of one process (Rust names its threads)."""
+        snap = _k32.CreateToolhelp32Snapshot(4, 0)  # TH32CS_SNAPTHREAD
+        out, e = {}, _ThreadEntry()
+        e.dwSize = ctypes.sizeof(e)
+        ok = _k32.Thread32First(snap, ctypes.byref(e))
+        while ok:
+            if e.th32OwnerProcessID == pid:
+                h = _k32.OpenThread(0x0800, False, e.th32ThreadID)  # THREAD_QUERY_LIMITED_INFORMATION
+                if h:
+                    c, name = ctypes.c_uint64(), ctypes.c_wchar_p()
+                    _k32.QueryThreadCycleTime(h, ctypes.byref(c))
+                    label = str(e.th32ThreadID)
+                    if _k32.GetThreadDescription(h, ctypes.byref(name)) >= 0 and name.value:
+                        label = f"{name.value}#{e.th32ThreadID}"
+                        _k32.LocalFree(name)
+                    out[label] = c.value
+                    _k32.CloseHandle(h)
+            ok = _k32.Thread32Next(snap, ctypes.byref(e))
+        _k32.CloseHandle(snap)
+        return out
+
     def _rss(h):
         m = _Mem()
         m.cb = ctypes.sizeof(m)
@@ -294,9 +323,11 @@ def main():
         pids = plugin_pids(p.pid)
         b0 = sample(base.pid, []) if a.embedded else None
         s0 = sample(p.pid, pids)
+        t0 = thread_cycles(p.pid) if WIN else {}
         rss0 = rss_kb(p.pid)
         time.sleep(a.seconds)
         s1 = sample(p.pid, pids)
+        t1 = thread_cycles(p.pid) if WIN else {}
         b1 = sample(base.pid, []) if a.embedded else None
         el = s1["t"] - s0["t"]
         res["idle"] = {
@@ -319,6 +350,8 @@ def main():
                 i[k] = None  # not measurable without admin rights
             i["serveslotd_mcycles_per_s"] = round((s1["sd_cyc"] - s0["sd_cyc"]) / el / 1e6, 3)
             i["plugin_mcycles_per_s_each"] = round((s1["pl_cyc"] - s0["pl_cyc"]) / el / 1e6 / max(1, len(pids)), 3)
+            busy = {k: round((v - t0.get(k, 0)) / el / 1e6, 3) for k, v in t1.items()}
+            i["host_threads_mcycles_per_s"] = dict(sorted(busy.items(), key=lambda kv: -kv[1])[:8])
             cap = BUDGET["windows_cpu_percent"]
             checks[f"host CPU <= {cap} %"] = i["serveslotd_cpu_percent"] <= cap
             checks[f"plugins CPU <= {cap} % each"] = i["plugins_cpu_percent"] / max(1, len(pids)) <= cap
