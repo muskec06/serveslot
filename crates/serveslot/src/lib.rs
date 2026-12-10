@@ -66,8 +66,10 @@ const TICK: Duration = Duration::from_millis(5);
 /// and requests wake it at once (pidfd, kqueue or process handles).
 const IDLE_MAX: Duration = Duration::from_secs(1);
 /// How often the host looks at the slots folder by itself (packages put
-/// there by other means, probation of new versions).
-const SYNC_EVERY: Duration = Duration::from_secs(1);
+/// there by other means) while a new version is on probation, and while not
+/// (D-081: a scan costs about 1 ms on Windows; `install`/`remove` sync at once).
+const SYNC_TRIAL: Duration = Duration::from_secs(1);
+const SYNC_IDLE: Duration = Duration::from_secs(5);
 
 pub struct HostBuilder {
     slots: PathBuf,
@@ -242,14 +244,21 @@ impl Host {
                     // Plugins are started from this thread only: their
                     // parent-death signal follows it (and so the process).
                     let mut last = first;
-                    let mut next_sync = Instant::now() + SYNC_EVERY;
+                    let every = |sup: &Supervisor| {
+                        if sup.on_trial() {
+                            SYNC_TRIAL
+                        } else {
+                            SYNC_IDLE
+                        }
+                    };
+                    let mut next_sync = Instant::now() + every(&sup);
                     while !stop.load(Ordering::Relaxed) {
                         sup.tick();
                         let asked = sync_rx.try_recv().ok();
                         let mut answer = None;
                         if asked.is_some() || Instant::now() >= next_sync {
-                            next_sync = Instant::now() + SYNC_EVERY;
                             let msgs = sup.sync_installed(&dir);
+                            next_sync = Instant::now() + every(&sup);
                             if let Err(e) = topics.lock().unwrap().refresh(&sup) {
                                 let _ = tx.send(Event::Failed {
                                     name: String::new(),

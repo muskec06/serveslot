@@ -595,6 +595,12 @@ impl Supervisor {
     /// Ends probations: a new version that crashed, or did not say Hello
     /// within `health.ready_seconds`, is replaced by the version it
     /// replaced (also on disk); one that ran `health.stable_seconds` is kept.
+    /// A new version is on probation: [`check_trials`](Self::check_trials)
+    /// should run often.
+    pub fn on_trial(&self) -> bool {
+        self.slots.iter().any(|s| s.trial.is_some())
+    }
+
     pub fn check_trials(&mut self) -> Vec<String> {
         let mut out = Vec::new();
         for i in 0..self.slots.len() {
