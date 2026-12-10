@@ -28,7 +28,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | Adım | Durum | Commit |
 | --- | --- | --- |
 | [01-tehdit-modeli](steps/faz-8/01-tehdit-modeli.md) | tamam | (ece4685) |
-| [02-bagimlilik-aciklari](steps/faz-8/02-bagimlilik-aciklari.md) | tamam | (bu commit) |
+| [02-bagimlilik-aciklari](steps/faz-8/02-bagimlilik-aciklari.md) | tamam | (2eebc19) |
 | [03-paylasimli-bellek-saldirilari](steps/faz-8/03-paylasimli-bellek-saldirilari.md) | bekliyor | |
 | [04-unsafe-denetimi](steps/faz-8/04-unsafe-denetimi.md) | bekliyor | |
 | [05-macos-windows-saldirgan](steps/faz-8/05-macos-windows-saldirgan.md) | bekliyor | |
@@ -44,7 +44,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-8/02-bagimlilik-aciklari — tamam (bu commit)
+### faz-8/02-bagimlilik-aciklari — tamam (2eebc19)
 - Ne var: scripts/rustsec_audit.py (cargo audit --json sarmalayıcı; açık ve yanked → FAIL, ürün/bench ayrımı), scripts/rustsec_ignore.txt (boş, gerekçe zorunlu), .github/workflows/audit.yml (her push + haftalık)
 - Sonraki adımın kullanacağı: rustsec.json artifact'ı (gate_faz8.py)
 - Çalıştır: `python3 scripts/rustsec_audit.py` (cargo-audit 0.23.0 gerekir)
