@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-7/03 Windows gömülü host uyandırıcısı.
-**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-7/04 Faz 7 kapısı.
+**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-09 faz-7 ara](reports/2026-12-09-faz-7-ara.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074)
 
@@ -30,7 +30,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [01b-sdk-kayipsiz](steps/faz-7/01b-sdk-kayipsiz.md) | tamam | (ac81ed9) |
 | [01c-kayipsiz-kiyas](steps/faz-7/01c-kayipsiz-kiyas.md) | tamam | (5ce7356) |
 | [02-macos-gomulu-uyandirici](steps/faz-7/02-macos-gomulu-uyandirici.md) | tamam | (c564459) |
-| [03-windows-gomulu-uyandirici](steps/faz-7/03-windows-gomulu-uyandirici.md) | bekliyor | |
+| [03-windows-gomulu-uyandirici](steps/faz-7/03-windows-gomulu-uyandirici.md) | tamam | (e09a586) |
 | [04-faz7-kapisi](steps/faz-7/04-faz7-kapisi.md) | bekliyor | |
 
 ## Kullanıcıdan beklenen
@@ -42,6 +42,14 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-7/03-windows-gomulu-uyandirici — tamam (e09a586)
+- Ne var: platform/windows/child.rs `Waker` (WaitForMultipleObjects: istek olayı + eklenti başına SYNCHRONIZE tanıtıcısı, 63'ten fazlası/açılamayan pid → 5 ms); supervisor hiçbir platformda çalışan eklenti için yoklamaz; proto windows.rs boşta dilim 2→100 ms katlanır; gömülü host slots taraması 5 sn (deneme varken 1 sn, `Supervisor::on_trial`); idle_cost.py Windows (CPU tik + QueryProcessCycleTime + thread başına döngü); embedded_soak medyan ölçütü + 29/59 sn örnekleme
+- Sonraki adımın kullanacağı: results/2026-12-10-x86-windows-bosta-gomulu.json, results/2026-12-09-arm64-macos-bosta-gomulu.json, kayıpsız kıyas dosyaları
+- Çalıştır: `python3 scripts/idle_cost.py --embedded --seconds 60`
+- Ölçüm: Windows x86 (AMD EPYC, CI 48447398078) host %0 CPU (tik), 0,70 Mdöngü/sn (önce 2,6–3,9); eklenti başı 0,23–0,32 Mdöngü/sn (önce 1,24); ölüm fark etme 4 µs
+- Karar: D-081
+- Açık/sorun: Windows'ta süreç başı bağlam geçişi yetkisiz okunamıyor, bütçe CPU (%0,1); eklentiler boşta ~10 uyanma/sn (dilim), D-071'in 0,5/sn'si Windows'ta tutmuyor
 
 ### faz-7/02-macos-gomulu-uyandirici — tamam (c564459)
 - Ne var: serveslot-core platform/macos/child.rs (`Waker`: kqueue, eklenti pid'leri EVFILT_PROC/NOTE_EXIT + istek soketi EVFILT_READ); supervisor `next_wakeup` yalnız Windows'ta yoklar; idle_cost.py macOS (proc_pidinfo `pti_csw`/CPU/RSS, `ps` ile eklentiler); macos.yml boşta ölçüm adımı; test `idle_host_notices_a_plugin_exit_at_once`
@@ -57,12 +65,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm: 1080p@1000 istek, lossless/soket verimi arm64 736,8/694,1 (1,06×), x86 EPYC 9V74 653,8/636,2 (1,03×), EPYC 7763 471,4/546,5 (0,86×); lossless kayıp 0, kare başı CPU 3,0–4,2 ms (soket 4,2–4,8); lossy 4000–8600 kayıp; aşırı yükte lossless medyan gecikme 26–37 ms (soket 5–6); CI run 48364190631 (+x86 yeniden koşu); results/2026-12-09-*-masaustu-kiyas-kayipsiz*.json
 - Karar: D-078 (verim üstünlüğü iddia edilmez)
 - Açık/sorun: ilk ölçümde darboğaz posterize'nin fazladan kopyalarıydı (düzeltildi); EPYC 7763'te kalan fark açıklanmadı
-
-### faz-7/01b-sdk-kayipsiz — tamam (ac81ed9)
-- Ne var: sdk/c/serveslot_plugin.h protokol 4 (`ssp__open` akış alanları + katılma, `ssp__moved`, `ssp__scan`, `ssp__wait_room`, `ssp_send_timeout`, `ssp_close` imleci bırakır; `ssp__wait_on/wake_on` kelime + Windows olayı); sdk/python/serveslot_plugin.py protokol 4 (`Topic._wait_room`, `_moved`, `close`, `send(timeout=)`); counter örnekleri özetten sonra konuyu kapatır; tests/sdks.rs `lossless_*` (8'lik halka, yayıncı tam hız, Rust/C/Python)
-- Sonraki adımın kullanacağı: invert.c `ssp_send`, posterize.py `send` lossless konuda bekler; chain.py `write_slots`'a `lossless = true` eklenecek
-- Çalıştır: `cargo test -p serveslot-core --test sdks lossless`
-- Ölçüm: protokol 3 SDK'larıyla aynı test C abonede 1098/2598 kayıp, protokol 4 ile 0 (yerel, root kapsayıcı)
-- Karar: D-077
-- Açık/sorun: Python'da bellek çiti yok (arm64'te sıralama varsayımı damga kontrolüne dayanır)
-

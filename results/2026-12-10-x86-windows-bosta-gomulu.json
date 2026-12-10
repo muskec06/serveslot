@@ -1,0 +1,76 @@
+{
+ "check": "idle-cost",
+ "date": "2026-12-10",
+ "passed": true,
+ "mode": "embedded, user",
+ "budget": {
+  "serveslotd_wakeups_per_s": 2.0,
+  "plugin_wakeups_per_s": 0.5,
+  "serveslotd_rss_kb": 5120,
+  "windows_cpu_percent": 0.1
+ },
+ "machine": {
+  "arch": "AMD64",
+  "kernel": "2025Server",
+  "cpu": "AMD64 Family 25 Model 17 Stepping 1, AuthenticAMD",
+  "cpus": 4
+ },
+ "checks": {
+  "all plugins running": true,
+  "host CPU <= 0.1 %": true,
+  "plugins CPU <= 0.1 % each": true,
+  "stops within 10 s": true
+ },
+ "idle": {
+  "seconds": 60.0,
+  "plugins": 10,
+  "serveslotd_wakeups_per_s": null,
+  "plugin_wakeups_per_s_each": null,
+  "serveslotd_cpu_percent": 0.0,
+  "plugins_cpu_percent": 0.156,
+  "serveslotd_rss_kb": [
+   19708,
+   19652
+  ],
+  "serveslotd_threads": 22,
+  "plugins_rss_kb": 36888,
+  "bare_interpreter": {
+   "wakeups_per_s": 0.0,
+   "cpu_percent": 0.0,
+   "mcycles_per_s": 0.018
+  },
+  "serveslotd_mcycles_per_s": 0.705,
+  "plugin_mcycles_per_s_each": 0.318,
+  "host_threads_mcycles_per_s": {
+   "serveslot#828": 0.737,
+   "8236": 0.0,
+   "ctl-idle0#3956": 0.0,
+   "log-idle0#3040": 0.0,
+   "ctl-idle1#5620": 0.0,
+   "log-idle1#1328": 0.0,
+   "ctl-idle2#7376": 0.0,
+   "log-idle2#8584": 0.0
+  }
+ },
+ "stop_s": 0.015,
+ "serveslotd_log_tail": "ready\n",
+ "source": {
+  "ci_run": 48447398078,
+  "commit": "e09a586",
+  "workflow": "windows.yml"
+ },
+ "history": {
+  "note": "host thread mcycles/s before: 5 ms poll (not measured), per-second folder scan 2.6-3.9 (c967824..004e701), after 5 s scan 0.705; plugins 1.244 with 2 ms slices, 0.23-0.32 with idle slice backoff",
+  "runs": [
+   48408856437,
+   48418564640,
+   48428887393,
+   48439266299
+  ]
+ },
+ "exit_wakeup_test": {
+  "test": "idle_host_notices_a_plugin_exit_at_once",
+  "worst_of_3": "4 us (run 48418564640)",
+  "limit_ms": 400
+ }
+}
