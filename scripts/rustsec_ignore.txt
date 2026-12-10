@@ -1,0 +1,2 @@
+# RUSTSEC advisories accepted on purpose: `RUSTSEC-YYYY-NNNN | reason` (faz-8/02).
+# Empty: every advisory fails CI.

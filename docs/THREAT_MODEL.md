@@ -43,7 +43,7 @@ trusted signing key, denial of service by the machine's owner.
 | B9 | Status / control sockets of serveslotd | local user | Socket mode 0600 / state dir permissions; user mode refuses peers outside its user namespace | `hostile_check.py` `status_socket`, `state_dir`; `status.rs` `second_daemon_does_not_steal_the_socket` | Peer credential check per request, Windows named pipe ACL → 06 |
 | B10 | Slots folder written by other means | local user with write access | Folder permissions only (installed by root or the service user) | — (documented) | State the requirement in SECURITY.md → 06 |
 | B11 | Runtime code itself (`unsafe` at fd/mmap/FFI boundaries) | any input above | `unsafe` only at boundaries with a SAFETY comment | Code review; `clippy -D warnings` | Audit of every `unsafe`, ASan/TSan/Miri → 04 |
-| B12 | Third-party crates | supply chain | Few dependencies, license audit, `Cargo.lock` with `--locked` | `scripts/license_audit.py` (CI) | RUSTSEC advisory scan → 02 |
+| B12 | Third-party crates | supply chain | Few dependencies, license audit, `Cargo.lock` with `--locked` | `scripts/license_audit.py` (CI); `scripts/rustsec_audit.py` (audit.yml: every push and weekly, fails on any vulnerability or yanked crate) | — |
 
 ## Platform differences
 

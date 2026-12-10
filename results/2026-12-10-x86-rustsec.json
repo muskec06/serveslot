@@ -1,0 +1,300 @@
+{
+ "check": "rustsec",
+ "date": "2026-12-10",
+ "before": {
+  "check": "rustsec",
+  "date": "2026-12-10",
+  "passed": false,
+  "database": {
+   "advisory-count": 1631,
+   "last-commit": "33837d4d9887db71855120f476f7d72bcfc9dc50",
+   "last-updated": "2026-12-09T21:41:00-07:00"
+  },
+  "dependencies": 292,
+  "ignored": {},
+  "findings": [
+   {
+    "kind": "vulnerability",
+    "id": "RUSTSEC-2026-0650",
+    "crate": "serde_json",
+    "version": "1.0.154",
+    "title": "Parsing Value from untrusted input can overflow stack",
+    "patched": [
+     ">=1.0.157"
+    ],
+    "product": false,
+    "fails": true
+   },
+   {
+    "kind": "vulnerability",
+    "id": "RUSTSEC-2026-0659",
+    "crate": "serde_json",
+    "version": "1.0.154",
+    "title": "Deserialization of `bool` in a map key can produce non-UTF-8 error message",
+    "patched": [
+     ">=1.0.156"
+    ],
+    "product": false,
+    "fails": true
+   },
+   {
+    "kind": "vulnerability",
+    "id": "RUSTSEC-2026-0649",
+    "crate": "serde_json",
+    "version": "1.0.154",
+    "title": "Deserializing RawValue from Map skips JSON validation",
+    "patched": [
+     ">=1.0.157"
+    ],
+    "product": false,
+    "fails": true
+   },
+   {
+    "kind": "vulnerability",
+    "id": "RUSTSEC-2026-0635",
+    "crate": "wasmtime",
+    "version": "49.0.7",
+    "title": "Incorrect state on partial writes and cancellation can lead to a host-side panic",
+    "patched": [
+     ">=48.0.11, <49.0.0",
+     ">=50.0.4"
+    ],
+    "product": false,
+    "fails": true
+   },
+   {
+    "kind": "vulnerability",
+    "id": "RUSTSEC-2026-0636",
+    "crate": "wasmtime",
+    "version": "49.0.7",
+    "title": "Call hook error in table.grow: null in non-nullable table segfaults host",
+    "patched": [
+     ">=48.0.11, <49.0.0",
+     ">=50.0.4, <51.0.0",
+     ">=51.0.1"
+    ],
+    "product": false,
+    "fails": true
+   },
+   {
+    "kind": "vulnerability",
+    "id": "RUSTSEC-2026-0638",
+    "crate": "wasmtime",
+    "version": "49.0.7",
+    "title": "Fuel amplification: Cranelift LICM can cause execution time superlinear in fuel use",
+    "patched": [
+     ">=36.0.24, <37.0.0",
+     ">=48.0.11, <49.0.0",
+     ">=50.0.4, <51.0.0",
+     ">=51.0.1"
+    ],
+    "product": false,
+    "fails": true
+   },
+   {
+    "kind": "vulnerability",
+    "id": "RUSTSEC-2026-0646",
+    "crate": "wasmtime",
+    "version": "49.0.7",
+    "title": "Component self-instantiation with resources may lead to runtime panics",
+    "patched": [
+     ">=36.0.24, <37.0.0",
+     ">=48.0.11, <49.0.0",
+     ">=50.0.4, <51.0.0",
+     ">=51.0.1"
+    ],
+    "product": false,
+    "fails": true
+   },
+   {
+    "kind": "vulnerability",
+    "id": "RUSTSEC-2026-0642",
+    "crate": "wasmtime",
+    "version": "49.0.7",
+    "title": "Stale stack limit on cross-thread re-entry allows guest to overflow stack",
+    "patched": [
+     ">=36.0.24, <37.0.0",
+     ">=48.0.11, <49.0.0",
+     ">=50.0.4, <51.0.0",
+     ">=51.0.1"
+    ],
+    "product": false,
+    "fails": true
+   },
+   {
+    "kind": "vulnerability",
+    "id": "RUSTSEC-2026-0648",
+    "crate": "wasmtime",
+    "version": "49.0.7",
+    "title": "Lists of zero-sized types consume no hostcall fuel; guest can stall host",
+    "patched": [
+     ">=36.0.24, <37.0.0",
+     ">=48.0.11, <49.0.0",
+     ">=50.0.4, <51.0.0",
+     ">=51.0.1"
+    ],
+    "product": false,
+    "fails": true
+   },
+   {
+    "kind": "vulnerability",
+    "id": "RUSTSEC-2026-0634",
+    "crate": "wasmtime",
+    "version": "49.0.7",
+    "title": "Cranelift spillslot offsets wrap for very large function frames",
+    "patched": [
+     ">=36.0.24, <37.0.0",
+     ">=48.0.11, <49.0.0",
+     ">=50.0.4, <51.0.0",
+     ">=51.0.1"
+    ],
+    "product": false,
+    "fails": true
+   },
+   {
+    "kind": "vulnerability",
+    "id": "RUSTSEC-2026-0641",
+    "crate": "wasmtime",
+    "version": "49.0.7",
+    "title": "Stale exit FP in resource.drop lets guest segfault host via call hooks",
+    "patched": [
+     ">=48.0.11, <49.0.0",
+     ">=50.0.4, <51.0.0",
+     ">=51.0.1"
+    ],
+    "product": false,
+    "fails": true
+   },
+   {
+    "kind": "vulnerability",
+    "id": "RUSTSEC-2026-0639",
+    "crate": "wasmtime",
+    "version": "49.0.7",
+    "title": "Wasm bulk memory operations (`memory.copy`, `memory.fill`) lack Spectre guards",
+    "patched": [
+     ">=36.0.24, <37.0.0",
+     ">=48.0.11, <49.0.0",
+     ">=50.0.4, <51.0.0",
+     ">=51.0.1"
+    ],
+    "product": false,
+    "fails": true
+   },
+   {
+    "kind": "vulnerability",
+    "id": "RUSTSEC-2026-0647",
+    "crate": "wasmtime",
+    "version": "49.0.7",
+    "title": "Panic from reusing subtask id from canceled task",
+    "patched": [
+     ">=48.0.11, <49.0.0",
+     ">=50.0.4"
+    ],
+    "product": false,
+    "fails": true
+   },
+   {
+    "kind": "vulnerability",
+    "id": "RUSTSEC-2026-0643",
+    "crate": "wasmtime",
+    "version": "49.0.7",
+    "title": "Guest can panic host after a host resource destructor swallows a trap",
+    "patched": [
+     ">=48.0.11, <49.0.0",
+     ">=50.0.4, <51.0.0",
+     ">=51.0.1"
+    ],
+    "product": false,
+    "fails": true
+   },
+   {
+    "kind": "vulnerability",
+    "id": "RUSTSEC-2026-0637",
+    "crate": "wasmtime",
+    "version": "49.0.7",
+    "title": "Cranelift: various jump offsets could overflow at extreme ends of ranges.",
+    "patched": [
+     ">=36.0.24, <37.0.0",
+     ">=48.0.11, <49.0.0",
+     ">=50.0.4, <51.0.0",
+     ">=51.0.1"
+    ],
+    "product": false,
+    "fails": true
+   },
+   {
+    "kind": "vulnerability",
+    "id": "RUSTSEC-2026-0633",
+    "crate": "wasmtime",
+    "version": "49.0.7",
+    "title": "Memory corruption when a non-exported module from a component is instantiated",
+    "patched": [
+     ">=36.0.24, <37.0.0",
+     ">=48.0.11, <49.0.0",
+     ">=50.0.4, <51.0.0",
+     ">=51.0.1"
+    ],
+    "product": false,
+    "fails": true
+   },
+   {
+    "kind": "vulnerability",
+    "id": "RUSTSEC-2026-0640",
+    "crate": "wasmtime",
+    "version": "49.0.7",
+    "title": "Invalid roots returned from struct/array downcasts on `OwnedRooted`/`ManuallyRooted`",
+    "patched": [
+     ">=36.0.24, <37.0.0",
+     ">=48.0.11, <49.0.0",
+     ">=50.0.4, <51.0.0",
+     ">=51.0.1"
+    ],
+    "product": false,
+    "fails": true
+   },
+   {
+    "kind": "yanked",
+    "id": null,
+    "crate": "serde",
+    "version": "1.0.229",
+    "title": null,
+    "product": true,
+    "fails": true
+   },
+   {
+    "kind": "yanked",
+    "id": null,
+    "crate": "serde_core",
+    "version": "1.0.229",
+    "title": null,
+    "product": true,
+    "fails": true
+   },
+   {
+    "kind": "yanked",
+    "id": null,
+    "crate": "serde_derive",
+    "version": "1.0.229",
+    "title": null,
+    "product": true,
+    "fails": true
+   }
+  ],
+  "machine": "local container (Linux x86_64); cargo-audit 0.23.0"
+ },
+ "after": {
+  "check": "rustsec",
+  "date": "2026-12-10",
+  "passed": true,
+  "database": {
+   "advisory-count": 1631,
+   "last-commit": "33837d4d9887db71855120f476f7d72bcfc9dc50",
+   "last-updated": "2026-12-09T21:41:00-07:00"
+  },
+  "dependencies": 283,
+  "ignored": {},
+  "findings": [],
+  "machine": "local container (Linux x86_64); cargo-audit 0.23.0"
+ },
+ "change": "serde/serde_core/serde_derive 1.0.229 (yanked) -> 1.0.230; serde_json 1.0.154 -> 1.0.157; serveslot-bench: extism 1.41 -> 1.42, wasmtime 49.0.7 -> 50.0.4"
+}

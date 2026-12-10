@@ -43,3 +43,11 @@
 - Ölçüm: macOS arm64 (Apple M1 sanal, CI 48372649961) gömülü host boşta 1,18 uyanma/sn, %0,075 CPU, eklentiler 0/sn; ölüm fark etme en kötü 0,6 ms (results/2026-12-09-arm64-macos-bosta-gomulu.json)
 - Karar: D-079; embedded_soak fd/iş parçacığı ölçütü taban (min) oldu (arm64'te paket döngüsü anına denk gelen tepe)
 - Açık/sorun: yok
+
+### faz-7/03-windows-gomulu-uyandirici — tamam (e09a586)
+- Ne var: platform/windows/child.rs `Waker` (WaitForMultipleObjects: istek olayı + eklenti başına SYNCHRONIZE tanıtıcısı, 63'ten fazlası/açılamayan pid → 5 ms); supervisor hiçbir platformda çalışan eklenti için yoklamaz; proto windows.rs boşta dilim 2→100 ms katlanır; gömülü host slots taraması 5 sn (deneme varken 1 sn, `Supervisor::on_trial`); idle_cost.py Windows (CPU tik + QueryProcessCycleTime + thread başına döngü); embedded_soak medyan ölçütü + 29/59 sn örnekleme
+- Sonraki adımın kullanacağı: results/2026-12-10-x86-windows-bosta-gomulu.json, results/2026-12-09-arm64-macos-bosta-gomulu.json, kayıpsız kıyas dosyaları
+- Çalıştır: `python3 scripts/idle_cost.py --embedded --seconds 60`
+- Ölçüm: Windows x86 (AMD EPYC, CI 48447398078) host %0 CPU (tik), 0,70 Mdöngü/sn (önce 2,6–3,9); eklenti başı 0,23–0,32 Mdöngü/sn (önce 1,24); ölüm fark etme 4 µs
+- Karar: D-081
+- Açık/sorun: Windows'ta süreç başı bağlam geçişi yetkisiz okunamıyor, bütçe CPU (%0,1); eklentiler boşta ~10 uyanma/sn (dilim), D-071'in 0,5/sn'si Windows'ta tutmuyor

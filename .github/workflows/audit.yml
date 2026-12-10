@@ -1,0 +1,29 @@
+# RUSTSEC advisory scan (faz-8/02, THREAT_MODEL B12): every push and weekly,
+# since new advisories appear without any change here.
+name: audit
+on:
+  push:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rustsec:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cargo-audit
+          key: cargo-audit-0.23.0
+      - name: Install cargo-audit
+        run: command -v cargo-audit || cargo install cargo-audit --version 0.23.0 --locked
+      - name: Scan Cargo.lock against RUSTSEC
+        run: python3 scripts/rustsec_audit.py --out rustsec.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rustsec
+          path: rustsec.json
