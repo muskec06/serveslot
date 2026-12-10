@@ -291,11 +291,11 @@ fn main() {
             );
             forever();
         }
+        #[cfg(unix)]
+        "ringattack" => ringattack::run(&arg(1), &arg(2)),
         // Something for `hostile` to attack: a secret in its work dir and
         // in /dev/shm, an abstract Unix socket; prints its pid.
         #[cfg(target_os = "linux")]
-        #[cfg(unix)]
-        "ringattack" => ringattack::run(&arg(1), &arg(2)),
         "victim" => {
             std::fs::write("secret.txt", b"victim secret").unwrap();
             let _ = std::fs::write("/dev/shm/serveslot-victim", b"victim secret");
