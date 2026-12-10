@@ -1,0 +1,230 @@
+{
+ "name": "paylasimli-bellek-saldirilari",
+ "date": "2026-12-10",
+ "step": "faz-8/03a",
+ "machine": "x86_64 Intel Xeon @ 2.30GHz, 4 vCPU, Linux 6.18 (cloud container)",
+ "command": "SERVESLOT_ATTACK_OUT=... cargo test -p serveslot-core --test sdks hostile_plugin_on_shared_memory",
+ "records_per_victim": 1500,
+ "seconds_per_case": 10,
+ "victims": "c-sub (C SDK), py-sub (Python SDK), rs-sub (Rust SDK testee); honest publisher rs-pub except garbage-ring",
+ "summary": {
+  "victim_crashes": 0,
+  "stalled": [
+   "zero-waiters/lossy: rs-sub",
+   "garbage-ring/lossy: c-sub,py-sub,rs-sub",
+   "freeze/lossless: c-sub,py-sub,rs-sub",
+   "cursors-low/lossless: c-sub,py-sub,rs-sub",
+   "zero-waiters/lossless: c-sub,py-sub,rs-sub"
+  ],
+  "note": "garbage-ring stalls are expected (the hostile plugin is the publisher). Earlier local run: py-sub lost 24 under lossless spam-words once; not reproduced in this run."
+ },
+ "cases": [
+  {
+   "attack": "zero-waiters",
+   "lossless": false,
+   "hostile_ran": true,
+   "c-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 25151 }",
+    "summary": "summary c n=1500 first=0 last=1499 gaps=0 lost=0"
+   },
+   "py-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 25154 }",
+    "summary": "summary py n=1500 first=23 last=1522 gaps=0 lost=0"
+   },
+   "rs-sub": {
+    "finished": false,
+    "restarts": 0,
+    "state": "Running { pid: 25157 }",
+    "summary": ""
+   }
+  },
+  {
+   "attack": "spam-words",
+   "lossless": false,
+   "hostile_ran": true,
+   "c-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 25170 }",
+    "summary": "summary c n=1500 first=0 last=1499 gaps=0 lost=0"
+   },
+   "py-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 25173 }",
+    "summary": "summary py n=1500 first=20 last=1519 gaps=0 lost=0"
+   },
+   "rs-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 25176 }",
+    "summary": "first 0 last 1499 gaps 0 lost 0"
+   }
+  },
+  {
+   "attack": "garbage-ring",
+   "lossless": false,
+   "hostile_ran": true,
+   "c-sub": {
+    "finished": false,
+    "restarts": 0,
+    "state": "Running { pid: 25192 }",
+    "summary": ""
+   },
+   "py-sub": {
+    "finished": false,
+    "restarts": 0,
+    "state": "Running { pid: 25195 }",
+    "summary": ""
+   },
+   "rs-sub": {
+    "finished": false,
+    "restarts": 0,
+    "state": "Running { pid: 25198 }",
+    "summary": ""
+   }
+  },
+  {
+   "attack": "freeze",
+   "lossless": true,
+   "hostile_ran": true,
+   "c-sub": {
+    "finished": false,
+    "restarts": 0,
+    "state": "Running { pid: 25220 }",
+    "summary": ""
+   },
+   "py-sub": {
+    "finished": false,
+    "restarts": 0,
+    "state": "Running { pid: 25223 }",
+    "summary": ""
+   },
+   "rs-sub": {
+    "finished": false,
+    "restarts": 0,
+    "state": "Running { pid: 25226 }",
+    "summary": ""
+   }
+  },
+  {
+   "attack": "cursors-low",
+   "lossless": true,
+   "hostile_ran": true,
+   "c-sub": {
+    "finished": false,
+    "restarts": 0,
+    "state": "Running { pid: 25239 }",
+    "summary": ""
+   },
+   "py-sub": {
+    "finished": false,
+    "restarts": 0,
+    "state": "Running { pid: 25242 }",
+    "summary": ""
+   },
+   "rs-sub": {
+    "finished": false,
+    "restarts": 0,
+    "state": "Running { pid: 25245 }",
+    "summary": ""
+   }
+  },
+  {
+   "attack": "cursors-free",
+   "lossless": true,
+   "hostile_ran": true,
+   "c-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 25258 }",
+    "summary": "summary c n=1500 first=0 last=1499 gaps=0 lost=0"
+   },
+   "py-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 25261 }",
+    "summary": "summary py n=1500 first=18 last=1517 gaps=0 lost=0"
+   },
+   "rs-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 25264 }",
+    "summary": "first 0 last 1499 gaps 0 lost 0"
+   }
+  },
+  {
+   "attack": "cursors-high",
+   "lossless": true,
+   "hostile_ran": true,
+   "c-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 25278 }",
+    "summary": "summary c n=1500 first=0 last=1499 gaps=0 lost=0"
+   },
+   "py-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 25281 }",
+    "summary": "summary py n=1500 first=19 last=1518 gaps=0 lost=0"
+   },
+   "rs-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 25284 }",
+    "summary": "first 0 last 1499 gaps 0 lost 0"
+   }
+  },
+  {
+   "attack": "zero-waiters",
+   "lossless": true,
+   "hostile_ran": true,
+   "c-sub": {
+    "finished": false,
+    "restarts": 0,
+    "state": "Running { pid: 25297 }",
+    "summary": ""
+   },
+   "py-sub": {
+    "finished": false,
+    "restarts": 0,
+    "state": "Running { pid: 25300 }",
+    "summary": ""
+   },
+   "rs-sub": {
+    "finished": false,
+    "restarts": 0,
+    "state": "Running { pid: 25303 }",
+    "summary": ""
+   }
+  },
+  {
+   "attack": "spam-words",
+   "lossless": true,
+   "hostile_ran": true,
+   "c-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 25317 }",
+    "summary": "summary c n=1500 first=0 last=1499 gaps=0 lost=0"
+   },
+   "py-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 25320 }",
+    "summary": "summary py n=1500 first=25 last=1524 gaps=0 lost=0"
+   },
+   "rs-sub": {
+    "finished": true,
+    "restarts": 0,
+    "state": "Running { pid: 25323 }",
+    "summary": "first 0 last 1499 gaps 0 lost 0"
+   }
+  }
+ ]
+}

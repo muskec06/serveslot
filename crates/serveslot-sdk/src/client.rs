@@ -135,6 +135,25 @@ impl Client {
         Subscriber::from_fds(ring, signal, info)
     }
 
+    /// The raw ring and signal page of a topic, for the hostile plugin of
+    /// the attack tests (faz-8/03a): what a plugin can do to memory it was
+    /// granted, without the SDK's rules. Not for plugins.
+    #[doc(hidden)]
+    #[cfg(unix)]
+    pub fn open_raw(
+        &self,
+        publish: bool,
+        topic: &str,
+    ) -> io::Result<(OwnedFd, OwnedFd, TopicInfo)> {
+        let kind = if publish {
+            Kind::Publish
+        } else {
+            Kind::Subscribe
+        };
+        let (ring, signal, info, _) = self.open(kind, topic)?;
+        Ok((ring, signal, info))
+    }
+
     /// A TCP connection to `addr`, which must appear verbatim under
     /// `needs.connect` in the manifest. The runtime connects and hands
     /// over the socket; the plugin itself needs no network access.

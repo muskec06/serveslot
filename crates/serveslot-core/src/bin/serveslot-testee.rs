@@ -8,7 +8,8 @@
 //! `open <pub|sub> <topic>` (prints whether the runtime allowed it),
 //! `serial-echo <path> <other-path>`, `try-open <path>...`,
 //! `i2c <bus> <addr>`, `gpio <chip> <out-line> <in-line>`,
-//! `victim`, `hostile <state-dir> [<home-file>]`, `forkbomb` (faz-5/05).
+//! `victim`, `hostile <state-dir> [<home-file>]`, `forkbomb` (faz-5/05),
+//! `ringattack <mode> <topic>` (writes to granted shared memory, faz-8/03a).
 
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
@@ -293,6 +294,8 @@ fn main() {
         // Something for `hostile` to attack: a secret in its work dir and
         // in /dev/shm, an abstract Unix socket; prints its pid.
         #[cfg(target_os = "linux")]
+        #[cfg(unix)]
+        "ringattack" => ringattack::run(&arg(1), &arg(2)),
         "victim" => {
             std::fs::write("secret.txt", b"victim secret").unwrap();
             let _ = std::fs::write("/dev/shm/serveslot-victim", b"victim secret");
@@ -703,5 +706,116 @@ mod hostile {
             .map(|(k, v)| format!("{k}={v}"))
             .collect::<Vec<_>>()
             .join(" ")
+    }
+}
+
+/// A plugin that ignores the ring protocol and writes whatever it likes to
+/// the memory it was granted (faz-8/03a, docs/THREAT_MODEL.md B5/B6):
+/// a subscriber can write its topic's signal page, a publisher its ring.
+#[cfg(unix)]
+mod ringattack {
+    use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+    use std::time::Duration;
+
+    use serveslot_proto::layout::{
+        MAX_CURSORS, OFF_WRITE_SEQ, SIGNAL_OFF_CURSORS, SIGNAL_OFF_JOINS, SIGNAL_OFF_NCURSORS,
+        SIGNAL_OFF_NOTIFY, SIGNAL_OFF_PWAIT, SIGNAL_OFF_RELEASE, SIGNAL_OFF_WAITERS,
+    };
+    use serveslot_proto::os::{AsRawFd, OwnedFd};
+
+    /// A writable shared mapping of `len` bytes of `fd`, kept for the
+    /// life of the process.
+    #[allow(unsafe_code)]
+    fn map(fd: &OwnedFd, len: usize) -> &'static [AtomicU64] {
+        // SAFETY: FFI boundary; a shared mapping of a granted memfd, never
+        // unmapped. Other processes write it too, so it is only accessed
+        // through atomics.
+        let p = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                len,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_SHARED,
+                fd.as_raw_fd(),
+                0,
+            )
+        };
+        assert!(
+            p != libc::MAP_FAILED,
+            "mmap: {}",
+            std::io::Error::last_os_error()
+        );
+        // SAFETY: the mapping is page aligned, `len` bytes long and lives
+        // forever; AtomicU64 has no invalid bit patterns.
+        unsafe { std::slice::from_raw_parts(p.cast::<AtomicU64>(), len / 8) }
+    }
+
+    fn u32_at(m: &'static [AtomicU64], off: usize) -> &'static AtomicU32 {
+        // One u32 half of an aligned AtomicU64 word.
+        let w: &'static AtomicU64 = &m[off / 8];
+        #[allow(unsafe_code)]
+        // SAFETY: same memory, half the width, 4-byte aligned; lives forever.
+        unsafe {
+            &*(w as *const AtomicU64).cast::<AtomicU32>().add(off % 8 / 4)
+        }
+    }
+
+    pub fn run(mode: &str, topic: &str) -> ! {
+        let c = serveslot_sdk::Client::from_env().unwrap();
+        let publish = mode == "garbage-ring";
+        let (ring, signal, info) = c.open_raw(publish, topic).unwrap();
+        let sig = map(&signal, info.signal_len as usize);
+        println!("attack {mode} on {topic} (cursor {:?})", info.cursor);
+        let mut x = 0x9e37_79b9_7f4a_7c15u64;
+        let mut rnd = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x
+        };
+        let cursors = || (0..MAX_CURSORS).map(|i| &sig[(SIGNAL_OFF_CURSORS + 8 * i) / 8]);
+        loop {
+            match mode {
+                // Publishers skip the wake-up when nobody seems to wait.
+                "zero-waiters" => u32_at(sig, SIGNAL_OFF_WAITERS).store(0, Ordering::SeqCst),
+                // Every reader looks stuck at record 0: a lossless
+                // publisher has no room.
+                "cursors-low" => {
+                    u32_at(sig, SIGNAL_OFF_NCURSORS).store(MAX_CURSORS as u32, Ordering::SeqCst);
+                    cursors().for_each(|c| c.store(1, Ordering::SeqCst));
+                }
+                // Every reader looks gone: the publisher overwrites.
+                "cursors-free" => cursors().for_each(|c| c.store(0, Ordering::SeqCst)),
+                "cursors-high" => cursors().for_each(|c| c.store(u64::MAX, Ordering::SeqCst)),
+                "spam-words" => {
+                    for off in [SIGNAL_OFF_NOTIFY, SIGNAL_OFF_RELEASE, SIGNAL_OFF_JOINS] {
+                        u32_at(sig, off).fetch_add(1, Ordering::SeqCst);
+                    }
+                    u32_at(sig, SIGNAL_OFF_PWAIT).store(rnd() as u32, Ordering::SeqCst);
+                    u32_at(sig, SIGNAL_OFF_NCURSORS).store(u32::MAX, Ordering::SeqCst);
+                    cursors().for_each(|c| c.store(rnd(), Ordering::SeqCst));
+                }
+                // A lossless reader that joined and never reads.
+                "freeze" => std::thread::sleep(Duration::from_secs(3600)),
+                // The publisher writes random bytes over its whole ring,
+                // header and write position included, and wakes readers.
+                "garbage-ring" => {
+                    let r = map(&ring, info.ring_len as usize);
+                    for w in r.iter() {
+                        w.store(rnd(), Ordering::Relaxed);
+                    }
+                    let wseq = &r[OFF_WRITE_SEQ / 8];
+                    wseq.store(rnd() % 4 * (rnd() >> (rnd() % 64)), Ordering::SeqCst);
+                    u32_at(sig, SIGNAL_OFF_NOTIFY).fetch_add(1, Ordering::SeqCst);
+                    wake(u32_at(sig, SIGNAL_OFF_NOTIFY));
+                }
+                other => panic!("unknown attack {other}"),
+            }
+            std::thread::yield_now();
+        }
+    }
+
+    fn wake(w: &AtomicU32) {
+        serveslot_proto::platform::wake_all(w);
     }
 }

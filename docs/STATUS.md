@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-8/03 Paylaşımlı bellek protokolü saldırıları.
-**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-8/03b Paylaşımlı bellek saldırı bulgularının düzeltilmesi.
+**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-10 faz-7 faz sonu](reports/2026-12-10-faz-7-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074), Faz 7 masaüstü akışı (kapı geçti 2026-12-10, D-082)
 
@@ -29,7 +29,9 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | --- | --- | --- |
 | [01-tehdit-modeli](steps/faz-8/01-tehdit-modeli.md) | tamam | (ece4685) |
 | [02-bagimlilik-aciklari](steps/faz-8/02-bagimlilik-aciklari.md) | tamam | (2eebc19) |
-| [03-paylasimli-bellek-saldirilari](steps/faz-8/03-paylasimli-bellek-saldirilari.md) | bekliyor | |
+| [03a-paylasimli-bellek-saldirilari](steps/faz-8/03a-paylasimli-bellek-saldirilari.md) | tamam | (HASH) |
+| [03b-paylasimli-bellek-duzeltmeler](steps/faz-8/03b-paylasimli-bellek-duzeltmeler.md) | bekliyor | |
+| [03c-halka-fuzz](steps/faz-8/03c-halka-fuzz.md) | bekliyor | |
 | [04-unsafe-denetimi](steps/faz-8/04-unsafe-denetimi.md) | bekliyor | |
 | [05-macos-windows-saldirgan](steps/faz-8/05-macos-windows-saldirgan.md) | bekliyor | |
 | [06-paket-saldirilari-inceleme](steps/faz-8/06-paket-saldirilari-inceleme.md) | bekliyor | |
@@ -43,6 +45,14 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-8/03a-paylasimli-bellek-saldirilari — tamam (HASH)
+- Ne var: testee `ringattack` kipi (7 saldırı), sdk `Client::open_raw` (gizli, unix), sdks.rs `hostile_plugin_on_shared_memory` (C/Py/Rust kurbanlar, yeniden başlatma 0 şartı)
+- Sonraki adımın kullanacağı: `SERVESLOT_ATTACK_ONLY=<kip>` tek saldırı, `SERVESLOT_ATTACK_OUT` JSON satırları
+- Çalıştır: `cargo test -p serveslot-core --test sdks hostile_plugin_on_shared_memory`
+- Ölçüm: 9 durum, 0 çökme; takılma: lossy zero-waiters'ta Rust abonesi; lossless freeze/cursors-low/zero-waiters'ta tüm okuyucular (results/2026-12-10-x86-paylasimli-bellek-saldirilari.json, x86 Xeon 2,3 GHz konteyner)
+- Karar: D-085 (03 bölündü: 03b düzeltme, 03c fuzz)
+- Açık/sorun: önceki bir turda Py lossless spam-words'te 24 kayıp gördü, tekrarlanmadı (03b'de izlenecek)
 
 ### faz-8/02-bagimlilik-aciklari — tamam (2eebc19)
 - Ne var: scripts/rustsec_audit.py (cargo audit --json sarmalayıcı; açık ve yanked → FAIL, ürün/bench ayrımı), scripts/rustsec_ignore.txt (boş, gerekçe zorunlu), .github/workflows/audit.yml (her push + haftalık)
@@ -59,11 +69,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm: yok
 - Karar: yok (sınır listesi kapı adımında gate_faz8.py ölçütlerine bağlanır)
 - Açık/sorun: paket yolunda sürüm düşürme koruması bulunamadı (B7/B8, 06'ya yazıldı); B10 slots klasörü yalnız izinle korunuyor
-
-### faz-7/04-faz7-kapisi — tamam (8d68d79, a01d7d5)
-- Ne var: scripts/gate_faz7.py (`judge_lossless`, `idle_platforms`, faz 6 kapısını çağırır); desktop_bench.py kaybı kare kimliğiyle sayar (yolda kalan kare kayıp değil)
-- Sonraki adımın kullanacağı: docs/plans/faz-8-guvenlik-taslak.md (kullanıcı seçerse docs/steps/faz-8/)
-- Çalıştır: `python3 scripts/gate_faz7.py --evidence <dir>`
-- Ölçüm: 3/3; lossless 1,03× x86 Xeon 6975P / 1,68× arm64, kayıp 0; macOS 1,13 uyanma/sn, Windows %0,026; gömülü 2 sa 478 öldürme hata 0 (results/2026-12-10-gate-faz7.json)
-- Karar: D-082
-- Açık/sorun: EPYC 7763'te lossless 0,86/0,88/0,97× (hedef 0,95); kopyasız SDK API'si önerildi

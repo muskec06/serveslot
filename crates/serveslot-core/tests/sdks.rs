@@ -294,3 +294,155 @@ fn lossless_c_and_python_publish_to_each_other() {
         check(&l);
     }
 }
+
+/// One attack of a hostile plugin on a topic shared with an honest Rust
+/// publisher and Rust, C and Python subscribers (faz-8/03a,
+/// docs/THREAT_MODEL.md B5/B6). Returns what happened within `secs`:
+/// which victims finished their `N` records, and whether any crashed.
+#[cfg(unix)]
+fn attack(c: &Path, py: &Path, mode: &str, lossless: bool, secs: u64) -> String {
+    let d = tmp(&format!("attack-{mode}-{lossless}"));
+    let extra = if lossless {
+        "capacity = 8\nlossless = true\n"
+    } else {
+        ""
+    };
+    let n = N.to_string();
+    let report = d.join("rs-sub.txt");
+    let report_s = report.display().to_string();
+    let hostile_pub = mode == "garbage-ring";
+    let mut plugins = vec![
+        plugin_with(&d, "c-sub", c, &["sub", "nums", &n], "subscribe", extra),
+        plugin_with(&d, "py-sub", py, &["sub", "nums", &n], "subscribe", extra),
+        plugin_with(
+            &d,
+            "rs-sub",
+            Path::new(TESTEE),
+            &["sub", "nums", &n, &report_s],
+            "subscribe",
+            &format!("{extra}[needs]\nwrite = [{:?}]\n", d.display().to_string()),
+        ),
+        plugin_with(
+            &d,
+            "hostile",
+            Path::new(TESTEE),
+            &["ringattack", mode, "nums"],
+            if hostile_pub { "publish" } else { "subscribe" },
+            extra,
+        ),
+    ];
+    if !hostile_pub {
+        plugins.push(plugin_with(
+            &d,
+            "rs-pub",
+            Path::new(TESTEE),
+            &["pub", "nums", "1000"],
+            "publish",
+            extra,
+        ));
+    }
+    let cfg = Config {
+        state_dir: d.join("state"),
+        stop_grace: Duration::from_millis(300),
+        cgroup: false,
+        run_as: RunAs::Same,
+        ..Config::default()
+    };
+    let (mut sup, _) = Supervisor::new(cfg, plugins).unwrap();
+    sup.start_all();
+    let end = Instant::now() + Duration::from_secs(secs);
+    let done = |sup: &Supervisor, name: &str| -> bool {
+        if name == "rs-sub" {
+            return report.exists();
+        }
+        fs::read_to_string(sup.log_path(name))
+            .unwrap_or_default()
+            .lines()
+            .any(|l| l.starts_with("summary "))
+    };
+    let victims = ["c-sub", "py-sub", "rs-sub"];
+    while Instant::now() < end && !victims.iter().all(|v| done(&sup, v)) {
+        sup.tick();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    sup.tick();
+    let status = sup.status();
+    let attacked = fs::read_to_string(sup.log_path("hostile"))
+        .unwrap_or_default()
+        .contains("attack ");
+    let mut parts = vec![format!(
+        "{{\"attack\": {mode:?}, \"lossless\": {lossless}, \"hostile_ran\": {attacked}"
+    )];
+    for v in victims {
+        let st = status.iter().find(|s| s.name == v).unwrap();
+        let summary = if v == "rs-sub" {
+            fs::read_to_string(&report).unwrap_or_default()
+        } else {
+            fs::read_to_string(sup.log_path(v))
+                .unwrap_or_default()
+                .lines()
+                .find(|l| l.starts_with("summary "))
+                .unwrap_or("")
+                .to_string()
+        };
+        parts.push(format!(
+            "\"{v}\": {{\"finished\": {}, \"restarts\": {}, \"state\": {:?}, \"summary\": {:?}}}",
+            done(&sup, v),
+            st.restarts,
+            format!("{:?}", st.state),
+            summary.trim()
+        ));
+    }
+    if std::env::var_os("SERVESLOT_ATTACK_KEEP").is_some() {
+        eprintln!(
+            "rs-sub log: {}",
+            fs::read_to_string(sup.log_path("rs-sub")).unwrap_or_default()
+        );
+    }
+    sup.shutdown();
+    let _ = fs::remove_dir_all(&d);
+    format!("{}}}", parts.join(", "))
+}
+
+/// faz-8/03a: a hostile plugin writes the shared memory it was granted.
+/// Asserted: no victim crashes (memory safety). Recorded, not asserted:
+/// whether the victims still get their records (liveness), as JSON lines
+/// in $SERVESLOT_ATTACK_OUT if set.
+#[cfg(unix)]
+#[test]
+fn hostile_plugin_on_shared_memory() {
+    let d = tmp("attacks");
+    let Some((c, py)) = stage(&d) else {
+        eprintln!("SKIP: cc or python3 (3.9+) missing");
+        return;
+    };
+    let only = std::env::var("SERVESLOT_ATTACK_ONLY").ok();
+    let cases = [
+        ("zero-waiters", false),
+        ("spam-words", false),
+        ("garbage-ring", false),
+        ("freeze", true),
+        ("cursors-low", true),
+        ("cursors-free", true),
+        ("cursors-high", true),
+        ("zero-waiters", true),
+        ("spam-words", true),
+    ];
+    let mut lines = Vec::new();
+    for (mode, lossless) in cases {
+        if only.as_deref().is_some_and(|o| o != mode) {
+            continue;
+        }
+        let line = attack(&c, &py, mode, lossless, 10);
+        eprintln!("{line}");
+        assert!(line.contains("\"hostile_ran\": true"), "{line}");
+        assert!(
+            !line.contains("\"restarts\": ") || line.matches("\"restarts\": 0").count() == 3,
+            "a victim crashed: {line}"
+        );
+        lines.push(line);
+    }
+    if let Ok(out) = std::env::var("SERVESLOT_ATTACK_OUT") {
+        fs::write(out, lines.join("\n") + "\n").unwrap();
+    }
+}

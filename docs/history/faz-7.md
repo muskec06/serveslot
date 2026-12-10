@@ -51,3 +51,11 @@
 - Ölçüm: Windows x86 (AMD EPYC, CI 48447398078) host %0 CPU (tik), 0,70 Mdöngü/sn (önce 2,6–3,9); eklenti başı 0,23–0,32 Mdöngü/sn (önce 1,24); ölüm fark etme 4 µs
 - Karar: D-081
 - Açık/sorun: Windows'ta süreç başı bağlam geçişi yetkisiz okunamıyor, bütçe CPU (%0,1); eklentiler boşta ~10 uyanma/sn (dilim), D-071'in 0,5/sn'si Windows'ta tutmuyor
+
+### faz-7/04-faz7-kapisi — tamam (8d68d79, a01d7d5)
+- Ne var: scripts/gate_faz7.py (`judge_lossless`, `idle_platforms`, faz 6 kapısını çağırır); desktop_bench.py kaybı kare kimliğiyle sayar (yolda kalan kare kayıp değil)
+- Sonraki adımın kullanacağı: docs/plans/faz-8-guvenlik-taslak.md (kullanıcı seçerse docs/steps/faz-8/)
+- Çalıştır: `python3 scripts/gate_faz7.py --evidence <dir>`
+- Ölçüm: 3/3; lossless 1,03× x86 Xeon 6975P / 1,68× arm64, kayıp 0; macOS 1,13 uyanma/sn, Windows %0,026; gömülü 2 sa 478 öldürme hata 0 (results/2026-12-10-gate-faz7.json)
+- Karar: D-082
+- Açık/sorun: EPYC 7763'te lossless 0,86/0,88/0,97× (hedef 0,95); kopyasız SDK API'si önerildi
