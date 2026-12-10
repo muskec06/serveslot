@@ -73,7 +73,8 @@ class Run:
         self.record = HEADER + w * h
         self.base = pattern(w, h)
         self.lat, self.seen, self.sent = [], set(), 0
-        self.stop = threading.Event()
+        self.stop = threading.Event()  # the sender's
+        self.done = threading.Event()  # the receiver's, after the drain
 
     def frame(self, seq):
         off = (seq % self.h) * self.w
@@ -113,6 +114,15 @@ class Run:
         sent1, seen1, lat = self.sent, len(self.seen), self.lat[lat0:]
         self.stop.set()
         tx.join(timeout=5)
+        # Lost = frames sent in the window that never came back; frames still
+        # in flight when the window closed get a moment to arrive (else a
+        # chain that keeps up would show the one in flight as lost).
+        window = range(sent0, sent1)
+        drain_end = time.monotonic() + 3
+        while time.monotonic() < drain_end and any(i not in self.seen for i in window[-64:]):
+            time.sleep(0.05)
+        lost = sum(1 for i in window if i not in self.seen)
+        self.done.set()
         el = t1 - t0
         lat.sort()
 
@@ -120,7 +130,7 @@ class Run:
             return round(lat[min(len(lat) - 1, int(p * len(lat)))], 3) if lat else None
 
         return {"seconds": round(el, 2), "sent": sent1 - sent0, "delivered": seen1 - seen0,
-                "lost": max(0, (sent1 - sent0) - (seen1 - seen0)),
+                "lost": lost,
                 "sent_per_s": round((sent1 - sent0) / el, 1), "delivered_per_s": round((seen1 - seen0) / el, 1),
                 "latency_ms_p50": pct(0.5), "latency_ms_p99": pct(0.99),
                 "latency_ms_mean": round(statistics.fmean(lat), 3) if lat else None,
@@ -148,7 +158,7 @@ def shm_run(bins, invert, w, h, fps, seconds, warm, work, lossless=False):
             pass
 
     def recv_loop():
-        while not r.stop.is_set():
+        while not r.done.is_set():
             if L.serveslot_recv(sub, buf, r.record, 100) > 0:
                 r.receive(ctypes.string_at(buf, HEADER))
 
@@ -161,6 +171,7 @@ def shm_run(bins, invert, w, h, fps, seconds, warm, work, lossless=False):
         return res
     finally:
         r.stop.set()
+        r.done.set()
         time.sleep(0.2)
         host.stop()
 
@@ -197,7 +208,7 @@ def socket_run(bins, invert, w, h, fps, seconds, warm):
 
     def recv_loop():
         rx_sock.settimeout(0.5)
-        while not r.stop.is_set():
+        while not r.done.is_set():
             try:
                 if not read_exact(memoryview(head)):
                     return
@@ -212,6 +223,7 @@ def socket_run(bins, invert, w, h, fps, seconds, warm):
         return r.measure(send, recv_loop, lambda: [os.getpid()] + [p.pid for p in procs], warm)
     finally:
         r.stop.set()
+        r.done.set()
         tx_sock.close()
         for p in procs:
             p.kill()
