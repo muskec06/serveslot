@@ -8,6 +8,7 @@
 
 use std::path::Path;
 
+use serveslot_proto::layout::SIGNAL_OFF_CURSORS;
 use serveslot_proto::msg::Msg;
 
 use crate::sign::{self, Signer, Trust};
@@ -63,15 +64,163 @@ pub fn message(data: &[u8]) {
     }
 }
 
+/// Bytes of the signal page taken from a `ring` input: the words and the
+/// first 16 cursor slots (the rest stays zero).
+const RING_SIGNAL_BYTES: usize = SIGNAL_OFF_CURSORS + 8 * 16;
+/// One step of a `ring` input: op, 16-bit offset, 64-bit value.
+const RING_OP: usize = 11;
+
+/// A topic's shared memory as a hostile publisher (the ring) and hostile
+/// co-subscribers (the signal page) may leave it, changed again between
+/// reads: a subscriber must never panic, hang or hand out more than
+/// `record_size` bytes.
+///
+/// Input: byte 0 picks the record size, byte 1 the capacity, lossless and
+/// cursor slot; then the ring bytes, [`RING_SIGNAL_BYTES`] of the signal
+/// page, and [`RING_OP`]-byte steps: read, write a ring word, write a
+/// signal word, or wait briefly.
+#[cfg(unix)]
+pub fn ring(data: &[u8]) {
+    use serveslot_proto::layout::{ring_len, SIGNAL_LEN_LOSSLESS};
+    use serveslot_sdk::map::Mapping;
+    use serveslot_sdk::{Subscriber, TopicInfo};
+    use std::sync::atomic::Ordering;
+    use std::time::Duration;
+
+    let [b0, b1, rest @ ..] = data else {
+        return;
+    };
+    let record_size = 1 + u32::from(*b0 % 64) * 4;
+    let capacity = 1 + u32::from(b1 & 7);
+    let lossless = b1 & 8 != 0;
+    let info = TopicInfo {
+        record_size,
+        capacity,
+        ring_len: ring_len(record_size, capacity) as u64,
+        signal_len: SIGNAL_LEN_LOSSLESS as u64,
+        lossless,
+        cursor: lossless.then_some(u32::from(b1 >> 4)),
+    };
+    let shm = serveslot_proto::platform::shared_memory;
+    let (Ok(ring), Ok(sig)) = (
+        shm("fuzz-ring", info.ring_len, false),
+        shm("fuzz-signal", info.signal_len, false),
+    ) else {
+        return;
+    };
+    let (Ok(rm), Ok(sm)) = (
+        Mapping::new(&ring, info.ring_len as usize, true),
+        Mapping::new(&sig, info.signal_len as usize, true),
+    ) else {
+        return;
+    };
+    let ring_part = rest.len().min(info.ring_len as usize);
+    rm.write(0, &rest[..ring_part]);
+    let rest = &rest[ring_part..];
+    let sig_part = rest.len().min(RING_SIGNAL_BYTES);
+    sm.write(0, &rest[..sig_part]);
+    let (Ok(r), Ok(g)) = (ring.try_clone(), sig.try_clone()) else {
+        return;
+    };
+    let Ok(mut sub) = Subscriber::from_fds(r, g, info) else {
+        return;
+    };
+    let size = record_size as usize;
+    let mut buf = vec![0u8; size];
+    for step in rest[sig_part..].chunks_exact(RING_OP) {
+        let off = usize::from(u16::from_le_bytes([step[1], step[2]])) & !7;
+        let value = u64::from_le_bytes(step[3..11].try_into().expect("8 bytes"));
+        match step[0] % 5 {
+            0 => {
+                if let Some(n) = sub.try_recv(&mut buf) {
+                    assert!(n <= size, "record of {n} bytes > {size}");
+                }
+            }
+            1 => {
+                let got = sub.try_recv_with(|r| r.len());
+                assert!(got.is_none_or(|n| n <= size), "view of {got:?} bytes");
+            }
+            2 => rm
+                .u64_at(off % (info.ring_len as usize & !7))
+                .store(value, Ordering::SeqCst),
+            3 => sm
+                .u64_at(off % RING_SIGNAL_BYTES)
+                .store(value, Ordering::SeqCst),
+            _ => {
+                let _ = sub.recv_timeout(&mut buf, Duration::from_micros(u64::from(step[1] % 4)));
+            }
+        }
+        let _ = (sub.lost(), sub.pending());
+    }
+}
+
+/// No shared-memory reader to fuzz here yet (faz-8/05).
+#[cfg(not(unix))]
+pub fn ring(_data: &[u8]) {}
+
+/// A `ring` input: `records` published honestly, then reads.
+#[cfg(unix)]
+fn ring_seed(b0: u8, b1: u8, records: u64) -> Vec<u8> {
+    use serveslot_proto::layout::{ring_len, SIGNAL_LEN_LOSSLESS};
+    use serveslot_sdk::map::Mapping;
+    use serveslot_sdk::{Publisher, TopicInfo};
+
+    let record_size = 1 + u32::from(b0 % 64) * 4;
+    let capacity = 1 + u32::from(b1 & 7);
+    let info = TopicInfo {
+        record_size,
+        capacity,
+        ring_len: ring_len(record_size, capacity) as u64,
+        signal_len: SIGNAL_LEN_LOSSLESS as u64,
+        lossless: false,
+        cursor: None,
+    };
+    let shm = serveslot_proto::platform::shared_memory;
+    let ring = shm("seed-ring", info.ring_len, false).expect("seed ring");
+    let sig = shm("seed-signal", info.signal_len, false).expect("seed signal");
+    let mut p = Publisher::from_fds(
+        ring.try_clone().expect("fd"),
+        sig.try_clone().expect("fd"),
+        info,
+    )
+    .expect("seed publisher");
+    for i in 0..records {
+        let n = (i as usize % record_size as usize) + 1;
+        p.send(&vec![i as u8; n]).expect("seed record");
+    }
+    let mut out = vec![b0, b1];
+    let rm = Mapping::new(&ring, info.ring_len as usize, false).expect("map");
+    let mut bytes = vec![0u8; info.ring_len as usize];
+    rm.read(0, &mut bytes);
+    // A subscriber starts at the newest record: it joins at sequence 0,
+    // and a step then announces the records.
+    let ws = serveslot_proto::layout::OFF_WRITE_SEQ;
+    bytes[ws..ws + 8].fill(0);
+    out.extend_from_slice(&bytes);
+    let sm = Mapping::new(&sig, info.signal_len as usize, false).expect("map");
+    let mut bytes = vec![0u8; RING_SIGNAL_BYTES];
+    sm.read(0, &mut bytes);
+    out.extend_from_slice(&bytes);
+    let mut step = vec![2u8];
+    step.extend_from_slice(&(ws as u16).to_le_bytes());
+    step.extend_from_slice(&records.to_le_bytes());
+    out.extend_from_slice(&step);
+    for k in 0..records + 2 {
+        out.extend_from_slice(&[(k % 2) as u8; RING_OP]);
+    }
+    out
+}
+
 /// The fuzz targets by name, for the seed writer and the tests.
 /// A fuzz target: name and entry point.
 pub type Target = (&'static str, fn(&[u8]));
 
-pub const TARGETS: [Target; 4] = [
+pub const TARGETS: [Target; 5] = [
     ("manifest", manifest),
     ("package", package),
     ("signature", signature),
     ("message", message),
+    ("ring", ring),
 ];
 
 /// Valid inputs for every target (starting points for mutation).
@@ -145,6 +294,10 @@ pub fn seeds(work: &Path) -> Vec<(&'static str, Vec<u8>)> {
         },
     ] {
         out.push(("message", m.encode()));
+    }
+    #[cfg(unix)]
+    for (b0, b1, n) in [(1, 3, 3), (15, 0x24, 9), (63, 7, 20), (0, 0, 1)] {
+        out.push(("ring", ring_seed(b0, b1, n)));
     }
     out
 }
@@ -237,6 +390,40 @@ mod tests {
             assert!(Msg::decode(s).is_ok(), "{t}");
         }
         let _ = std::fs::remove_dir_all(&w);
+    }
+
+    /// The ring seeds deliver records (else fuzzing starts from nothing).
+    #[cfg(unix)]
+    #[test]
+    fn ring_seed_delivers_records() {
+        use serveslot_proto::layout::ring_len;
+        use serveslot_sdk::map::Mapping;
+        use serveslot_sdk::{Subscriber, TopicInfo};
+        let seed = ring_seed(15, 3, 9);
+        let (record_size, capacity) = (61, 4);
+        let len = ring_len(record_size, capacity);
+        let info = TopicInfo {
+            record_size,
+            capacity,
+            ring_len: len as u64,
+            signal_len: serveslot_proto::layout::SIGNAL_LEN_LOSSLESS as u64,
+            ..TopicInfo::default()
+        };
+        let shm = serveslot_proto::platform::shared_memory;
+        let ring = shm("t", info.ring_len, false).unwrap();
+        let sig = shm("s", info.signal_len, false).unwrap();
+        let rm = Mapping::new(&ring, len, true).unwrap();
+        rm.write(0, &seed[2..2 + len]);
+        let mut sub = Subscriber::from_fds(ring.try_clone().unwrap(), sig, info).unwrap();
+        let ws = serveslot_proto::layout::OFF_WRITE_SEQ;
+        rm.u64_at(ws).store(9, std::sync::atomic::Ordering::SeqCst);
+        let mut buf = [0u8; 61];
+        let mut got = Vec::new();
+        while let Some(n) = sub.try_recv(&mut buf) {
+            got.push((buf[0], n));
+        }
+        assert_eq!(got, [(5, 6), (6, 7), (7, 8), (8, 9)]);
+        assert_eq!(sub.lost(), 5);
     }
 
     #[test]

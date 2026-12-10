@@ -2,7 +2,7 @@
 # Fuzzes the parsers with libFuzzer (faz-5/04). Needs nightly and cargo-fuzz:
 #   rustup toolchain install nightly --profile minimal && cargo install cargo-fuzz --locked
 # Usage: bash scripts/fuzz.sh <seconds per target> [target ...] [--out file.json]
-# Targets: manifest package signature message (default: all).
+# Targets: manifest package signature message ring (default: all).
 # Each target starts from fuzz/seeds/<target> plus its own fuzz/corpus/<target>;
 # a crash is saved under fuzz/artifacts/<target>/ and fails the script.
 set -euo pipefail
@@ -15,7 +15,7 @@ while [ $# -gt 0 ]; do
     *) targets+=("$1"); shift ;;
   esac
 done
-[ ${#targets[@]} -gt 0 ] || targets=(manifest package signature message)
+[ ${#targets[@]} -gt 0 ] || targets=(manifest package signature message ring)
 cd fuzz
 cargo +nightly fuzz build -O >/dev/null 2>&1
 fail=0; json=""
