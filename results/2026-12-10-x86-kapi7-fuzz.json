@@ -1,0 +1,42 @@
+{
+ "check": "fuzz",
+ "run": "fuzz.yml run 48457796365 (8d68d79)",
+ "targets": [
+  {
+   "target": "manifest",
+   "status": "ok",
+   "seconds": 1800,
+   "runs": 18973082,
+   "coverage": 4205,
+   "peak_rss_mb": 1017,
+   "corpus": 6022
+  },
+  {
+   "target": "message",
+   "status": "ok",
+   "seconds": 1800,
+   "runs": 675237160,
+   "coverage": 374,
+   "peak_rss_mb": 546,
+   "corpus": 119
+  },
+  {
+   "target": "package",
+   "status": "ok",
+   "seconds": 1800,
+   "runs": 19159657,
+   "coverage": 3044,
+   "peak_rss_mb": 509,
+   "corpus": 394
+  },
+  {
+   "target": "signature",
+   "status": "ok",
+   "seconds": 1800,
+   "runs": 3306714,
+   "coverage": 780,
+   "peak_rss_mb": 510,
+   "corpus": 421
+  }
+ ]
+}

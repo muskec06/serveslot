@@ -1,0 +1,57 @@
+{
+ "check": "idle-cost",
+ "date": "2026-12-10",
+ "passed": true,
+ "mode": "embedded, user",
+ "budget": {
+  "serveslotd_wakeups_per_s": 2.0,
+  "plugin_wakeups_per_s": 0.5,
+  "serveslotd_rss_kb": 5120,
+  "windows_cpu_percent": 0.1
+ },
+ "machine": {
+  "arch": "AMD64",
+  "kernel": "2025Server",
+  "cpu": "AMD64 Family 25 Model 17 Stepping 1, AuthenticAMD",
+  "cpus": 4
+ },
+ "checks": {
+  "all plugins running": true,
+  "host CPU <= 0.1 %": true,
+  "plugins CPU <= 0.1 % each": true,
+  "stops within 10 s": true
+ },
+ "idle": {
+  "seconds": 60.0,
+  "plugins": 10,
+  "serveslotd_wakeups_per_s": null,
+  "plugin_wakeups_per_s_each": null,
+  "serveslotd_cpu_percent": 0.026,
+  "plugins_cpu_percent": 0.156,
+  "serveslotd_rss_kb": [
+   19772,
+   19728
+  ],
+  "serveslotd_threads": 22,
+  "plugins_rss_kb": 36932,
+  "bare_interpreter": {
+   "wakeups_per_s": 0.0,
+   "cpu_percent": 0.0,
+   "mcycles_per_s": 0.015
+  },
+  "serveslotd_mcycles_per_s": 0.779,
+  "plugin_mcycles_per_s_each": 0.339,
+  "host_threads_mcycles_per_s": {
+   "serveslot#3524": 0.763,
+   "1632": 0.0,
+   "ctl-idle0#6784": 0.0,
+   "log-idle0#5232": 0.0,
+   "ctl-idle1#1460": 0.0,
+   "log-idle1#3272": 0.0,
+   "ctl-idle2#3040": 0.0,
+   "log-idle2#5400": 0.0
+  }
+ },
+ "stop_s": 0.016,
+ "serveslotd_log_tail": "ready\n"
+}

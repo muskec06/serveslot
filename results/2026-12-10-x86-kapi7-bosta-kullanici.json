@@ -1,0 +1,71 @@
+{
+ "check": "idle-cost",
+ "date": "2026-12-10",
+ "passed": true,
+ "mode": "user",
+ "budget": {
+  "serveslotd_wakeups_per_s": 2.0,
+  "plugin_wakeups_per_s": 0.5,
+  "serveslotd_rss_kb": 5120,
+  "windows_cpu_percent": 0.1
+ },
+ "machine": {
+  "arch": "x86_64",
+  "kernel": "7.0.0-1020-azure",
+  "cpu": "AMD EPYC 9V45 96-Core Processor",
+  "cpus": 4
+ },
+ "checks": {
+  "all plugins running": true,
+  "serveslotd <= 2.0 wake-ups/s": true,
+  "plugins <= 0.5 wake-ups/s each": true,
+  "serveslotd RSS <= 5 MB": true,
+  "no restart after a 20 s pause": true,
+  "status answers after the pause": true,
+  "stops within 10 s": true
+ },
+ "idle": {
+  "seconds": 60.0,
+  "plugins": 10,
+  "serveslotd_wakeups_per_s": 1.0,
+  "plugin_wakeups_per_s_each": 0.0,
+  "serveslotd_cpu_percent": 0.017,
+  "plugins_cpu_percent": 0.0,
+  "serveslotd_rss_kb": [
+   3792,
+   3792
+  ],
+  "serveslotd_threads": 21,
+  "plugins_rss_kb": 21288
+ },
+ "pause": {
+  "seconds": 20,
+  "restarts_before": {
+   "idle0": 0,
+   "idle1": 0,
+   "idle2": 0,
+   "idle3": 0,
+   "idle4": 0,
+   "idle5": 0,
+   "idle6": 0,
+   "idle7": 0,
+   "idle8": 0,
+   "idle9": 0
+  },
+  "restarts_after": {
+   "idle0": 0,
+   "idle1": 0,
+   "idle2": 0,
+   "idle3": 0,
+   "idle4": 0,
+   "idle5": 0,
+   "idle6": 0,
+   "idle7": 0,
+   "idle8": 0,
+   "idle9": 0
+  },
+  "same_pids": true
+ },
+ "stop_s": 0.032,
+ "serveslotd_log_tail": "erveslot-idle-byh7jva9/slots/idle2/slot.toml: subscribe[0].topic: no plugin publishes idle/in2\nserveslotd: warning: /tmp/serveslot-idle-byh7jva9/slots/idle3/slot.toml: subscribe[0].topic: no plugin publishes idle/in3\nserveslotd: warning: /tmp/serveslot-idle-byh7jva9/slots/idle4/slot.toml: subscribe[0].topic: no plugin publishes idle/in4\nserveslotd: warning: /tmp/serveslot-idle-byh7jva9/slots/idle5/slot.toml: subscribe[0].topic: no plugin publishes idle/in5\nserveslotd: warning: /tmp/serveslot-idle-byh7jva9/slots/idle6/slot.toml: subscribe[0].topic: no plugin publishes idle/in6\nserveslotd: warning: /tmp/serveslot-idle-byh7jva9/slots/idle7/slot.toml: subscribe[0].topic: no plugin publishes idle/in7\nserveslotd: warning: /tmp/serveslot-idle-byh7jva9/slots/idle8/slot.toml: subscribe[0].topic: no plugin publishes idle/in8\nserveslotd: warning: /tmp/serveslot-idle-byh7jva9/slots/idle9/slot.toml: subscribe[0].topic: no plugin publishes idle/in9\nserveslotd: idle0 Running { pid: 2638 } (restarts 0)\nserveslotd: idle1 Running { pid: 2641 } (restarts 0)\nserveslotd: idle2 Running { pid: 2644 } (restarts 0)\nserveslotd: idle3 Running { pid: 2647 } (restarts 0)\nserveslotd: idle4 Running { pid: 2650 } (restarts 0)\nserveslotd: idle5 Running { pid: 2653 } (restarts 0)\nserveslotd: idle6 Running { pid: 2656 } (restarts 0)\nserveslotd: idle7 Running { pid: 2659 } (restarts 0)\nserveslotd: idle8 Running { pid: 2662 } (restarts 0)\nserveslotd: idle9 Running { pid: 2665 } (restarts 0)\nserveslotd: stopping\n"
+}

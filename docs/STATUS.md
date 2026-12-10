@@ -4,10 +4,10 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-7/04 Faz 7 kapısı.
-**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
-**Son rapor:** [2026-12-09 faz-7 ara](reports/2026-12-09-faz-7-ara.md)
-**Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074)
+**Sıradaki adım:** kullanıcı kararı (Faz 7 kapısı geçti): devam (Faz 8 güvenlik) / yön değiştir / dur.
+**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Son rapor:** [2026-12-10 faz-7 faz sonu](reports/2026-12-10-faz-7-faz-sonu.md)
+**Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074), Faz 7 masaüstü akışı (kapı geçti 2026-12-10, D-082)
 
 ## Fazlar
 
@@ -20,18 +20,11 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | 4 | Yayın hazırlığı (Linux; macOS/Windows paketleri ertelendi) | 10 | tamam |
 | 5 | Linux üretim sağlamlığı | 6 | tamam |
 | 6 | Linux masaüstü | 8 | tamam |
-| 7 | Masaüstü akışı ve gömülü kip uyandırıcıları | 6 | aktif |
+| 7 | Masaüstü akışı ve gömülü kip uyandırıcıları | 6 | tamam |
 
-## Faz 7
+## Faz 8
 
-| Adım | Durum | Commit |
-| --- | --- | --- |
-| [01a-kayipsiz-gomulu-host](steps/faz-7/01a-kayipsiz-gomulu-host.md) | tamam | (1bb9458) |
-| [01b-sdk-kayipsiz](steps/faz-7/01b-sdk-kayipsiz.md) | tamam | (ac81ed9) |
-| [01c-kayipsiz-kiyas](steps/faz-7/01c-kayipsiz-kiyas.md) | tamam | (5ce7356) |
-| [02-macos-gomulu-uyandirici](steps/faz-7/02-macos-gomulu-uyandirici.md) | tamam | (c564459) |
-| [03-windows-gomulu-uyandirici](steps/faz-7/03-windows-gomulu-uyandirici.md) | tamam | (e09a586) |
-| [04-faz7-kapisi](steps/faz-7/04-faz7-kapisi.md) | bekliyor | |
+Kullanıcı kararı bekleniyor (faz-7/04 kapısı). Seçilirse tablo docs/steps/faz-8/ dosya adlarından kurulur.
 
 ## Kullanıcıdan beklenen
 - Faz 7 kapısından sonra önerilen faz: güvenlik denetimi ve sertleştirme ([taslak](plans/faz-8-guvenlik-taslak.md), D-080).
@@ -42,6 +35,14 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-7/04-faz7-kapisi — tamam (8d68d79, a01d7d5)
+- Ne var: scripts/gate_faz7.py (`judge_lossless`, `idle_platforms`, faz 6 kapısını çağırır); desktop_bench.py kaybı kare kimliğiyle sayar (yolda kalan kare kayıp değil)
+- Sonraki adımın kullanacağı: docs/plans/faz-8-guvenlik-taslak.md (kullanıcı seçerse docs/steps/faz-8/)
+- Çalıştır: `python3 scripts/gate_faz7.py --evidence <dir>`
+- Ölçüm: 3/3; lossless 1,03× x86 Xeon 6975P / 1,68× arm64, kayıp 0; macOS 1,13 uyanma/sn, Windows %0,026; gömülü 2 sa 478 öldürme hata 0 (results/2026-12-10-gate-faz7.json)
+- Karar: D-082
+- Açık/sorun: EPYC 7763'te lossless 0,86/0,88/0,97× (hedef 0,95); kopyasız SDK API'si önerildi
 
 ### faz-7/03-windows-gomulu-uyandirici — tamam (e09a586)
 - Ne var: platform/windows/child.rs `Waker` (WaitForMultipleObjects: istek olayı + eklenti başına SYNCHRONIZE tanıtıcısı, 63'ten fazlası/açılamayan pid → 5 ms); supervisor hiçbir platformda çalışan eklenti için yoklamaz; proto windows.rs boşta dilim 2→100 ms katlanır; gömülü host slots taraması 5 sn (deneme varken 1 sn, `Supervisor::on_trial`); idle_cost.py Windows (CPU tik + QueryProcessCycleTime + thread başına döngü); embedded_soak medyan ölçütü + 29/59 sn örnekleme
@@ -58,10 +59,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm: macOS arm64 (Apple M1 sanal, CI 48372649961) gömülü host boşta 1,18 uyanma/sn, %0,075 CPU, eklentiler 0/sn; ölüm fark etme en kötü 0,6 ms (results/2026-12-09-arm64-macos-bosta-gomulu.json)
 - Karar: D-079; embedded_soak fd/iş parçacığı ölçütü taban (min) oldu (arm64'te paket döngüsü anına denk gelen tepe)
 - Açık/sorun: yok
-
-### faz-7/01c-kayipsiz-kiyas — tamam (5ce7356)
-- Ne var: examples/desktop/chain.py (`write_slots(lossless=)`, `Serveslot(lossless=)` → `serveslot_start_lossless`); scripts/desktop_bench.py üçüncü yol `shared_memory_lossless` (sürücü 100 ms dilimlerle bekler); Python SDK `Topic.send_parts`; posterize iki yolda tek okuma/çeviri/yazma; README "Desktop demo"
-- Çalıştır: `python3 scripts/desktop_bench.py --seconds 15`
-- Ölçüm: 1080p@1000 istek, lossless/soket verimi arm64 736,8/694,1 (1,06×), x86 EPYC 9V74 653,8/636,2 (1,03×), EPYC 7763 471,4/546,5 (0,86×); lossless kayıp 0, kare başı CPU 3,0–4,2 ms (soket 4,2–4,8); lossy 4000–8600 kayıp; aşırı yükte lossless medyan gecikme 26–37 ms (soket 5–6); CI run 48364190631 (+x86 yeniden koşu); results/2026-12-09-*-masaustu-kiyas-kayipsiz*.json
-- Karar: D-078 (verim üstünlüğü iddia edilmez)
-- Açık/sorun: ilk ölçümde darboğaz posterize'nin fazladan kopyalarıydı (düzeltildi); EPYC 7763'te kalan fark açıklanmadı

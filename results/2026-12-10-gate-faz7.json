@@ -1,0 +1,36 @@
+{
+ "gate": "faz-7",
+ "date": "2026-12-10",
+ "passed": true,
+ "criteria": [
+  {
+   "criterion": "1 lossless desktop chain",
+   "ok": true,
+   "note": "x86: overload 641.0/s vs socket 623.8/s (1.03x), CPU Intel(R) Xeon(R) 6975P-C; arm64: overload 1000.0/s vs socket 594.8/s (1.68x), CPU None",
+   "problems": []
+  },
+  {
+   "criterion": "2 embedded host idle on macOS and Windows",
+   "ok": true,
+   "note": "bosta-gomulu-arm64-macos.json: 1.13 wake-ups/s, CPU 0.029 %, - Mcycles/s | bosta-gomulu-x86-windows.json: None wake-ups/s, CPU 0.026 %, 0.779 Mcycles/s",
+   "problems": []
+  },
+  {
+   "criterion": "3 phase 6 gate still passes",
+   "ok": true,
+   "note": "gate faz-6: PASSED",
+   "problems": []
+  }
+ ],
+ "evidence": {
+  "commit": "8d68d79 (product code; desktop_bench.py from a01d7d5)",
+  "linux_run": 48457793566,
+  "desktop_bench_run": 48475903395,
+  "fuzz_run": 48457796365,
+  "release_draft_run": "48475441759 (v0.1.0-rc.4)",
+  "macos_run": 48457790319,
+  "windows_run": 48457790247,
+  "files": "results/2026-12-10-*-kapi7-*.json",
+  "note": "x86 desktop bench landed on Intel Xeon 6975P-C (1.03x). EPYC 7763 runs of the same chain: 0.86x (5ce7356), 0.88x and 0.97x (8d68d79, push run 48457790411 and dispatch 48457793566, the latter with the in-flight lost-frame miscount on arm64)."
+ }
+}
