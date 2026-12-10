@@ -7,3 +7,11 @@
 - Ölçüm: yok
 - Karar: yok (sınır listesi kapı adımında gate_faz8.py ölçütlerine bağlanır)
 - Açık/sorun: paket yolunda sürüm düşürme koruması bulunamadı (B7/B8, 06'ya yazıldı); B10 slots klasörü yalnız izinle korunuyor
+
+### faz-8/02-bagimlilik-aciklari — tamam (2eebc19)
+- Ne var: scripts/rustsec_audit.py (cargo audit --json sarmalayıcı; açık ve yanked → FAIL, ürün/bench ayrımı), scripts/rustsec_ignore.txt (boş, gerekçe zorunlu), .github/workflows/audit.yml (her push + haftalık)
+- Sonraki adımın kullanacağı: rustsec.json artifact'ı (gate_faz8.py)
+- Çalıştır: `python3 scripts/rustsec_audit.py` (cargo-audit 0.23.0 gerekir)
+- Ölçüm: ilk tarama 20 bulgu: 17 açık yalnız bench'te (wasmtime 49.0.7 ×14, serde_json 1.0.154 ×3), ürünün kullandığı serde 1.0.229 yanked; düzeltme sonrası 0 (results/2026-12-10-x86-rustsec.json)
+- Karar: D-084
+- Açık/sorun: yok

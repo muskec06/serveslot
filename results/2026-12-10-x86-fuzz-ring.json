@@ -1,0 +1,1 @@
+{"check":"fuzz","date":"2026-12-10","machine":{"arch":"x86_64","cpu":"Intel(R) Xeon(R) Processor @ 2.10GHz"},"targets":[{"target":"ring","status":"ok","seconds":1800,"runs":9721152,"coverage":161,"peak_rss_mb":446,"corpus":743}]}
