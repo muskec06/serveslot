@@ -29,7 +29,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | --- | --- | --- |
 | [01-tehdit-modeli](steps/faz-8/01-tehdit-modeli.md) | tamam | (ece4685) |
 | [02-bagimlilik-aciklari](steps/faz-8/02-bagimlilik-aciklari.md) | tamam | (2eebc19) |
-| [03a-paylasimli-bellek-saldirilari](steps/faz-8/03a-paylasimli-bellek-saldirilari.md) | tamam | (HASH) |
+| [03a-paylasimli-bellek-saldirilari](steps/faz-8/03a-paylasimli-bellek-saldirilari.md) | tamam | (ba0579b) |
 | [03b-paylasimli-bellek-duzeltmeler](steps/faz-8/03b-paylasimli-bellek-duzeltmeler.md) | bekliyor | |
 | [03c-halka-fuzz](steps/faz-8/03c-halka-fuzz.md) | bekliyor | |
 | [04-unsafe-denetimi](steps/faz-8/04-unsafe-denetimi.md) | bekliyor | |
@@ -46,7 +46,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-8/03a-paylasimli-bellek-saldirilari — tamam (HASH)
+### faz-8/03a-paylasimli-bellek-saldirilari — tamam (ba0579b)
 - Ne var: testee `ringattack` kipi (7 saldırı), sdk `Client::open_raw` (gizli, unix), sdks.rs `hostile_plugin_on_shared_memory` (C/Py/Rust kurbanlar, yeniden başlatma 0 şartı)
 - Sonraki adımın kullanacağı: `SERVESLOT_ATTACK_ONLY=<kip>` tek saldırı, `SERVESLOT_ATTACK_OUT` JSON satırları
 - Çalıştır: `cargo test -p serveslot-core --test sdks hostile_plugin_on_shared_memory`
