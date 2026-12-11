@@ -4,7 +4,7 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-8/05 macOS/Windows saldırgan takımı.
+**Sıradaki adım:** faz-8/05a paylaşımlı bellek saldırıları macOS/Windows.
 **Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-10 faz-7 faz sonu](reports/2026-12-10-faz-7-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074), Faz 7 masaüstü akışı (kapı geçti 2026-12-10, D-082)
@@ -34,7 +34,8 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [03c-halka-fuzz](steps/faz-8/03c-halka-fuzz.md) | tamam | (949c138) |
 | [03d-okuyucu-imlec-sayfalari](steps/faz-8/03d-okuyucu-imlec-sayfalari.md) | tamam | (b111eff) |
 | [04-unsafe-denetimi](steps/faz-8/04-unsafe-denetimi.md) | tamam | (ba0dbbc) |
-| [05-macos-windows-saldirgan](steps/faz-8/05-macos-windows-saldirgan.md) | bekliyor | |
+| [05a-paylasimli-bellek-macos-windows](steps/faz-8/05a-paylasimli-bellek-macos-windows.md) | bekliyor | |
+| [05b-macos-windows-saldirgan](steps/faz-8/05b-macos-windows-saldirgan.md) | bekliyor | |
 | [06-paket-saldirilari-inceleme](steps/faz-8/06-paket-saldirilari-inceleme.md) | bekliyor | |
 | [07-faz8-kapisi](steps/faz-8/07-faz8-kapisi.md) | bekliyor | |
 

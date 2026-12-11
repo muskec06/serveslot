@@ -291,7 +291,6 @@ fn main() {
             );
             forever();
         }
-        #[cfg(unix)]
         "ringattack" => ringattack::run(&arg(1), &arg(2)),
         // Something for `hostile` to attack: a secret in its work dir and
         // in /dev/shm, an abstract Unix socket; prints its pid.
@@ -734,7 +733,6 @@ mod hostile {
 /// the memory it was granted (faz-8/03a, docs/THREAT_MODEL.md B5/B6):
 /// a subscriber can write its topic's signal page and its own cursor page
 /// (layout 2: nobody else's, D-088), a publisher its ring.
-#[cfg(unix)]
 mod ringattack {
     use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
     use std::time::Duration;
@@ -743,43 +741,13 @@ mod ringattack {
         CURSOR_OFF, CURSOR_PAGE_LEN, OFF_WRITE_SEQ, SIGNAL_OFF_JOINS, SIGNAL_OFF_NOTIFY,
         SIGNAL_OFF_PWAIT, SIGNAL_OFF_RELEASE, SIGNAL_OFF_WAITERS,
     };
-    use serveslot_proto::os::{AsRawFd, OwnedFd};
+    use serveslot_proto::os::OwnedFd;
+    use serveslot_sdk::map::Mapping;
 
-    /// A writable shared mapping of `len` bytes of `fd`, kept for the
-    /// life of the process.
-    #[allow(unsafe_code)]
-    fn map(fd: &OwnedFd, len: usize) -> &'static [AtomicU64] {
-        // SAFETY: FFI boundary; a shared mapping of a granted memfd, never
-        // unmapped. Other processes write it too, so it is only accessed
-        // through atomics.
-        let p = unsafe {
-            libc::mmap(
-                std::ptr::null_mut(),
-                len,
-                libc::PROT_READ | libc::PROT_WRITE,
-                libc::MAP_SHARED,
-                fd.as_raw_fd(),
-                0,
-            )
-        };
-        assert!(
-            p != libc::MAP_FAILED,
-            "mmap: {}",
-            std::io::Error::last_os_error()
-        );
-        // SAFETY: the mapping is page aligned, `len` bytes long and lives
-        // forever; AtomicU64 has no invalid bit patterns.
-        unsafe { std::slice::from_raw_parts(p.cast::<AtomicU64>(), len / 8) }
-    }
-
-    fn u32_at(m: &'static [AtomicU64], off: usize) -> &'static AtomicU32 {
-        // One u32 half of an aligned AtomicU64 word.
-        let w: &'static AtomicU64 = &m[off / 8];
-        #[allow(unsafe_code)]
-        // SAFETY: same memory, half the width, 4-byte aligned; lives forever.
-        unsafe {
-            &*(w as *const AtomicU64).cast::<AtomicU32>().add(off % 8 / 4)
-        }
+    /// A writable shared mapping of `len` bytes of `fd`, kept for the life
+    /// of the process (through the SDK's checked mapping: no unsafe here).
+    fn map(fd: &OwnedFd, len: usize) -> &'static Mapping {
+        Box::leak(Box::new(Mapping::new(fd, len, true).expect("map")))
     }
 
     pub fn run(mode: &str, topic: &str) -> ! {
@@ -788,6 +756,11 @@ mod ringattack {
         let (fds, info) = c.open_raw(publish, topic).unwrap();
         let (ring, signal) = (fds.ring, fds.signal);
         let sig = map(&signal, info.signal_len as usize);
+        // Windows: wake-ups cross processes through the topic's events.
+        #[cfg(windows)]
+        if let Some([notify, _]) = fds.events {
+            serveslot_proto::platform::register_waker(sig.u32_at(SIGNAL_OFF_NOTIFY), notify);
+        }
         // The cursor pages it holds: its own (a subscriber's, writable);
         // a publisher's read-only views are left alone.
         let own: Vec<&'static AtomicU64> = if publish {
@@ -795,7 +768,7 @@ mod ringattack {
         } else {
             fds.cursors
                 .iter()
-                .map(|p| &map(p, CURSOR_PAGE_LEN)[CURSOR_OFF / 8])
+                .map(|p| map(p, CURSOR_PAGE_LEN).u64_at(CURSOR_OFF))
                 .collect()
         };
         println!("attack {mode} on {topic} (cursor {:?})", info.cursor);
@@ -810,7 +783,7 @@ mod ringattack {
         loop {
             match mode {
                 // Publishers skip the wake-up when nobody seems to wait.
-                "zero-waiters" => u32_at(sig, SIGNAL_OFF_WAITERS).store(0, Ordering::SeqCst),
+                "zero-waiters" => sig.u32_at(SIGNAL_OFF_WAITERS).store(0, Ordering::SeqCst),
                 // Its cursor stuck at record 0: a lossless publisher has
                 // no room (before layout 2 it forged every reader's).
                 "cursors-low" => cursors().for_each(|c| c.store(1, Ordering::SeqCst)),
@@ -819,9 +792,10 @@ mod ringattack {
                 "cursors-high" => cursors().for_each(|c| c.store(u64::MAX, Ordering::SeqCst)),
                 "spam-words" => {
                     for off in [SIGNAL_OFF_NOTIFY, SIGNAL_OFF_RELEASE, SIGNAL_OFF_JOINS] {
-                        u32_at(sig, off).fetch_add(1, Ordering::SeqCst);
+                        sig.u32_at(off).fetch_add(1, Ordering::SeqCst);
                     }
-                    u32_at(sig, SIGNAL_OFF_PWAIT).store(rnd() as u32, Ordering::SeqCst);
+                    sig.u32_at(SIGNAL_OFF_PWAIT)
+                        .store(rnd() as u32, Ordering::SeqCst);
                     cursors().for_each(|c| c.store(rnd(), Ordering::SeqCst));
                 }
                 // A lossless reader that joined and never reads.
@@ -830,13 +804,13 @@ mod ringattack {
                 // header and write position included, and wakes readers.
                 "garbage-ring" => {
                     let r = map(&ring, info.ring_len as usize);
-                    for w in r.iter() {
-                        w.store(rnd(), Ordering::Relaxed);
+                    for off in (0..r.len()).step_by(8) {
+                        r.u64_at(off).store(rnd(), Ordering::Relaxed);
                     }
-                    let wseq = &r[OFF_WRITE_SEQ / 8];
+                    let wseq = r.u64_at(OFF_WRITE_SEQ);
                     wseq.store(rnd() % 4 * (rnd() >> (rnd() % 64)), Ordering::SeqCst);
-                    u32_at(sig, SIGNAL_OFF_NOTIFY).fetch_add(1, Ordering::SeqCst);
-                    wake(u32_at(sig, SIGNAL_OFF_NOTIFY));
+                    sig.u32_at(SIGNAL_OFF_NOTIFY).fetch_add(1, Ordering::SeqCst);
+                    wake(sig.u32_at(SIGNAL_OFF_NOTIFY));
                 }
                 other => panic!("unknown attack {other}"),
             }

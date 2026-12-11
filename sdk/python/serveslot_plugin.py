@@ -17,12 +17,14 @@ On Windows the control channel is a named pipe handle and topics are
 section handles mapped with MapViewOfFile (ctypes, kernel32); waiters
 sleep on the topic's event in slices of at most 2 ms (D-036).
 
-Python has no atomic read-modify-write on shared memory, so a Python
-subscriber counts itself in the shared waiter counter non-atomically; a
-lost update only costs extra wake-ups or a wake-up delayed until the
-fallback poll interval, never data. The same holds for the counters of a
-lossless topic (joins, release): any write changes the value a waiter
-compares against.
+Python has no atomic read-modify-write on shared memory of its own: a
+subscriber counts itself in the shared waiter counter with an atomic add
+from the OS (Linux: FUTEX_WAKE_OP, macOS: OSAtomicAdd32Barrier), so it
+never undoes another reader's count (faz-8/05a). Elsewhere (Windows,
+where every waiter sleeps in 2 ms slices anyway) the add is plain; a lost
+update there only delays a wake-up, never loses data. The counters of a
+lossless topic (joins, release) are plain writes too: any write changes
+the value a waiter compares against.
 
 Lossless topics (protocol 5): a subscriber announces how far it has read
 in its own cursor page (only it can write it); `send` waits for the
@@ -113,6 +115,31 @@ def _futex(addr, op, val, timeout=None):
     if timeout is not None:
         ts = ctypes.byref(_Timespec(int(timeout), int((timeout % 1) * 1e9)))
     _libc.syscall(ctypes.c_long(_FUTEX), ctypes.c_void_p(addr), op, ctypes.c_uint32(val), ts, None, 0)
+
+
+_FUTEX_WAKE_OP = 5
+_ATOMIC_ADD = None
+if _FUTEX is not None:
+    def _ATOMIC_ADD(addr, delta):  # noqa: N802
+        # FUTEX_OP_ADD on uaddr2 (the word itself), atomically in the
+        # kernel; nobody sleeps on this word, so the wake part is moot.
+        op = (1 << 28) | ((delta & 0xFFF) << 12)
+        return _libc.syscall(ctypes.c_long(_FUTEX), ctypes.c_void_p(addr), _FUTEX_WAKE_OP,
+                             ctypes.c_uint32(0), ctypes.c_void_p(0), ctypes.c_void_p(addr),
+                             ctypes.c_uint32(op)) >= 0
+elif _DARWIN and hasattr(_libc, "OSAtomicAdd32Barrier"):
+    _libc.OSAtomicAdd32Barrier.argtypes = [ctypes.c_int32, ctypes.c_void_p]
+    _libc.OSAtomicAdd32Barrier.restype = ctypes.c_int32
+
+    def _ATOMIC_ADD(addr, delta):  # noqa: N802
+        _libc.OSAtomicAdd32Barrier(delta, addr)
+        return True
+
+
+def _add(word, delta):
+    """Adds `delta` to a shared u32, atomically where the OS offers it."""
+    if _ATOMIC_ADD is None or not _ATOMIC_ADD(ctypes.addressof(word), delta):
+        word.value = (word.value + delta) & 0xFFFFFFFF
 
 
 def _str(s):
@@ -350,10 +377,10 @@ class Topic:
             left = POLL_FALLBACK if end is None else min(end - time.monotonic(), POLL_FALLBACK)
             if end is not None and end - time.monotonic() <= 0:
                 return None
-            self._waiters.value += 1
+            _add(self._waiters, 1)
             if self._write_seq() <= self.next:
                 self._wait(seen, max(left, 0))
-            self._waiters.value = max(self._waiters.value - 1, 0)
+            _add(self._waiters, -1)
 
 
 class Client:

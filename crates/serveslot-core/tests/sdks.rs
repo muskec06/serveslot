@@ -299,7 +299,6 @@ fn lossless_c_and_python_publish_to_each_other() {
 /// publisher and Rust, C and Python subscribers (faz-8/03a,
 /// docs/THREAT_MODEL.md B5/B6). Returns what happened within `secs`:
 /// which victims finished their `N` records, and whether any crashed.
-#[cfg(target_os = "linux")]
 fn attack(c: &Path, py: &Path, mode: &str, lossless: bool, secs: u64) -> String {
     let d = tmp(&format!("attack-{mode}-{lossless}"));
     let extra = if lossless {
@@ -429,7 +428,6 @@ fn attack(c: &Path, py: &Path, mode: &str, lossless: bool, secs: u64) -> String 
 /// Asserted: no victim crashes (memory safety). Recorded, not asserted:
 /// whether the victims still get their records (liveness), as JSON lines
 /// in $SERVESLOT_ATTACK_OUT if set.
-#[cfg(target_os = "linux")]
 #[test]
 fn hostile_plugin_on_shared_memory() {
     let d = tmp("attacks");
