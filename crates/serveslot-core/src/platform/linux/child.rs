@@ -156,6 +156,11 @@ impl ChildSetup {
             rustix::thread::set_thread_gid(rustix::process::Gid::from_raw(gid))?;
             rustix::thread::set_thread_uid(rustix::process::Uid::from_raw(uid))?;
         }
+        // Still root (a root runtime with `RunAs::Same`): give up every
+        // capability, for good (faz-8/06d1 X2).
+        if rustix::process::geteuid().is_root() {
+            drop_root_capabilities()?;
+        }
         // After the uid change: changing credentials clears PDEATHSIG.
         rustix::process::set_parent_process_death_signal(Some(Signal::KILL))?;
         // The runtime may have died before PDEATHSIG was armed.
@@ -165,6 +170,40 @@ impl ChildSetup {
         // Last: the seccomp filter forbids several of the calls above.
         self.sandbox.apply()
     }
+}
+
+/// Runs in the forked child of a root runtime whose plugin stays root:
+/// empties the capability bounding set, locks root out of gaining
+/// capabilities on exec (`SECBIT_NOROOT`), then drops every capability.
+/// The plugin keeps uid 0 (and so owner access to root's files) but no
+/// privilege beyond that: no mknod of devices, no raw I/O, no mounts.
+#[allow(unsafe_code)]
+fn drop_root_capabilities() -> io::Result<()> {
+    use rustix::thread::{CapabilitiesSecureBits as Bits, CapabilitySet, CapabilitySets};
+    for cap in 0..64 {
+        // SAFETY: prctl with integer arguments only. EINVAL past the
+        // kernel's last capability ends the loop.
+        if unsafe { libc::prctl(libc::PR_CAPBSET_DROP, cap, 0, 0, 0) } != 0 {
+            let e = io::Error::last_os_error();
+            if e.raw_os_error() == Some(libc::EINVAL) {
+                break;
+            }
+            return Err(e);
+        }
+    }
+    rustix::thread::set_capabilities_secure_bits(
+        Bits::NO_ROOT | Bits::NO_ROOT_LOCKED | Bits::NO_SETUID_FIXUP | Bits::NO_SETUID_FIXUP_LOCKED,
+    )?;
+    rustix::thread::clear_ambient_capability_set()?;
+    rustix::thread::set_capabilities(
+        None,
+        CapabilitySets {
+            effective: CapabilitySet::empty(),
+            permitted: CapabilitySet::empty(),
+            inheritable: CapabilitySet::empty(),
+        },
+    )?;
+    Ok(())
 }
 
 /// Device nodes every program may expect; everything else in /dev is gone.

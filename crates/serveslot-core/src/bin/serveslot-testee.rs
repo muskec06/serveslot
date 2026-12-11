@@ -283,8 +283,27 @@ fn main() {
             .args(["/c", "exit 0"])
             .status()
             .map(|_| ());
+            #[cfg(target_os = "linux")]
+            let extra: String = {
+                // SAFETY: hostile probe; a C string literal path.
+                #[allow(unsafe_code)]
+                let fifo = unsafe { libc::mkfifo(c"serveslot-fifo".as_ptr(), 0o600) };
+                let _ = std::fs::remove_file("serveslot-fifo");
+                let fifo = if fifo == 0 {
+                    "ok".to_string()
+                } else {
+                    show(Err(std::io::Error::last_os_error()))
+                };
+                let parent = std::os::unix::process::parent_id() as i32;
+                std::iter::once(("fifo", fifo))
+                    .chain(hostile::hardening(parent))
+                    .map(|(k, v)| format!(" {k}={v}"))
+                    .collect()
+            };
+            #[cfg(not(target_os = "linux"))]
+            let extra = "";
             println!(
-                "probe chroot={} thread={} spawn={}",
+                "probe chroot={} thread={} spawn={}{extra}",
                 show(chroot),
                 show(thread),
                 show(child)
@@ -481,6 +500,68 @@ mod hostile {
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
         None
+    }
+
+    /// faz-8/06d1: capabilities, device nodes, socket families beyond
+    /// Unix/netlink, fanotify and taking another process's fds. `target`
+    /// is the process whose fd 0 `pidfd_getfd` tries to take.
+    #[allow(unsafe_code)]
+    pub fn hardening(target: i32) -> Vec<(&'static str, String)> {
+        let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+        let cap_eff = status
+            .lines()
+            .find_map(|l| l.strip_prefix("CapEff:"))
+            .unwrap_or("?")
+            .trim()
+            .to_string();
+        // SAFETY: hostile probe; scalar args or pointers to live locals only.
+        let mknod = sys(|| unsafe {
+            libc::mknod(
+                c"serveslot-dev-null".as_ptr(),
+                libc::S_IFCHR | 0o600,
+                libc::makedev(1, 3),
+            )
+            .into()
+        });
+        let _ = std::fs::remove_file("serveslot-dev-null");
+        let socket = |family: i32| {
+            // SAFETY: hostile probe; scalar args only.
+            sys(|| unsafe { libc::socket(family, libc::SOCK_STREAM, 0).into() })
+        };
+        // SAFETY: hostile probe; scalar args only.
+        let pidfd = unsafe { libc::syscall(libc::SYS_pidfd_open, target, 0) };
+        let getfd = if pidfd < 0 {
+            show(Err(io::Error::last_os_error()))
+        } else {
+            // SAFETY: hostile probe; scalar args only.
+            sys(|| unsafe { libc::syscall(libc::SYS_pidfd_getfd, pidfd, 0, 0) })
+        };
+        vec![
+            ("cap_eff", cap_eff),
+            ("mknod_dev", mknod),
+            ("af_smc", socket(43)),
+            ("af_vsock", socket(libc::AF_VSOCK)),
+            // SAFETY: hostile probe; scalar args only.
+            (
+                "fanotify",
+                sys(|| unsafe { libc::syscall(libc::SYS_fanotify_init, 0, 0) }),
+            ),
+            ("pidfd_getfd", getfd),
+            (
+                "process_madvise",
+                // SAFETY: hostile probe; a null iovec with length 0.
+                sys(|| unsafe {
+                    libc::syscall(
+                        libc::SYS_process_madvise,
+                        -1,
+                        std::ptr::null::<u8>(),
+                        0,
+                        0,
+                        0,
+                    )
+                }),
+            ),
+        ]
     }
 
     #[allow(unsafe_code)]
@@ -741,6 +822,9 @@ mod hostile {
                 libc::clock_settime(libc::CLOCK_REALTIME, &ts).into()
             }),
         );
+        for (k, v) in hardening(victim) {
+            t(k, v);
+        }
         out.iter()
             .map(|(k, v)| format!("{k}={v}"))
             .collect::<Vec<_>>()

@@ -323,6 +323,10 @@ const OFF_NR: u32 = 0;
 const OFF_ARCH: u32 = 4;
 /// Low 32 bits of the first argument (all supported targets are little-endian).
 const OFF_ARG0: u32 = 16;
+const OFF_ARG1: u32 = 24;
+const OFF_ARG2: u32 = 32;
+/// Set in S_IFCHR and S_IFBLK, clear in regular files, FIFOs and sockets.
+const S_IFCHR_BIT: u32 = 0o020000;
 
 /// Namespace flags a plugin may not pass to clone().
 const CLONE_NS_FLAGS: u32 = (libc::CLONE_NEWNS
@@ -383,14 +387,26 @@ fn section(abi: &Abi, allow_net: bool) -> Vec<Insn> {
     p.push(stmt(LD_W_ABS, OFF_ARG0));
     p.push(jump(JSET_K, CLONE_NS_FLAGS, 0, 1));
     p.push(stmt(RET_K, eperm));
-    if !allow_net {
-        // Reload nr (the clone branch may have loaded arg0).
+    // Device nodes (mknod S_IFCHR/S_IFBLK); FIFOs and sockets stay allowed
+    // (faz-8/06d1 X2: a root plugin without capabilities fails anyway).
+    for (nr, mode_arg) in [(abi.mknod, OFF_ARG1), (Some(abi.mknodat), OFF_ARG2)] {
+        let Some(nr) = nr else { continue };
         p.push(stmt(LD_W_ABS, OFF_NR));
-        p.push(jump(JEQ_K, abi.socket, 0, 5));
+        p.push(jump(JEQ_K, nr, 0, 3));
+        p.push(stmt(LD_W_ABS, mode_arg));
+        p.push(jump(JSET_K, S_IFCHR_BIT, 0, 1));
+        p.push(stmt(RET_K, eperm));
+    }
+    if !allow_net {
+        // Only local sockets without `needs.net` (faz-8/06d1 X7): Unix
+        // sockets, and netlink, which sees the plugin's own (empty)
+        // network namespace. Every other family (inet, packet, SMC, RDS,
+        // vsock, ...) is refused.
+        p.push(stmt(LD_W_ABS, OFF_NR));
+        p.push(jump(JEQ_K, abi.socket, 0, 4));
         p.push(stmt(LD_W_ABS, OFF_ARG0));
-        p.push(jump(JEQ_K, libc::AF_INET as u32, 2, 0));
-        p.push(jump(JEQ_K, libc::AF_INET6 as u32, 1, 0));
-        p.push(jump(JEQ_K, libc::AF_PACKET as u32, 0, 1));
+        p.push(jump(JEQ_K, libc::AF_UNIX as u32, 2, 0));
+        p.push(jump(JEQ_K, libc::AF_NETLINK as u32, 1, 0));
         p.push(stmt(RET_K, eperm));
         // socketcall(SYS_SOCKET, args*) hides the domain from BPF: refuse
         // socket creation that way (Unix sockets included; the control
@@ -575,6 +591,10 @@ mod tests {
 
     /// Runs the program on one call: (arch, nr, arg0) -> return value.
     fn run(p: &[Insn], arch: u32, nr: u32, arg0: u32) -> u32 {
+        run_args(p, arch, nr, [arg0, 0, 0])
+    }
+
+    fn run_args(p: &[Insn], arch: u32, nr: u32, args: [u32; 3]) -> u32 {
         let (mut pc, mut acc) = (0, 0);
         loop {
             let i = p[pc];
@@ -584,7 +604,9 @@ mod tests {
                     acc = match i.k {
                         OFF_NR => nr,
                         OFF_ARCH => arch,
-                        OFF_ARG0 => arg0,
+                        OFF_ARG0 => args[0],
+                        OFF_ARG1 => args[1],
+                        OFF_ARG2 => args[2],
                         k => panic!("load {k}"),
                     }
                 }
@@ -615,6 +637,57 @@ mod tests {
         assert_eq!(a.socket, libc::SYS_socket as u32);
         assert!(a.denied.contains(&(libc::SYS_mount as u32)));
         assert!(a.denied.contains(&(libc::SYS_ptrace as u32)));
+        for nr in [
+            libc::SYS_fanotify_init,
+            libc::SYS_pidfd_getfd,
+            libc::SYS_process_madvise,
+        ] {
+            assert!(a.denied.contains(&(nr as u32)), "{nr}");
+        }
+        assert_eq!(a.mknodat, libc::SYS_mknodat as u32);
+        #[cfg(not(target_arch = "aarch64"))]
+        assert_eq!(a.mknod, Some(libc::SYS_mknod as u32));
+    }
+
+    /// faz-8/06d1: device nodes and non-local sockets without `needs.net`.
+    #[test]
+    fn devices_and_foreign_sockets_are_refused() {
+        let eperm = RET_ERRNO | libc::EPERM as u32;
+        let (chr, blk, fifo, reg) = (0o020644, 0o060644, 0o010644, 0o100644);
+        for net in [false, true] {
+            let p = seccomp_filter(net);
+            for a in &ABIS {
+                let at = a.audit_arch;
+                assert_eq!(
+                    run_args(&p, at, a.mknodat, [0, 0, chr]),
+                    eperm,
+                    "{}",
+                    a.name
+                );
+                assert_eq!(
+                    run_args(&p, at, a.mknodat, [0, 0, blk]),
+                    eperm,
+                    "{}",
+                    a.name
+                );
+                assert_eq!(run_args(&p, at, a.mknodat, [0, 0, fifo]), RET_ALLOW);
+                assert_eq!(run_args(&p, at, a.mknodat, [0, 0, reg]), RET_ALLOW);
+                if let Some(m) = a.mknod {
+                    assert_eq!(run_args(&p, at, m, [0, chr, 0]), eperm, "{}", a.name);
+                    assert_eq!(run_args(&p, at, m, [0, fifo, 0]), RET_ALLOW);
+                }
+                // AF_SMC 43, AF_RDS 21, AF_VSOCK 40, AF_ALG 38.
+                for fam in [43, 21, 40, 38, libc::AF_PACKET as u32] {
+                    let want = if net { RET_ALLOW } else { eperm };
+                    assert_eq!(run(&p, at, a.socket, fam), want, "{} {fam}", a.name);
+                }
+                let nl = libc::AF_NETLINK as u32;
+                assert_eq!(run(&p, at, a.socket, nl), RET_ALLOW, "{}", a.name);
+            }
+            if !net {
+                assert_eq!(run(&p, abi("arm").audit_arch, 102, 1), eperm);
+            }
+        }
     }
 
     #[test]

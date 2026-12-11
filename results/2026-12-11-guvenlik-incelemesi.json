@@ -27,7 +27,7 @@
    "area": "supervisor",
    "severity": "medium-high",
    "finding": "Plugin child leaves its process group (setsid): survives kill, keeps control socket and cursor page, blames the next instance",
-   "status": "06d"
+   "status": "06d2"
   },
   {
    "id": "K4",
@@ -153,35 +153,35 @@
    "area": "linux sandbox",
    "severity": "high",
    "finding": "Unix sockets by path are not restricted: user bus (systemd-run), resolved/nscd without needs.net",
-   "status": "06d"
+   "status": "06d2"
   },
   {
    "id": "X2",
    "area": "linux sandbox",
    "severity": "high",
    "finding": "Root runtime with RunAs::Same (embedded default) leaves plugins all capabilities; mknod/fanotify not denied",
-   "status": "06d"
+   "status": "fixed 06d1: root plugin drops all capabilities (bounding set, SECBIT_NOROOT locked, capset empty); device mknod and fanotify_init refused by seccomp"
   },
   {
    "id": "X3",
    "area": "linux sandbox",
    "severity": "medium-high",
    "finding": "Without Landlock ABI 6 a plugin can signal the runtime (kill parent) and other same-uid plugins; no PID namespace",
-   "status": "06d"
+   "status": "06d2"
   },
   {
    "id": "X4",
    "area": "linux/macos",
    "severity": "medium",
    "finding": "setsid escape from stop and limits (same as K3)",
-   "status": "06d"
+   "status": "06d2"
   },
   {
    "id": "X5",
    "area": "sandbox all",
    "severity": "medium",
    "finding": "Declared paths follow symlinks when rules are built (redirect after restart)",
-   "status": "06d"
+   "status": "06d2"
   },
   {
    "id": "X6",
@@ -195,21 +195,21 @@
    "area": "linux sandbox",
    "severity": "medium",
    "finding": "net=none without a network namespace: AF_SMC/RDS/VSOCK reach the network",
-   "status": "06d"
+   "status": "fixed 06d1: without needs.net only AF_UNIX/AF_NETLINK sockets (allow list)"
   },
   {
    "id": "X8",
    "area": "linux seccomp",
    "severity": "low-medium",
    "finding": "32-bit ARM socketcall (102) not handled",
-   "status": "06d (verify)"
+   "status": "fixed 06d1: arm socketcall(SYS_SOCKET) refused too (EABI already ENOSYS)"
   },
   {
    "id": "X9",
    "area": "linux sandbox",
    "severity": "low",
    "finding": "pidfd_getfd, kcmp, process_madvise not denied; inherited-fd CLOEXEC race in embedded host",
-   "status": "06d"
+   "status": "partly fixed 06d1: pidfd_getfd, process_madvise refused; kcmp kept (Mesa); inherited-fd CLOEXEC race -> 06d2"
   }
  ]
 }

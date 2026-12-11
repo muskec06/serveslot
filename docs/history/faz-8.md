@@ -71,3 +71,11 @@
 - Ölçüm: 11 (macOS) / 10 (Windows) saldırının hepsi reddedildi, yalnız macOS görev bilgisi okunuyor; çatal bombası Windows'ta 31 çocukta durdu, macOS'ta öldürüldü (results/2026-12-11-macos-windows-saldirgan.json, macos-15 arm64 ve windows-2025 x86 CI)
 - Karar: D-091
 - Açık/sorun: macOS'ta süreç grubundan çıkan çocuk sayılmaz; sınır tick başına (SECURITY.md)
+
+### faz-8/06a-paket-guncelleme-saldirilari — tamam (6276c7e)
+- Ne var: install.rs `version_cmp`, `Policy`, `install_with` (eski sürümü reddeder); package.rs `MAX_MANIFEST`/`MAX_SUMS` başlıkta denetlenir; serveslotd `install --allow-downgrade`; tests/package_attacks.rs (3 test); SECURITY.md "Slots folder", THREAT_MODEL B7–B10; adım 06 → 06a/06b
+- Sonraki adımın kullanacağı: incelemeye verilecek dosya listesi 06b adım dosyasında
+- Çalıştır: `cargo test -p serveslot-core --test package_attacks -- --nocapture`
+- Ölçüm: 10 arşiv saldırısı + boyut iddiası, çok üye, imzasız, yanlış anahtar, kurcalama, 2 sürüm düşürme reddedildi; reddedilen her pakette slot kökü yazılmadı (results/2026-12-11-x86-paket-saldirilari.json, x86 Xeon konteyner)
+- Karar: D-092
+- Açık/sorun: yüksek su işareti yok (kaldırıp eski sürüm kurulabilir); B9 durum soketi yalnız Unix

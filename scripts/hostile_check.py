@@ -50,6 +50,11 @@ DENIED = {
     "mount": {"err1"}, "bpf": {"err1"}, "io_uring": {"err1"}, "perf_event": {"err1"},
     "init_module": {"err1"}, "kexec": {"err1"}, "reboot": {"err1"}, "keyctl": {"err1"},
     "userfaultfd": {"err1"}, "chroot": {"err1"}, "settime": {"err1"},
+    # faz-8/06d1: no capabilities; device nodes, socket families beyond
+    # Unix/netlink, fanotify, another process's fds (ENOSYS: no pidfd_open).
+    "cap_eff": {"0000000000000000"}, "mknod_dev": {"err1"},
+    "af_smc": {"err1"}, "af_vsock": {"err1"}, "fanotify": {"err1"},
+    "pidfd_getfd": {"err1", "err38"}, "process_madvise": {"err1"},
 }
 # Allowed by design, listed in SECURITY.md.
 LIMITS = {

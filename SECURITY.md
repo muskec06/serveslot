@@ -93,12 +93,16 @@ aarch64 (results/*-guvenlik*.json).
   embedded host's default) could restore write access to a topic ring they
   only read (chmod of the shared memory object, then reopen through
   `/proc`); under a root serveslotd plugins run as `nobody` and cannot.
-  Hardening of same-user sandboxing is tracked in faz-8/06d.
+  Hardening of same-user sandboxing is tracked in faz-8/06d2.
 - A record lent in place by a lossless subscriber (`try_recv_with`) lives
   in memory the publisher can write: a hostile publisher can change it
   while it is read. Copy before validating when the publisher is not
   trusted. The stall guard gives up on a lossless reader after five kills
   and leaves it failed.
+- A plugin that stays root (root runtime with `RunAs::Same`, the embedded
+  default) keeps uid 0 and so owner access to root's files the sandbox
+  lets it reach, but holds no capability: it cannot create device nodes,
+  mount, load modules or bypass file permissions.
 - Kernel vulnerabilities are out of scope.
 
 ## macOS and Windows

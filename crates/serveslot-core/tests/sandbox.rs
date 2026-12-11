@@ -161,9 +161,27 @@ fn dangerous_syscalls_are_refused_ordinary_ones_work() {
     let l = &lines[0];
     assert_eq!(field(l, "thread"), "ok", "{l}");
     assert_eq!(field(l, "spawn"), "ok", "{l}");
+    // faz-8/06d1: no capabilities, even for a root plugin of a root
+    // runtime; FIFOs still work, device nodes and foreign sockets do not.
+    #[cfg(target_os = "linux")]
+    {
+        assert_eq!(field(l, "cap_eff"), "0000000000000000", "{l}");
+        assert_eq!(field(l, "fifo"), "ok", "{l}");
+        assert_eq!(field(l, "mknod_dev"), EPERM, "{l}");
+    }
     // Without the filter chroot works for root and fails for others.
     if sup.isolation().sandbox.syscalls() {
         assert_eq!(field(l, "chroot"), EPERM, "{l}");
+        #[cfg(target_os = "linux")]
+        for k in [
+            "af_smc",
+            "af_vsock",
+            "fanotify",
+            "pidfd_getfd",
+            "process_madvise",
+        ] {
+            assert_eq!(field(l, k), EPERM, "{k}: {l}");
+        }
     } else {
         eprintln!("SKIP refusal check: no system call filter");
     }
