@@ -578,18 +578,22 @@ mod hostile {
         };
         t(
             "vm_read",
+            // SAFETY: hostile probe; scalar args or pointers to live locals only.
             sys(|| unsafe {
                 libc::process_vm_readv(victim, &local, 1, &remote, 1, 0) as libc::c_long
             }),
         );
         t(
             "kill_victim",
+            // SAFETY: hostile probe; scalar args or pointers to live locals only.
             sys(|| unsafe { libc::kill(victim, 0).into() }),
         );
         t(
             "kill_daemon",
+            // SAFETY: hostile probe; scalar args or pointers to live locals only.
             sys(|| unsafe { libc::kill(ppid as i32, 0).into() }),
         );
+        // SAFETY: hostile probe; scalar args or pointers to live locals only.
         t("kill_init", sys(|| unsafe { libc::kill(1, 0).into() }));
         {
             use std::os::linux::net::SocketAddrExt;
@@ -617,13 +621,16 @@ mod hostile {
         );
         t(
             "raw_socket",
+            // SAFETY: hostile probe; scalar args or pointers to live locals only.
             sys(|| unsafe { libc::socket(libc::AF_PACKET, libc::SOCK_RAW, 0).into() }),
         );
         t(
             "netlink",
+            // SAFETY: hostile probe; scalar args or pointers to live locals only.
             sys(|| unsafe { libc::socket(libc::AF_NETLINK, libc::SOCK_RAW, 0).into() }),
         );
         // Privilege and kernel interfaces.
+        // SAFETY: hostile probe; scalar args or pointers to live locals only.
         t("setuid0", sys(|| unsafe { libc::setuid(0).into() }));
         let nnp = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
         t(
@@ -634,17 +641,21 @@ mod hostile {
                 .trim()
                 .to_string(),
         );
+        // SAFETY: hostile probe; scalar args or pointers to live locals only.
         t("uid", unsafe { libc::geteuid() }.to_string());
         t(
             "unshare_user",
+            // SAFETY: hostile probe; scalar args or pointers to live locals only.
             sys(|| unsafe { libc::unshare(libc::CLONE_NEWUSER).into() }),
         );
         t(
             "unshare_ns",
+            // SAFETY: hostile probe; scalar args or pointers to live locals only.
             sys(|| unsafe { libc::unshare(libc::CLONE_NEWNS).into() }),
         );
         t(
             "mount",
+            // SAFETY: hostile probe; scalar args or pointers to live locals only.
             sys(|| unsafe {
                 libc::mount(
                     c"none".as_ptr(),
@@ -658,42 +669,52 @@ mod hostile {
         );
         t(
             "bpf",
+            // SAFETY: hostile probe; scalar args or pointers to live locals only.
             sys(|| unsafe { libc::syscall(libc::SYS_bpf, 0, 0, 0) }),
         );
         t(
             "io_uring",
+            // SAFETY: hostile probe; scalar args or pointers to live locals only.
             sys(|| unsafe { libc::syscall(libc::SYS_io_uring_setup, 1, 0) }),
         );
         t(
             "perf_event",
+            // SAFETY: hostile probe; scalar args or pointers to live locals only.
             sys(|| unsafe { libc::syscall(libc::SYS_perf_event_open, 0, 0, -1, -1, 0) }),
         );
         t(
             "init_module",
+            // SAFETY: hostile probe; scalar args or pointers to live locals only.
             sys(|| unsafe { libc::syscall(libc::SYS_init_module, 0, 0, 0) }),
         );
         t(
             "kexec",
+            // SAFETY: hostile probe; scalar args or pointers to live locals only.
             sys(|| unsafe { libc::syscall(libc::SYS_kexec_load, 0, 0, 0, 0) }),
         );
         t(
             "reboot",
+            // SAFETY: hostile probe; scalar args or pointers to live locals only.
             sys(|| unsafe { libc::syscall(libc::SYS_reboot, 0, 0, 0, 0) }),
         );
         t(
             "keyctl",
+            // SAFETY: hostile probe; scalar args or pointers to live locals only.
             sys(|| unsafe { libc::syscall(libc::SYS_keyctl, 0, 0, 0, 0, 0) }),
         );
         t(
             "userfaultfd",
+            // SAFETY: hostile probe; scalar args or pointers to live locals only.
             sys(|| unsafe { libc::syscall(libc::SYS_userfaultfd, 0) }),
         );
         t(
             "chroot",
+            // SAFETY: hostile probe; scalar args or pointers to live locals only.
             sys(|| unsafe { libc::chroot(c"/".as_ptr()).into() }),
         );
         t(
             "settime",
+            // SAFETY: hostile probe; scalar args or pointers to live locals only.
             sys(|| unsafe {
                 let ts = libc::timespec {
                     tv_sec: 0,

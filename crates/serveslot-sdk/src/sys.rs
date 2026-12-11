@@ -78,7 +78,7 @@ mod linux {
 
     use rustix::ioctl::{opcode, IntegerSetter, Updater};
 
-    const I2C_SLAVE: u32 = 0x0703;
+    const I2C_SLAVE: rustix::ioctl::Opcode = 0x0703;
 
     /// Selects the I2C target address for following read/write calls.
     pub fn i2c_set_address(fd: impl AsFd, addr: u16) -> io::Result<()> {
@@ -100,8 +100,8 @@ mod linux {
         pub mask: u64,
     }
 
-    const GET_VALUES: u32 = opcode::read_write::<LineValues>(0xB4, 0x0E);
-    const SET_VALUES: u32 = opcode::read_write::<LineValues>(0xB4, 0x0F);
+    const GET_VALUES: rustix::ioctl::Opcode = opcode::read_write::<LineValues>(0xB4, 0x0E);
+    const SET_VALUES: rustix::ioctl::Opcode = opcode::read_write::<LineValues>(0xB4, 0x0F);
 
     /// Reads the level of line `idx` of a gpio-cdev line request fd.
     pub fn gpio_get(fd: impl AsFd, idx: usize) -> io::Result<bool> {

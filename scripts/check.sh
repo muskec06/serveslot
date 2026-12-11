@@ -31,6 +31,7 @@ if [ -f Cargo.toml ]; then
 else
     echo "  skip  cargo (no workspace yet: faz-0/01)"
 fi
+stage unsafe-audit python3 scripts/unsafe_audit.py
 stage docs-present test -f docs/STATUS.md -a -f docs/DECISIONS.md -a -f docs/PROJECT.md
 
 echo "  log   $LOG"

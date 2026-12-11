@@ -1,0 +1,31 @@
+# faz-8/04: ASan and TSan (nightly) over the shared-memory, wire and C-ABI
+# tests (scripts/sanitize.sh). Weekly and by hand: a run takes ~10 minutes.
+name: sanitize
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+permissions:
+  contents: read
+jobs:
+  sanitize:
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [address, thread]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: rustup toolchain install nightly --profile minimal --component rust-src
+      - name: Sanitize
+        run: bash scripts/sanitize.sh ${{ matrix.sanitizer }} --out sanitize-${{ matrix.sanitizer }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sanitize-${{ matrix.sanitizer }}
+          path: |
+            sanitize-*.json
+            /tmp/serveslot-sanitize-*.log
+          if-no-files-found: ignore

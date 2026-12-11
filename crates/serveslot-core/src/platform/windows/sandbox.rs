@@ -295,6 +295,7 @@ pub fn container_sid(rules_name: &str) -> io::Result<String> {
     let len = (0..).take_while(|&i| unsafe { *s.add(i) } != 0).count();
     // SAFETY: `len` u16s are valid, then the allocation is freed.
     let out = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(s, len) });
+    // SAFETY: `s` came from ConvertSidToStringSidW and is freed once.
     unsafe { LocalFree(s.cast()) };
     Ok(out)
 }

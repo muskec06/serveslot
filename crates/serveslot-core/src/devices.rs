@@ -285,7 +285,7 @@ mod gpio_cdev {
 
     const _: () = assert!(std::mem::size_of::<LineRequest>() == 592);
 
-    const GET_LINE: u32 = opcode::read_write::<LineRequest>(0xB4, 0x07);
+    const GET_LINE: rustix::ioctl::Opcode = opcode::read_write::<LineRequest>(0xB4, 0x07);
 
     pub fn request_lines(chip: impl AsFd, lines: &[u32], output: bool) -> io::Result<OwnedFd> {
         if lines.is_empty() || lines.len() > MAX_LINES {

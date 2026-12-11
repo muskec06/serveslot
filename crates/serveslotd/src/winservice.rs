@@ -152,6 +152,8 @@ fn set_status(state: SERVICE_STATUS_CURRENT_STATE, exit: u32) {
     };
 }
 
+/// # Safety
+/// Called only by the service control manager, per its contract.
 #[allow(unsafe_code)]
 unsafe extern "system" fn handler(
     control: u32,
@@ -171,6 +173,8 @@ unsafe extern "system" fn handler(
     }
 }
 
+/// # Safety
+/// Called only by the service control manager, per its contract.
 #[allow(unsafe_code)]
 unsafe extern "system" fn service_main(_argc: u32, _argv: *mut *mut u16) {
     let name = wide("serveslotd");

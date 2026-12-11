@@ -211,6 +211,7 @@ pub fn spawn(s: Spawn<'_>) -> io::Result<Group> {
 
     let job = new_job(s.limits)?;
     let attrs = AttributeList::new(&inherit, s.container)?;
+    // SAFETY: all-zero is valid for this plain C struct.
     let mut si: STARTUPINFOEXW = unsafe { std::mem::zeroed() };
     si.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;
     si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
@@ -562,6 +563,7 @@ pub struct Waker {
 
 // SAFETY: an event handle may be signalled and waited on from any thread.
 unsafe impl Send for Waker {}
+// SAFETY: as for Send above.
 unsafe impl Sync for Waker {}
 
 /// Handles one `WaitForMultipleObjects` call can take (the event is one).
@@ -576,8 +578,8 @@ impl Waker {
         if h.is_null() {
             return Err(io::Error::last_os_error());
         }
-        // SAFETY: `h` was just created and is owned by nobody else.
         Ok(Self {
+            // SAFETY: `h` is a fresh event handle we own; checked non-null above.
             event: unsafe { OwnedHandle::from_raw_handle(h as _) },
         })
     }

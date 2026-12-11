@@ -551,6 +551,7 @@ mod tests {
             assert!(matches!(m, Msg::Open { .. }));
             let sec = &fds[0];
             let byte = map(sec, FILE_MAP_READ, 4096)
+                // SAFETY: a successful map of at least 4096 readable bytes.
                 .map(|r| unsafe { *(r.Value as *const u8) })
                 .unwrap_or(0);
             let writable = map(sec, FILE_MAP_WRITE, 4096).is_some();

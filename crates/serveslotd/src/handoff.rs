@@ -81,6 +81,7 @@ fn handle_result(h: HANDLE) -> std::io::Result<OwnedHandle> {
 fn kill_on_close_job() -> std::io::Result<OwnedHandle> {
     // SAFETY: FFI boundary; unnamed job, default security.
     let job = handle_result(unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) })?;
+    // SAFETY: all-zero is valid for this plain C struct.
     let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
     info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
     // SAFETY: FFI boundary; a valid job and a struct of the stated size.

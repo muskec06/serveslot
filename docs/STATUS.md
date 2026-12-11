@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-8/04 unsafe denetimi.
-**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-8/05 macOS/Windows saldırgan takımı.
+**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-10 faz-7 faz sonu](reports/2026-12-10-faz-7-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074), Faz 7 masaüstü akışı (kapı geçti 2026-12-10, D-082)
 
@@ -33,7 +33,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [03b-paylasimli-bellek-duzeltmeler](steps/faz-8/03b-paylasimli-bellek-duzeltmeler.md) | tamam | (0af6637) |
 | [03c-halka-fuzz](steps/faz-8/03c-halka-fuzz.md) | tamam | (949c138) |
 | [03d-okuyucu-imlec-sayfalari](steps/faz-8/03d-okuyucu-imlec-sayfalari.md) | tamam | (b111eff) |
-| [04-unsafe-denetimi](steps/faz-8/04-unsafe-denetimi.md) | bekliyor | |
+| [04-unsafe-denetimi](steps/faz-8/04-unsafe-denetimi.md) | tamam | (HASH) |
 | [05-macos-windows-saldirgan](steps/faz-8/05-macos-windows-saldirgan.md) | bekliyor | |
 | [06-paket-saldirilari-inceleme](steps/faz-8/06-paket-saldirilari-inceleme.md) | bekliyor | |
 | [07-faz8-kapisi](steps/faz-8/07-faz8-kapisi.md) | bekliyor | |
@@ -46,6 +46,14 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-8/04-unsafe-denetimi — tamam (HASH)
+- Ne var: scripts/unsafe_audit.py (her `unsafe` + SAFETY/`# Safety` kuralı, `--json`), check.sh `unsafe-audit` aşaması; scripts/sanitize.sh (ASan/TSan, proto+sdk+serveslot testleri), .github/workflows/sanitize.yml (haftalık + elle)
+- Sonraki adımın kullanacağı: yeni `unsafe` gerekçesiz eklenirse check kırmızı; ioctl sabitleri `rustix::ioctl::Opcode` tipinde
+- Çalıştır: `python3 scripts/unsafe_audit.py --list` · `bash scripts/sanitize.sh thread`
+- Ölçüm: 258 unsafe (blok 235, fn 19, impl 4), gerekçesiz 49→0 (results/2026-12-11-x86-unsafe-denetimi.json); ASan ve TSan temiz (results/2026-12-11-x86-asan.json, -tsan.json; x86 Xeon konteyner, nightly)
+- Karar: D-089; Miri uygulanmaz (tüm unsafe syscall/mmap sınırında)
+- Açık/sorun: C programı testi (iç içe cargo derlemesi) sanitizer altında atlanır; bulgu çıkmadı, davranış değişmedi
 
 ### faz-8/03d-okuyucu-imlec-sayfalari — tamam (b111eff)
 - Ne var: düzen 2 / protokol 5: layout.rs `CURSOR_PAGE_LEN`, `MAX_CURSORS`=64, wire `MAX_FDS`=68; sdk `TopicFds` + `Publisher::open`/`Subscriber::open`, `cursor_value`; bus.rs `Topic::cursor_page`/`cursor_pages_ro`; control.rs sayfaları Granted ile yollar (v3–4 kayıplı okur); C (`cursors[]`, `ncursors`) ve Python (`_pages`) SDK; gömülü host ve bench
@@ -62,11 +70,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm: 30 dk, 9,72 M çalıştırma, bulgu yok, en çok 446 MB (results/2026-12-10-x86-fuzz-ring.json, x86 Xeon 2,1 GHz konteyner)
 - Karar: yok; yalnız Unix (Windows okuyucusu 05'te)
 - Açık/sorun: C SDK okuyucusu (sdk/c başlığı) fuzz edilmedi, saldırı testinde sınanıyor
-
-### faz-8/03b-paylasimli-bellek-duzeltmeler — tamam (0af6637)
-- Ne var: ring.rs `Subscriber::wait_for` uyarlanır dilim (SLICE_MIN 5 ms/SLICE_MAX 4 s), C `ssp_recv` aynısı (`slice_ns`); supervisor.rs `restart_stalled_readers` + `Config::lossless_stall` (10 s); bus.rs `Topic::blocking_readers` (sahipsiz yuvaları temizler)
-- Sonraki adımın kullanacağı: saldırı testi beklenti düzeyleri (2/1/0); 03d cursors-* durumlarını 2'ye çıkarır
-- Çalıştır: `cargo test -p serveslot-core --test sdks hostile_plugin_on_shared_memory`
-- Ölçüm: 9 durumda çökme 0; takılma yalnız garbage-ring (beklenen) ve cursors-low (bilinen sınır) (results/2026-12-10-x86-paylasimli-bellek-duzeltmeler.json, x86 Xeon 2,3 GHz konteyner)
-- Karar: D-086; 03d adımı eklendi; ara rapor docs/reports/2026-12-10-faz-8-ara.md
-- Açık/sorun: imleç sahteleme lossless'ta kayıp yaptırabilir (03d); boşta uyanma CI idle_cost'ta doğrulanacak

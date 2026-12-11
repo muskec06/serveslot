@@ -164,6 +164,7 @@ fn identity(pid: u32) -> Option<(u32, u64, u64)> {
     // at most the given size.
     let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
     let size = std::mem::size_of::<libc::proc_bsdinfo>() as i32;
+    // SAFETY: FFI boundary; `info` is writable for `size` bytes.
     let n = unsafe {
         libc::proc_pidinfo(
             pid as i32,

@@ -53,6 +53,7 @@ fn page_size() -> usize {
     // SAFETY: FFI boundary; all-zero is a valid SYSTEM_INFO and the call
     // only fills it in.
     let mut si: SYSTEM_INFO = unsafe { std::mem::zeroed() };
+    // SAFETY: FFI boundary; `si` is a valid out-struct.
     unsafe { GetSystemInfo(&mut si) };
     si.dwPageSize as usize
 }

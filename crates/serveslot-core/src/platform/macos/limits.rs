@@ -74,6 +74,7 @@ pub fn footprint(pid: Pid) -> Option<u64> {
     // SAFETY: all-zero is valid for this plain C struct; the kernel fills
     // at most `size_of::<rusage_info_v2>()` bytes for flavor V2.
     let mut info: libc::rusage_info_v2 = unsafe { std::mem::zeroed() };
+    // SAFETY: FFI boundary; `info` is writable as a V2 rusage struct.
     let r = unsafe {
         libc::proc_pid_rusage(
             pid.as_raw_nonzero().get(),

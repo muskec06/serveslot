@@ -22,6 +22,7 @@ pub struct Mapping {
 // atomics or explicit copies, so moving or sharing the handle between
 // threads is no different from sharing it between processes.
 unsafe impl Send for Mapping {}
+// SAFETY: as for Send above.
 unsafe impl Sync for Mapping {}
 
 impl Mapping {

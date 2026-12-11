@@ -1,0 +1,39 @@
+{
+ "check": "unsafe-audit",
+ "total": 258,
+ "without_reason": 0,
+ "by_kind": {
+  "fn": 19,
+  "block": 235,
+  "impl": 4
+ },
+ "per_file": {
+  "crates/serveslot-bench/guest/raw/src/lib.rs": 1,
+  "crates/serveslot-bench/src/afunix.rs": 10,
+  "crates/serveslot-bench/src/sys.rs": 1,
+  "crates/serveslot-bench/src/sys/win.rs": 16,
+  "crates/serveslot-core/src/bin/serveslot-testee.rs": 26,
+  "crates/serveslot-core/src/bus.rs": 2,
+  "crates/serveslot-core/src/devices.rs": 4,
+  "crates/serveslot-core/src/osutil.rs": 1,
+  "crates/serveslot-core/src/platform/linux/child.rs": 9,
+  "crates/serveslot-core/src/platform/linux/sandbox.rs": 6,
+  "crates/serveslot-core/src/platform/macos/child.rs": 10,
+  "crates/serveslot-core/src/platform/macos/limits.rs": 2,
+  "crates/serveslot-core/src/platform/windows/child.rs": 33,
+  "crates/serveslot-core/src/platform/windows/limits.rs": 5,
+  "crates/serveslot-core/src/platform/windows/sandbox.rs": 19,
+  "crates/serveslot-proto/src/platform/macos.rs": 2,
+  "crates/serveslot-proto/src/platform/windows.rs": 26,
+  "crates/serveslot-proto/src/wire.rs": 1,
+  "crates/serveslot-sdk/src/map.rs": 16,
+  "crates/serveslot-sdk/src/sys.rs": 4,
+  "crates/serveslot/src/ffi.rs": 43,
+  "crates/serveslot/tests/embedded.rs": 3,
+  "crates/serveslotd/src/handoff.rs": 9,
+  "crates/serveslotd/src/launchd.rs": 1,
+  "crates/serveslotd/src/lib.rs": 1,
+  "crates/serveslotd/src/winservice.rs": 7
+ },
+ "missing": []
+}
