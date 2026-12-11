@@ -39,7 +39,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [06a-paket-guncelleme-saldirilari](steps/faz-8/06a-paket-guncelleme-saldirilari.md) | tamam | (6276c7e) |
 | [06b-bagimsiz-kod-incelemesi](steps/faz-8/06b-bagimsiz-kod-incelemesi.md) | tamam | (a896523) |
 | [06c-paylasimli-bellek-inceleme-duzeltmeleri](steps/faz-8/06c-paylasimli-bellek-inceleme-duzeltmeleri.md) | tamam | (3f3b3a9) |
-| [06d1-seccomp-yetenekler](steps/faz-8/06d1-seccomp-yetenekler.md) | tamam | (HASH) |
+| [06d1-seccomp-yetenekler](steps/faz-8/06d1-seccomp-yetenekler.md) | tamam | (935968c) |
 | [06d2-soket-surec-yol](steps/faz-8/06d2-soket-surec-yol.md) | bekliyor | |
 | [06e-kurulum-daemon-inceleme-duzeltmeleri](steps/faz-8/06e-kurulum-daemon-inceleme-duzeltmeleri.md) | bekliyor | |
 | [07-faz8-kapisi](steps/faz-8/07-faz8-kapisi.md) | bekliyor | |
@@ -53,7 +53,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-8/06d1-seccomp-yetenekler — tamam (HASH)
+### faz-8/06d1-seccomp-yetenekler — tamam (935968c)
 - Ne var: child.rs `drop_root_capabilities` (kök kalan eklenti: sınır kümesi boş, SECBIT_NOROOT kilitli, capset boş); sandbox.rs aygıt mknod reddi, `needs.net` yoksa soket izin listesi (AF_UNIX, AF_NETLINK); tablolar: fanotify_init, pidfd_getfd, process_madvise, arm socketcall; 06d → 06d1/06d2
 - Sonraki adımın kullanacağı: testee `hostile::hardening(pid)`; sandbox.rs `run_args` (BPF yorumlayıcı arg0–2)
 - Çalıştır: `cargo test -p serveslot-core --test sandbox` · `sudo python3 scripts/hostile_check.py --bin target/release`
