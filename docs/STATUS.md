@@ -35,7 +35,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [03d-okuyucu-imlec-sayfalari](steps/faz-8/03d-okuyucu-imlec-sayfalari.md) | tamam | (b111eff) |
 | [04-unsafe-denetimi](steps/faz-8/04-unsafe-denetimi.md) | tamam | (ba0dbbc) |
 | [05a-paylasimli-bellek-macos-windows](steps/faz-8/05a-paylasimli-bellek-macos-windows.md) | tamam | (b344c37) |
-| [05b-macos-windows-saldirgan](steps/faz-8/05b-macos-windows-saldirgan.md) | tamam | (HASH) |
+| [05b-macos-windows-saldirgan](steps/faz-8/05b-macos-windows-saldirgan.md) | tamam | (25d9949) |
 | [06-paket-saldirilari-inceleme](steps/faz-8/06-paket-saldirilari-inceleme.md) | bekliyor | |
 | [07-faz8-kapisi](steps/faz-8/07-faz8-kapisi.md) | bekliyor | |
 
@@ -48,7 +48,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-8/05b-macos-windows-saldirgan — tamam (HASH)
+### faz-8/05b-macos-windows-saldirgan — tamam (25d9949)
 - Ne var: testee `hostile` (macOS/Windows: `hostile_desktop::run`) ve taşınabilir `victim`; sandbox.rs `hostile_plugin_is_contained`, `fork_bomb_stays_inside_its_plugin`; Windows limits.rs `job_limits` (ActiveProcessLimit), macOS limits.rs `group_size` + `enforce` süreç sayımı; SECURITY.md "macOS and Windows"
 - Sonraki adımın kullanacağı: yok (paket saldırıları platformdan bağımsız)
 - Çalıştır: `cargo test -p serveslot-core --test sandbox` (macOS/Windows)
