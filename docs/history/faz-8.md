@@ -31,3 +31,11 @@
 - Ölçüm: 9 durumda çökme 0; takılma yalnız garbage-ring (beklenen) ve cursors-low (bilinen sınır) (results/2026-12-10-x86-paylasimli-bellek-duzeltmeler.json, x86 Xeon 2,3 GHz konteyner)
 - Karar: D-086; 03d adımı eklendi; ara rapor docs/reports/2026-12-10-faz-8-ara.md
 - Açık/sorun: imleç sahteleme lossless'ta kayıp yaptırabilir (03d); boşta uyanma CI idle_cost'ta doğrulanacak
+
+### faz-8/03c-halka-fuzz — tamam (949c138)
+- Ne var: crates/serveslot-core/src/fuzz.rs `ring` (girdi: kayıt boyu/kapasite/lossless/imleç baytı + halka + sinyal sayfası + 11 baytlık adımlar: oku, halka/sinyal sözcüğü yaz, kısa bekle), `ring_seed`, test `ring_seed_delivers_records`; fuzz/fuzz_targets/ring.rs, fuzz/seeds/ring (4 tohum); fuzz.sh ve fuzz.yml matrisine eklendi
+- Sonraki adımın kullanacağı: `serveslot_core::fuzz::ring` (03d düzen değişince girdi biçimi güncellenir)
+- Çalıştır: `bash scripts/fuzz.sh 1800 ring` (nightly + cargo-fuzz)
+- Ölçüm: 30 dk, 9,72 M çalıştırma, bulgu yok, en çok 446 MB (results/2026-12-10-x86-fuzz-ring.json, x86 Xeon 2,1 GHz konteyner)
+- Karar: yok; yalnız Unix (Windows okuyucusu 05'te)
+- Açık/sorun: C SDK okuyucusu (sdk/c başlığı) fuzz edilmedi, saldırı testinde sınanıyor
