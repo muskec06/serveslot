@@ -55,6 +55,13 @@ pub fn shared_memory(name: &str, len: u64, fixed: bool) -> io::Result<OwnedFd> {
 
 /// [`shared_memory`] (fixed size) plus a read-only descriptor of the same
 /// object, opened through `/proc/self/fd`.
+///
+/// The object's mode is then set to 0 (faz-8/06b): a memfd is created
+/// 0777, so whoever holds the read-only descriptor could otherwise open
+/// `/proc/self/fd/N` again for writing. With mode 0 only a process with
+/// CAP_DAC_OVERRIDE or the owner (who may chmod it back) can; plugins of
+/// a root runtime run as another uid, and same-uid plugins are kept from
+/// chmod by seccomp.
 pub fn shared_memory_ro(name: &str, len: u64) -> io::Result<(OwnedFd, OwnedFd)> {
     let fd = shared_memory(name, len, true)?;
     let ro = rustix::fs::open(
@@ -62,6 +69,7 @@ pub fn shared_memory_ro(name: &str, len: u64) -> io::Result<(OwnedFd, OwnedFd)> 
         rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::CLOEXEC,
         rustix::fs::Mode::empty(),
     )?;
+    rustix::fs::fchmod(&fd, rustix::fs::Mode::empty())?;
     Ok((fd, ro))
 }
 

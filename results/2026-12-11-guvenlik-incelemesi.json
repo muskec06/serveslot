@@ -1,0 +1,215 @@
+{
+ "step": "faz-8/06b",
+ "date": "2026-12-11",
+ "method": "4 independent reviewer agents (control/bus, SDK shared memory, install/sign/daemon, platform sandboxes), given code and attacker model, not earlier findings; each finding checked against the code; K1 reproduced (memfd mode 0777, /proc reopen O_RDWR, blocked for another uid after fchmod 0)",
+ "counts": {
+  "total": 29,
+  "high": 6,
+  "fixed_in_06b": 5
+ },
+ "findings": [
+  {
+   "id": "K1",
+   "area": "control/bus",
+   "severity": "high",
+   "finding": "Read-only memfd (ring, publisher's cursor views) reopened O_RDWR via /proc/self/fd (memfd mode 0777)",
+   "status": "fixed 06b: fchmod 0 after opening the ro fd; test in bus.rs (unprivileged); same-uid plugins (user session, RunAs::Same) can chmod back -> SECURITY limit, 06d"
+  },
+  {
+   "id": "K2",
+   "area": "supervisor",
+   "severity": "medium",
+   "finding": "Stall guard never escalates: failures reset after stable_after, a hostile lossless reader stalls a topic forever",
+   "status": "06c"
+  },
+  {
+   "id": "K3",
+   "area": "supervisor",
+   "severity": "medium-high",
+   "finding": "Plugin child leaves its process group (setsid): survives kill, keeps control socket and cursor page, blames the next instance",
+   "status": "06d"
+  },
+  {
+   "id": "K4",
+   "area": "wire",
+   "severity": "medium",
+   "finding": "Stream platforms: fds accumulate across fragments of one message (runtime fd exhaustion)",
+   "status": "fixed 06b: per-message cap MAX_FDS; runtime refuses any fd (recv_plain)"
+  },
+  {
+   "id": "K5",
+   "area": "wire/windows",
+   "severity": "high",
+   "finding": "Windows: runtime turns plugin-sent u64 values into OwnedHandle and closes them (any runtime handle)",
+   "status": "fixed 06b: control server uses wire::recv_plain, handle values refused untouched; test plain_receiver_refuses_fds"
+  },
+  {
+   "id": "S1",
+   "area": "sdk ring",
+   "severity": "high",
+   "finding": "Forged joins word keeps a lossless publisher from rescanning: lossy over a joined reader; torn in-place reads accepted",
+   "status": "06c"
+  },
+  {
+   "id": "S2",
+   "area": "sdk map",
+   "severity": "medium",
+   "finding": "In-place lending gives &[u8] over memory a hostile publisher mutates (double fetch)",
+   "status": "06c"
+  },
+  {
+   "id": "S3",
+   "area": "sdk ring",
+   "severity": "medium-low",
+   "finding": "Forged notify/release turns sliced waits into a busy loop",
+   "status": "06c"
+  },
+  {
+   "id": "S4",
+   "area": "sdk ring",
+   "severity": "medium",
+   "finding": "Lossless publisher waits forever on a frozen reader (default no timeout)",
+   "status": "06c (with K2)"
+  },
+  {
+   "id": "S5",
+   "area": "sdk python",
+   "severity": "low",
+   "finding": "Python SDK publishes without memory barriers (ARM)",
+   "status": "06c"
+  },
+  {
+   "id": "S6",
+   "area": "sdk c",
+   "severity": "low",
+   "finding": "C header: record_size stride arithmetic in 32 bits, no fstat size check (defense in depth)",
+   "status": "06c"
+  },
+  {
+   "id": "P1",
+   "area": "package",
+   "severity": "high",
+   "finding": "Windows: member/exec name with drive colon (data/C:/...) escapes the slot folder",
+   "status": "fixed 06b: portable_component (no : \\ * ? \" < > |, no trailing dot/space, no device names) for members and exec"
+  },
+  {
+   "id": "P2",
+   "area": "install",
+   "severity": "medium",
+   "finding": "Versions may collide with slot files (removed, trial, update.json, *.new) or contain spaces",
+   "status": "fixed 06b: versions/names [A-Za-z0-9.+-_], reserved names refused; is_removed needs a file"
+  },
+  {
+   "id": "P3",
+   "area": "install",
+   "severity": "medium",
+   "finding": "Install only parses the manifest; validate/validate_set run at daemon start, a bad slot stops every plugin",
+   "status": "06e"
+  },
+  {
+   "id": "P4",
+   "area": "sign",
+   "severity": "medium",
+   "finding": "Trusted keys are not scoped to plugin names or to the runtime",
+   "status": "06e"
+  },
+  {
+   "id": "P5",
+   "area": "selfupdate",
+   "severity": "medium",
+   "finding": "Runtime update applied while the daemon is down skips the trial",
+   "status": "06e"
+  },
+  {
+   "id": "P6",
+   "area": "package",
+   "severity": "medium",
+   "finding": "extract writes members before the final checksum comparison",
+   "status": "06e"
+  },
+  {
+   "id": "P7",
+   "area": "install",
+   "severity": "low",
+   "finding": "No lock between CLI install and daemon rollback",
+   "status": "06e"
+  },
+  {
+   "id": "P8",
+   "area": "package/sign/status",
+   "severity": "low",
+   "finding": "Temporary/output files follow symlinks",
+   "status": "06e"
+  },
+  {
+   "id": "P9",
+   "area": "status",
+   "severity": "low",
+   "finding": "A slow status client holds the main loop (~32 s per connection)",
+   "status": "06e"
+  },
+  {
+   "id": "X1",
+   "area": "linux sandbox",
+   "severity": "high",
+   "finding": "Unix sockets by path are not restricted: user bus (systemd-run), resolved/nscd without needs.net",
+   "status": "06d"
+  },
+  {
+   "id": "X2",
+   "area": "linux sandbox",
+   "severity": "high",
+   "finding": "Root runtime with RunAs::Same (embedded default) leaves plugins all capabilities; mknod/fanotify not denied",
+   "status": "06d"
+  },
+  {
+   "id": "X3",
+   "area": "linux sandbox",
+   "severity": "medium-high",
+   "finding": "Without Landlock ABI 6 a plugin can signal the runtime (kill parent) and other same-uid plugins; no PID namespace",
+   "status": "06d"
+  },
+  {
+   "id": "X4",
+   "area": "linux/macos",
+   "severity": "medium",
+   "finding": "setsid escape from stop and limits (same as K3)",
+   "status": "06d"
+  },
+  {
+   "id": "X5",
+   "area": "sandbox all",
+   "severity": "medium",
+   "finding": "Declared paths follow symlinks when rules are built (redirect after restart)",
+   "status": "06d"
+  },
+  {
+   "id": "X6",
+   "area": "windows sandbox",
+   "severity": "medium",
+   "finding": "AppContainer ACL entries of dropped paths outlive manifest changes and uninstall",
+   "status": "06e"
+  },
+  {
+   "id": "X7",
+   "area": "linux sandbox",
+   "severity": "medium",
+   "finding": "net=none without a network namespace: AF_SMC/RDS/VSOCK reach the network",
+   "status": "06d"
+  },
+  {
+   "id": "X8",
+   "area": "linux seccomp",
+   "severity": "low-medium",
+   "finding": "32-bit ARM socketcall (102) not handled",
+   "status": "06d (verify)"
+  },
+  {
+   "id": "X9",
+   "area": "linux sandbox",
+   "severity": "low",
+   "finding": "pidfd_getfd, kcmp, process_madvise not denied; inherited-fd CLOEXEC race in embedded host",
+   "status": "06d"
+  }
+ ]
+}

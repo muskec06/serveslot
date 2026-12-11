@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-8/06b bağımsız kod incelemesi.
-**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-8/06c paylaşımlı bellek inceleme düzeltmeleri.
+**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-11 faz-8 ara](reports/2026-12-11-faz-8-ara.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074), Faz 7 masaüstü akışı (kapı geçti 2026-12-10, D-082)
 
@@ -37,7 +37,10 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [05a-paylasimli-bellek-macos-windows](steps/faz-8/05a-paylasimli-bellek-macos-windows.md) | tamam | (b344c37) |
 | [05b-macos-windows-saldirgan](steps/faz-8/05b-macos-windows-saldirgan.md) | tamam | (25d9949) |
 | [06a-paket-guncelleme-saldirilari](steps/faz-8/06a-paket-guncelleme-saldirilari.md) | tamam | (6276c7e) |
-| [06b-bagimsiz-kod-incelemesi](steps/faz-8/06b-bagimsiz-kod-incelemesi.md) | bekliyor | |
+| [06b-bagimsiz-kod-incelemesi](steps/faz-8/06b-bagimsiz-kod-incelemesi.md) | tamam | (HASH) |
+| [06c-paylasimli-bellek-inceleme-duzeltmeleri](steps/faz-8/06c-paylasimli-bellek-inceleme-duzeltmeleri.md) | bekliyor | |
+| [06d-linux-sandbox-sertlestirme](steps/faz-8/06d-linux-sandbox-sertlestirme.md) | bekliyor | |
+| [06e-kurulum-daemon-inceleme-duzeltmeleri](steps/faz-8/06e-kurulum-daemon-inceleme-duzeltmeleri.md) | bekliyor | |
 | [07-faz8-kapisi](steps/faz-8/07-faz8-kapisi.md) | bekliyor | |
 
 ## Kullanıcıdan beklenen
@@ -48,6 +51,14 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-8/06b-bagimsiz-kod-incelemesi — tamam (HASH)
+- Ne var: 4 bağımsız inceleyici (kontrol/bus, SDK, kurulum/daemon, sandbox) → 29 bulgu (6 yüksek); düzeltilen: wire `recv_plain` (Windows'ta eklentiden tanıtıcı alınmaz, akışta fd sınırı), linux `shared_memory_ro` memfd'yi 0 moduna çeker, package `portable_component` (Windows `C:` kaçışı), install `check_component` (ayrılmış sürüm adları)
+- Sonraki adımın kullanacağı: results/2026-12-11-guvenlik-incelemesi.json (her bulgu → 06c/06d/06e)
+- Çalıştır: `cargo test -p serveslot-proto plain_receiver_refuses_fds` · `cargo test -p serveslot-core --lib readonly_fd`
+- Ölçüm: K1 yeniden üretildi (memfd 0777, /proc ile O_RDWR; fchmod 0 sonrası başka uid EACCES), x86 Xeon konteyner
+- Karar: D-093; kalan bulgular 06c/06d/06e adımlarına
+- Açık/sorun: aynı uid'li eklenti (kullanıcı oturumu, RunAs::Same) memfd modunu geri çevirebilir (06d); 2 yüksek sandbox bulgusu (X1 Unix soket, X2 kök yetenekler) açık
 
 ### faz-8/06a-paket-guncelleme-saldirilari — tamam (6276c7e)
 - Ne var: install.rs `version_cmp`, `Policy`, `install_with` (eski sürümü reddeder); package.rs `MAX_MANIFEST`/`MAX_SUMS` başlıkta denetlenir; serveslotd `install --allow-downgrade`; tests/package_attacks.rs (3 test); SECURITY.md "Slots folder", THREAT_MODEL B7–B10; adım 06 → 06a/06b
@@ -64,11 +75,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm: 11 (macOS) / 10 (Windows) saldırının hepsi reddedildi, yalnız macOS görev bilgisi okunuyor; çatal bombası Windows'ta 31 çocukta durdu, macOS'ta öldürüldü (results/2026-12-11-macos-windows-saldirgan.json, macos-15 arm64 ve windows-2025 x86 CI)
 - Karar: D-091
 - Açık/sorun: macOS'ta süreç grubundan çıkan çocuk sayılmaz; sınır tick başına (SECURITY.md)
-
-### faz-8/05a-paylasimli-bellek-macos-windows — tamam (b344c37)
-- Ne var: testee `ringattack` SDK `Mapping` ile (Unix + Windows, Windows'ta notify olayı kaydı); sdks.rs `hostile_plugin_on_shared_memory` tüm platformlarda; Python `_add` (atomik bekleyen sayacı); adım 05 → 05a/05b
-- Sonraki adımın kullanacağı: testee yoklama kipleri (`fs-probe`, `net-probe`, `sys-probe`) macOS/Windows'ta da derleniyor
-- Çalıştır: `cargo test -p serveslot-core --test sdks hostile_plugin_on_shared_memory`
-- Ölçüm: 9 saldırının 8'inde üç kurban kayıpsız, yeniden başlatmasız: Linux (x86 Xeon konteyner), macOS-15 arm64 ve Windows-2025 x86 CI; Python sayacı düz 24–36 bin kayıp güncelleme → atomik 0 (results/2026-12-11-x86-python-bekleyen-sayac.json)
-- Karar: D-090; ara rapor docs/reports/2026-12-11-faz-8-ara.md
-- Açık/sorun: Windows'ta Python sayacı düz (≤2 ms gecikme, THREAT_MODEL B6)

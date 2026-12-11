@@ -96,9 +96,10 @@ fn serve_on(sock: &OwnedFd, grants: Grants, bus: Arc<Bus>, devices: Vec<Opened>)
     // Lossless topics this connection already holds a cursor of: one cursor
     // per plugin and topic, a second subscription reads lossy.
     let mut cursors_held: Vec<String> = Vec::new();
-    match wire::recv(sock)? {
+    // recv_plain: a plugin sends no fds or handles (faz-8/06b).
+    match wire::recv_plain(sock)? {
         None => return Ok(()),
-        Some((Msg::Hello { version }, _))
+        Some(Msg::Hello { version })
             if (PROTOCOL_VERSION_MIN..=PROTOCOL_VERSION).contains(&version) =>
         {
             peer = version;
@@ -125,7 +126,7 @@ fn serve_on(sock: &OwnedFd, grants: Grants, bus: Arc<Bus>, devices: Vec<Opened>)
             }
             grants.ready.store(true, Ordering::Relaxed);
         }
-        Some((Msg::Hello { version }, _)) => {
+        Some(Msg::Hello { version }) => {
             return error(
                 sock,
                 ErrorCode::VersionMismatch,
@@ -136,7 +137,7 @@ fn serve_on(sock: &OwnedFd, grants: Grants, bus: Arc<Bus>, devices: Vec<Opened>)
         }
         Some(_) => return error(sock, ErrorCode::BadMessage, "expected Hello".into()),
     }
-    while let Some((msg, _fds)) = wire::recv(sock)? {
+    while let Some(msg) = wire::recv_plain(sock)? {
         let (kind, topic) = match msg {
             Msg::Open { kind, topic } => (kind, topic),
             Msg::Connect { addr } => {

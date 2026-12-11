@@ -129,6 +129,11 @@ fn recv_exact(sock: BorrowedFd<'_>, buf: &mut [u8], fds: &mut Vec<OwnedFd>) -> i
             ));
         }
         got += n;
+        // Each fragment can carry fds: cap the message's total, so a peer
+        // dribbling bytes cannot pile up fds in the receiver (faz-8/06b).
+        if fds.len() > MAX_FDS {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "too many fds"));
+        }
     }
     Ok(true)
 }
@@ -233,8 +238,16 @@ fn read_exact(f: &mut std::fs::File, buf: &mut [u8]) -> io::Result<bool> {
 /// Receives one message and its handles. `Ok(None)` when the peer closed.
 #[cfg(windows)]
 pub fn recv(sock: impl AsFd) -> io::Result<Option<(Msg, Vec<OwnedFd>)>> {
+    recv_windows(sock.as_fd(), true)
+}
+
+/// Reads one message; with `take`, its handle values become handles of
+/// this process (the sender duplicated them here), else any handle value
+/// is refused without being touched.
+#[cfg(windows)]
+fn recv_windows(sock: BorrowedFd<'_>, take: bool) -> io::Result<Option<(Msg, Vec<OwnedFd>)>> {
     let cut = || io::Error::new(io::ErrorKind::UnexpectedEof, "message cut short");
-    let mut f = pipe_file(sock.as_fd());
+    let mut f = pipe_file(sock);
     let mut buf = [0u8; MAX_FRAME];
     if !read_exact(&mut f, &mut buf[..4])? {
         return Ok(None);
@@ -250,10 +263,10 @@ pub fn recv(sock: impl AsFd) -> io::Result<Option<(Msg, Vec<OwnedFd>)>> {
     if !read_exact(&mut f, &mut buf[4..4 + len])? && len > 0 || !read_exact(&mut f, &mut count)? {
         return Err(cut());
     }
-    if usize::from(count[0]) > MAX_FDS {
+    if usize::from(count[0]) > MAX_FDS || (!take && count[0] > 0) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            "too many handles",
+            "unexpected handles",
         ));
     }
     let mut fds = Vec::with_capacity(count[0].into());
@@ -267,6 +280,25 @@ pub fn recv(sock: impl AsFd) -> io::Result<Option<(Msg, Vec<OwnedFd>)>> {
     let msg =
         Msg::decode(&buf[..4 + len]).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     Ok(Some((msg, fds)))
+}
+
+/// Receives one message from a peer that must send no fds or handles: the
+/// runtime reading a plugin (faz-8/06b). Any attached fd is closed and the
+/// message refused; on Windows a handle value is never taken as one of
+/// this process's handles (a plugin could otherwise name, and close, any
+/// handle of the runtime).
+pub fn recv_plain(sock: impl AsFd) -> io::Result<Option<Msg>> {
+    #[cfg(windows)]
+    let got = recv_windows(sock.as_fd(), false)?;
+    #[cfg(unix)]
+    let got = recv(sock)?;
+    match got {
+        None => Ok(None),
+        Some((_, fds)) if !fds.is_empty() => {
+            Err(io::Error::new(io::ErrorKind::InvalidData, "unexpected fds"))
+        }
+        Some((m, _)) => Ok(Some(m)),
+    }
 }
 
 #[cfg(test)]
@@ -288,5 +320,17 @@ mod tests {
         assert_eq!(fds.len(), 1);
         drop(a);
         assert!(recv(&b).unwrap().is_none());
+    }
+
+    #[test]
+    fn plain_receiver_refuses_fds() {
+        let (a, b) = pair().unwrap();
+        let (x, _y) = pair().unwrap();
+        let m = Msg::Hello { version: 5 };
+        send(&a, &m, &[]).unwrap();
+        assert_eq!(recv_plain(&b).unwrap(), Some(m.clone()));
+        send(&a, &m, &[x.as_fd()]).unwrap();
+        let e = recv_plain(&b).unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::InvalidData, "{e}");
     }
 }

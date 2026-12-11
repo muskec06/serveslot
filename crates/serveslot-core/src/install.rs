@@ -72,13 +72,19 @@ fn sync_tree(dir: &Path) -> Result<(), String> {
     sync_dir(dir)
 }
 
-/// A name or version used as a folder name.
+/// A name or version used as a folder name: letters, digits, `.`, `+`,
+/// `-`, `_`, not starting with `.`, and none of the slot's own file names
+/// (faz-8/06b: a version `removed` would mark the slot for deletion, one
+/// ending in `.new` would break recovery).
 fn check_component(what: &str, s: &str) -> Result<(), String> {
+    let reserved = [CURRENT, PREVIOUS, REMOVED, STATUS_FILE, "trial"];
     if s.is_empty()
         || s.starts_with('.')
-        || s.contains(['/', '\0'])
-        || s == CURRENT
-        || s == PREVIOUS
+        || s.ends_with(NEW_SUFFIX)
+        || !s
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '+' | '-' | '_'))
+        || reserved.contains(&s)
         || s.len() > 128
     {
         return Err(format!("{what} {s:?} cannot be used as a folder name"));
@@ -380,7 +386,7 @@ pub fn delete_removed(slot: &Path) -> std::io::Result<()> {
 
 /// True for a slot `serveslotd uninstall` marked.
 pub fn is_removed(slot: &Path) -> bool {
-    slot.join(REMOVED).exists()
+    slot.join(REMOVED).is_file()
 }
 
 /// The version folder `current` names, for a managed slot folder (none
@@ -452,7 +458,27 @@ pub fn write_status(
 
 #[cfg(test)]
 mod tests {
-    use super::version_cmp;
+    use super::{check_component, version_cmp};
+
+    #[test]
+    fn versions_cannot_take_slot_file_names() {
+        for bad in [
+            "removed",
+            "trial",
+            "update.json",
+            "current",
+            "x.new",
+            ".hidden",
+            "1 0",
+            "a/b",
+            "C:1",
+        ] {
+            assert!(check_component("version", bad).is_err(), "{bad:?}");
+        }
+        for good in ["1.2.0", "1.0.0-rc.1", "2+build7", "v3_beta"] {
+            check_component("version", good).unwrap();
+        }
+    }
     use std::cmp::Ordering::*;
 
     #[test]

@@ -89,6 +89,11 @@ aarch64 (results/*-guvenlik*.json).
   controller; serveslotd warns at start.
 - A plugin's manifest is its author's: an administrator should read it
   (`serveslotd inspect <file.slot>`) before trusting the key that signed it.
+- Plugins running as the runtime's own user (a user session, or the
+  embedded host's default) could restore write access to a topic ring they
+  only read (chmod of the shared memory object, then reopen through
+  `/proc`); under a root serveslotd plugins run as `nobody` and cannot.
+  Hardening of same-user sandboxing is tracked in faz-8/06d.
 - Kernel vulnerabilities are out of scope.
 
 ## macOS and Windows

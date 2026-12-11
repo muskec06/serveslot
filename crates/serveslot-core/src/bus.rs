@@ -439,6 +439,17 @@ mod tests {
             rustix::fs::ftruncate(t.ring_fd(), 1).is_err(),
             "ring must be sealed"
         );
+        // faz-8/06b: nor can the read-only fd be reopened for writing
+        // through /proc (root bypasses file modes: checked unprivileged).
+        #[cfg(target_os = "linux")]
+        if !rustix::process::geteuid().is_root() {
+            let path = format!(
+                "/proc/self/fd/{}",
+                std::os::fd::AsRawFd::as_raw_fd(&t.ring_ro_fd())
+            );
+            let e = rustix::fs::open(path, rustix::fs::OFlags::RDWR, rustix::fs::Mode::empty());
+            assert!(e.is_err(), "read-only ring reopened for writing");
+        }
     }
 
     #[test]

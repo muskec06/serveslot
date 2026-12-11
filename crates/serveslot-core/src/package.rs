@@ -93,13 +93,31 @@ fn check_path(name: &str) -> Result<(), String> {
     }
     // Split by hand: Path::components() silently drops "." and empty
     // parts ("a/./b", "a//b"), which must be refused, not normalised.
-    let plain = name
-        .split('/')
-        .all(|c| !c.is_empty() && c != "." && c != ".." && !c.contains('\\'));
+    let plain = name.split('/').all(portable_component);
     if !plain {
         return Err(format!("unsafe member path: {name:?}"));
     }
     Ok(())
+}
+
+/// A file name that is plain on every platform (faz-8/06b): no `.`/`..`,
+/// no separator or drive colon (on Windows `C:x` joined to a folder
+/// replaces it), no other character Windows refuses or reinterprets, no
+/// trailing dot or space, no device name (CON, NUL, COM1, ...).
+fn portable_component(c: &str) -> bool {
+    const DEVICES: [&str; 22] = [
+        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+        "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    ];
+    let stem = c.split('.').next().unwrap_or(c).trim_end();
+    !c.is_empty()
+        && c != "."
+        && c != ".."
+        && !c.ends_with(['.', ' '])
+        && !c.chars().any(|ch| {
+            ch.is_control() || matches!(ch, '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
+        })
+        && !DEVICES.iter().any(|d| stem.eq_ignore_ascii_case(d))
 }
 
 // ---- ustar ------------------------------------------------------------
@@ -316,7 +334,7 @@ pub struct Package {
 
 fn exec_name(m: &Manifest) -> Result<&str, String> {
     let e = m.exec.as_str();
-    if e.is_empty() || e.contains('/') || e == "." || e == ".." {
+    if !portable_component(e) {
         return Err(format!(
             "exec {e:?}: a packaged plugin's exec must be a plain file name"
         ));
@@ -623,7 +641,21 @@ mod tests {
 
     #[test]
     fn rejects_unsafe_paths() {
-        for bad in ["", "/etc/passwd", "../x", "a/../b", "a/./b", "a//b", "a\\b"] {
+        for bad in [
+            "",
+            "/etc/passwd",
+            "../x",
+            "a/../b",
+            "a/./b",
+            "a//b",
+            "a\\b",
+            "data/C:/Windows/x",
+            "data/C:x",
+            "data/con.txt",
+            "data/x.",
+            "data/x ",
+            "data/a|b",
+        ] {
             assert!(check_path(bad).is_err(), "{bad:?}");
         }
         check_path("data/sub/file.py").unwrap();
