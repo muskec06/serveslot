@@ -38,7 +38,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [05b-macos-windows-saldirgan](steps/faz-8/05b-macos-windows-saldirgan.md) | tamam | (25d9949) |
 | [06a-paket-guncelleme-saldirilari](steps/faz-8/06a-paket-guncelleme-saldirilari.md) | tamam | (6276c7e) |
 | [06b-bagimsiz-kod-incelemesi](steps/faz-8/06b-bagimsiz-kod-incelemesi.md) | tamam | (a896523) |
-| [06c-paylasimli-bellek-inceleme-duzeltmeleri](steps/faz-8/06c-paylasimli-bellek-inceleme-duzeltmeleri.md) | tamam | (HASH) |
+| [06c-paylasimli-bellek-inceleme-duzeltmeleri](steps/faz-8/06c-paylasimli-bellek-inceleme-duzeltmeleri.md) | tamam | (3f3b3a9) |
 | [06d-linux-sandbox-sertlestirme](steps/faz-8/06d-linux-sandbox-sertlestirme.md) | bekliyor | |
 | [06e-kurulum-daemon-inceleme-duzeltmeleri](steps/faz-8/06e-kurulum-daemon-inceleme-duzeltmeleri.md) | bekliyor | |
 | [07-faz8-kapisi](steps/faz-8/07-faz8-kapisi.md) | bekliyor | |
@@ -52,7 +52,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-8/06c-paylasimli-bellek-inceleme-duzeltmeleri — tamam (HASH)
+### faz-8/06c-paylasimli-bellek-inceleme-duzeltmeleri — tamam (3f3b3a9)
 - Ne var: ring.rs/C/Python yayıncı sınırı `scan(seq)` (min(sonraki kayıt, en düşük imleç)+kapasite; `joins` yalnız ipucu), `EarlyWakes` (8 boş erken uyanma → 5 ms uyku), Python ARM çitleri, C 64-bit boyut + fstat; supervisor `stall_kills` (5 öldürmede Failed)
 - Sonraki adımın kullanacağı: testee `ringattack joins-frozen`; `freeze` artık gerçekten katılıyor
 - Çalıştır: `cargo test -p serveslot-core --test sdks` (10 saldırı + `stall_guard_gives_up_on_a_reader_that_always_stalls`)
