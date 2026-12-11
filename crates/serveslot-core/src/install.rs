@@ -100,16 +100,88 @@ fn swap_link(dir: &Path, name: &str, target: &str) -> Result<(), String> {
     sync_dir(dir)
 }
 
+/// Orders two versions (faz-8/06a): dot/dash separated parts, numeric
+/// parts as numbers, others as text, a missing part lowest; a pre-release
+/// (`1.2.0-rc1`, the part after the first `-`) is below its release.
+/// Build metadata after `+` is ignored.
+pub fn version_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    fn split(v: &str) -> (&str, Option<&str>) {
+        let v = v.split('+').next().unwrap_or(v);
+        match v.split_once('-') {
+            Some((r, pre)) => (r, Some(pre)),
+            None => (v, None),
+        }
+    }
+    fn parts(a: &str, b: &str) -> Ordering {
+        let (mut x, mut y) = (a.split(['.', '-']), b.split(['.', '-']));
+        loop {
+            return match (x.next(), y.next()) {
+                (None, None) => Ordering::Equal,
+                (None, Some(_)) => Ordering::Less,
+                (Some(_), None) => Ordering::Greater,
+                (Some(p), Some(q)) => {
+                    let o = match (p.parse::<u64>(), q.parse::<u64>()) {
+                        (Ok(m), Ok(n)) => m.cmp(&n),
+                        (Ok(_), Err(_)) => Ordering::Less,
+                        (Err(_), Ok(_)) => Ordering::Greater,
+                        (Err(_), Err(_)) => p.cmp(q),
+                    };
+                    if o == Ordering::Equal {
+                        continue;
+                    }
+                    o
+                }
+            };
+        }
+    }
+    let ((ra, pa), (rb, pb)) = (split(a), split(b));
+    parts(ra, rb).then_with(|| match (pa, pb) {
+        (None, None) => Ordering::Equal,
+        (None, Some(_)) => Ordering::Greater,
+        (Some(_), None) => Ordering::Less,
+        (Some(p), Some(q)) => parts(p, q),
+    })
+}
+
+/// What [`install_with`] accepts beyond a valid, trusted package.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Policy {
+    /// Install a version older than `current` (refused by default: an old
+    /// signed package may carry a fixed vulnerability).
+    pub allow_downgrade: bool,
+}
+
 /// Installs the package at `pkg` under `root` and points `current` at it.
 /// The signature is checked against `trust` before anything is written.
 /// Installing the version that is already there with the same content
-/// only moves the links; with other content it is refused.
+/// only moves the links; with other content it is refused. A version
+/// older than `current` is refused ([`install_with`] can allow it).
 pub fn install(pkg: &Path, root: &Path, trust: &Trust) -> Result<Installed, String> {
+    install_with(pkg, root, trust, Policy::default())
+}
+
+/// [`install`] with a [`Policy`].
+pub fn install_with(
+    pkg: &Path,
+    root: &Path,
+    trust: &Trust,
+    policy: Policy,
+) -> Result<Installed, String> {
     let p = package::inspect(pkg)?;
     let signer = sign::verify(&p.sums, p.signature.as_deref(), trust)?;
     let (name, version) = (p.manifest.name.clone(), p.manifest.version.clone());
     check_component("name", &name)?;
     check_component("version", &version)?;
+    if !policy.allow_downgrade {
+        if let Some(cur) = read_link(&root.join(&name), CURRENT) {
+            if version_cmp(&version, &cur).is_lt() {
+                return Err(format!(
+                    "{name} {version} is older than the installed {cur}; refused (downgrade)"
+                ));
+            }
+        }
+    }
     fs::create_dir_all(root).map_err(|e| err(root, e))?;
     let dir = root.join(&name);
     if !dir.exists() {
@@ -376,4 +448,28 @@ pub fn write_status(
     crate::osutil::write_synced(&tmp, text.as_bytes()).map_err(|e| err(&tmp, e))?;
     crate::osutil::rename(&tmp, &slot.join(STATUS_FILE)).map_err(|e| err(&tmp, e))?;
     sync_dir(slot)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::version_cmp;
+    use std::cmp::Ordering::*;
+
+    #[test]
+    fn versions_order() {
+        for (a, b, o) in [
+            ("1.0.0", "1.0.0", Equal),
+            ("1.0.10", "1.0.9", Greater),
+            ("2", "10", Less),
+            ("1.0", "1.0.1", Less),
+            ("1.0.0-rc1", "1.0.0", Less),
+            ("1.0.0-rc.2", "1.0.0-rc.10", Less),
+            ("1.0.0+build7", "1.0.0", Equal),
+            ("1.0.0", "0.9.99", Greater),
+            ("1.a", "1.b", Less),
+        ] {
+            assert_eq!(version_cmp(a, b), o, "{a} vs {b}");
+            assert_eq!(version_cmp(b, a), o.reverse(), "{b} vs {a}");
+        }
+    }
 }

@@ -47,3 +47,11 @@
 - Ölçüm: 9 saldırının 8'inde C/Python/Rust kurbanlar 1500 kaydı kayıpsız, yeniden başlatmasız aldı; lossless verim eski/yeni aynı aralıkta (results/2026-12-11-x86-imlec-sayfalari.json, x86 Xeon 2,1 GHz konteyner)
 - Karar: D-088 (D-086'nın imleç sınırı kapandı); bekçi süresi en uzun uyku diliminden (4 s) büyük olmalı
 - Açık/sorun: Python SDK bekleyen sayacı atomik değil (05'e yazıldı); saldırı testi yalnız Linux'ta
+
+### faz-8/04-unsafe-denetimi — tamam (ba0dbbc)
+- Ne var: scripts/unsafe_audit.py (her `unsafe` + SAFETY/`# Safety` kuralı, `--json`), check.sh `unsafe-audit` aşaması; scripts/sanitize.sh (ASan/TSan, proto+sdk+serveslot testleri), .github/workflows/sanitize.yml (haftalık + elle)
+- Sonraki adımın kullanacağı: yeni `unsafe` gerekçesiz eklenirse check kırmızı; ioctl sabitleri `rustix::ioctl::Opcode` tipinde
+- Çalıştır: `python3 scripts/unsafe_audit.py --list` · `bash scripts/sanitize.sh thread`
+- Ölçüm: 258 unsafe (blok 235, fn 19, impl 4), gerekçesiz 49→0 (results/2026-12-11-x86-unsafe-denetimi.json); ASan ve TSan temiz (results/2026-12-11-x86-asan.json, -tsan.json; x86 Xeon konteyner, nightly)
+- Karar: D-089; Miri uygulanmaz (tüm unsafe syscall/mmap sınırında)
+- Açık/sorun: C programı testi (iç içe cargo derlemesi) sanitizer altında atlanır; bulgu çıkmadı, davranış değişmedi

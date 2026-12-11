@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-8/06 paket saldırıları + kod incelemesi.
-**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-8/06b bağımsız kod incelemesi.
+**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-11 faz-8 ara](reports/2026-12-11-faz-8-ara.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074), Faz 7 masaüstü akışı (kapı geçti 2026-12-10, D-082)
 
@@ -36,7 +36,8 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [04-unsafe-denetimi](steps/faz-8/04-unsafe-denetimi.md) | tamam | (ba0dbbc) |
 | [05a-paylasimli-bellek-macos-windows](steps/faz-8/05a-paylasimli-bellek-macos-windows.md) | tamam | (b344c37) |
 | [05b-macos-windows-saldirgan](steps/faz-8/05b-macos-windows-saldirgan.md) | tamam | (25d9949) |
-| [06-paket-saldirilari-inceleme](steps/faz-8/06-paket-saldirilari-inceleme.md) | bekliyor | |
+| [06a-paket-guncelleme-saldirilari](steps/faz-8/06a-paket-guncelleme-saldirilari.md) | tamam | (HASH) |
+| [06b-bagimsiz-kod-incelemesi](steps/faz-8/06b-bagimsiz-kod-incelemesi.md) | bekliyor | |
 | [07-faz8-kapisi](steps/faz-8/07-faz8-kapisi.md) | bekliyor | |
 
 ## Kullanıcıdan beklenen
@@ -47,6 +48,14 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-8/06a-paket-guncelleme-saldirilari — tamam (HASH)
+- Ne var: install.rs `version_cmp`, `Policy`, `install_with` (eski sürümü reddeder); package.rs `MAX_MANIFEST`/`MAX_SUMS` başlıkta denetlenir; serveslotd `install --allow-downgrade`; tests/package_attacks.rs (3 test); SECURITY.md "Slots folder", THREAT_MODEL B7–B10; adım 06 → 06a/06b
+- Sonraki adımın kullanacağı: incelemeye verilecek dosya listesi 06b adım dosyasında
+- Çalıştır: `cargo test -p serveslot-core --test package_attacks -- --nocapture`
+- Ölçüm: 10 arşiv saldırısı + boyut iddiası, çok üye, imzasız, yanlış anahtar, kurcalama, 2 sürüm düşürme reddedildi; reddedilen her pakette slot kökü yazılmadı (results/2026-12-11-x86-paket-saldirilari.json, x86 Xeon konteyner)
+- Karar: D-092
+- Açık/sorun: yüksek su işareti yok (kaldırıp eski sürüm kurulabilir); B9 durum soketi yalnız Unix
 
 ### faz-8/05b-macos-windows-saldirgan — tamam (25d9949)
 - Ne var: testee `hostile` (macOS/Windows: `hostile_desktop::run`) ve taşınabilir `victim`; sandbox.rs `hostile_plugin_is_contained`, `fork_bomb_stays_inside_its_plugin`; Windows limits.rs `job_limits` (ActiveProcessLimit), macOS limits.rs `group_size` + `enforce` süreç sayımı; SECURITY.md "macOS and Windows"
@@ -63,11 +72,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm: 9 saldırının 8'inde üç kurban kayıpsız, yeniden başlatmasız: Linux (x86 Xeon konteyner), macOS-15 arm64 ve Windows-2025 x86 CI; Python sayacı düz 24–36 bin kayıp güncelleme → atomik 0 (results/2026-12-11-x86-python-bekleyen-sayac.json)
 - Karar: D-090; ara rapor docs/reports/2026-12-11-faz-8-ara.md
 - Açık/sorun: Windows'ta Python sayacı düz (≤2 ms gecikme, THREAT_MODEL B6)
-
-### faz-8/04-unsafe-denetimi — tamam (ba0dbbc)
-- Ne var: scripts/unsafe_audit.py (her `unsafe` + SAFETY/`# Safety` kuralı, `--json`), check.sh `unsafe-audit` aşaması; scripts/sanitize.sh (ASan/TSan, proto+sdk+serveslot testleri), .github/workflows/sanitize.yml (haftalık + elle)
-- Sonraki adımın kullanacağı: yeni `unsafe` gerekçesiz eklenirse check kırmızı; ioctl sabitleri `rustix::ioctl::Opcode` tipinde
-- Çalıştır: `python3 scripts/unsafe_audit.py --list` · `bash scripts/sanitize.sh thread`
-- Ölçüm: 258 unsafe (blok 235, fn 19, impl 4), gerekçesiz 49→0 (results/2026-12-11-x86-unsafe-denetimi.json); ASan ve TSan temiz (results/2026-12-11-x86-asan.json, -tsan.json; x86 Xeon konteyner, nightly)
-- Karar: D-089; Miri uygulanmaz (tüm unsafe syscall/mmap sınırında)
-- Açık/sorun: C programı testi (iç içe cargo derlemesi) sanitizer altında atlanır; bulgu çıkmadı, davranış değişmedi

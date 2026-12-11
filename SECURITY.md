@@ -38,8 +38,21 @@ packaged setup), each plugin:
 - is restarted alone when it crashes; the others and serveslotd keep running.
 
 Packages are verified (SHA-256 of every member, Ed25519 signatures by
-trusted keys) before anything is written; parsers of manifests, packages,
-signatures and control frames are fuzzed (`scripts/fuzz.sh`).
+trusted keys, regular files only, path, size and count limits) before
+anything is written; parsers of manifests, packages, signatures and
+control frames are fuzzed (`scripts/fuzz.sh`). A package older than the
+installed version is refused, the runtime's own update included: an old
+signed package cannot bring back a fixed hole. `serveslotd install
+--allow-downgrade` goes back on purpose; automatic rollback of a failing
+new version still returns to the previous one.
+
+### Slots folder
+
+The slots folder (`/var/lib/serveslot/slots`, or `--root`) and the trust
+folder must be writable only by root or the user serveslotd runs as:
+whoever can write them can run code as a plugin or trust their own key,
+without a signature check. The packages and the installer keep these
+permissions; do not loosen them.
 
 In a user session (`systemctl --user`, no root; docs/INSTALL.md) plugins
 run as that user. Each starts in its own user namespace mapping only that

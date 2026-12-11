@@ -497,7 +497,7 @@ mod tests {
         }
         let mut r = Probe(&p, 0);
         let e = package::inspect_reader(&mut r).unwrap_err();
-        assert!(e.contains("truncated"), "{e}");
+        assert!(e.contains("truncated") || e.contains("exceeds"), "{e}");
         assert!(r.1 < 1 << 20, "asked for {} bytes at once", r.1);
         let _ = std::fs::remove_dir_all(&w);
     }

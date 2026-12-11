@@ -23,6 +23,11 @@ pub const MAX_MEMBER: u64 = 64 << 20;
 pub const MAX_TOTAL: u64 = 256 << 20;
 pub const MAX_MEMBERS: usize = 4096;
 const MAX_NAME: usize = 100;
+/// Largest slot.toml, SHA256SUMS and SIGNATURE (faz-8/06a): text members
+/// that are parsed whole.
+pub const MAX_MANIFEST: u64 = 64 << 10;
+pub const MAX_SUMS: u64 = 1 << 20;
+const MAX_SIGNATURE: u64 = 64 << 10;
 const BLOCK: usize = 512;
 
 /// Architectures a package can carry, as named in `bin/<arch>/`.
@@ -223,6 +228,15 @@ fn read_all(
         }
         if sums.len() >= MAX_MEMBERS {
             return Err("too many members".into());
+        }
+        let text_limit = match m.name.as_str() {
+            "slot.toml" => MAX_MANIFEST,
+            SUMS => MAX_SUMS,
+            SIGNATURE => MAX_SIGNATURE,
+            _ => MAX_MEMBER,
+        };
+        if m.size > text_limit {
+            return Err(format!("{}: {} bytes exceeds {text_limit}", m.name, m.size));
         }
         total += m.size;
         if total > MAX_TOTAL {
