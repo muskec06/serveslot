@@ -37,7 +37,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [05a-paylasimli-bellek-macos-windows](steps/faz-8/05a-paylasimli-bellek-macos-windows.md) | tamam | (b344c37) |
 | [05b-macos-windows-saldirgan](steps/faz-8/05b-macos-windows-saldirgan.md) | tamam | (25d9949) |
 | [06a-paket-guncelleme-saldirilari](steps/faz-8/06a-paket-guncelleme-saldirilari.md) | tamam | (6276c7e) |
-| [06b-bagimsiz-kod-incelemesi](steps/faz-8/06b-bagimsiz-kod-incelemesi.md) | tamam | (HASH) |
+| [06b-bagimsiz-kod-incelemesi](steps/faz-8/06b-bagimsiz-kod-incelemesi.md) | tamam | (a896523) |
 | [06c-paylasimli-bellek-inceleme-duzeltmeleri](steps/faz-8/06c-paylasimli-bellek-inceleme-duzeltmeleri.md) | bekliyor | |
 | [06d-linux-sandbox-sertlestirme](steps/faz-8/06d-linux-sandbox-sertlestirme.md) | bekliyor | |
 | [06e-kurulum-daemon-inceleme-duzeltmeleri](steps/faz-8/06e-kurulum-daemon-inceleme-duzeltmeleri.md) | bekliyor | |
@@ -52,7 +52,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-8/06b-bagimsiz-kod-incelemesi — tamam (HASH)
+### faz-8/06b-bagimsiz-kod-incelemesi — tamam (a896523)
 - Ne var: 4 bağımsız inceleyici (kontrol/bus, SDK, kurulum/daemon, sandbox) → 29 bulgu (6 yüksek); düzeltilen: wire `recv_plain` (Windows'ta eklentiden tanıtıcı alınmaz, akışta fd sınırı), linux `shared_memory_ro` memfd'yi 0 moduna çeker, package `portable_component` (Windows `C:` kaçışı), install `check_component` (ayrılmış sürüm adları)
 - Sonraki adımın kullanacağı: results/2026-12-11-guvenlik-incelemesi.json (her bulgu → 06c/06d/06e)
 - Çalıştır: `cargo test -p serveslot-proto plain_receiver_refuses_fds` · `cargo test -p serveslot-core --lib readonly_fd`
