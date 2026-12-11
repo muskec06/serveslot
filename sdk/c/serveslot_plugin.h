@@ -228,6 +228,7 @@ static void ssp__wake_on(uint32_t *word, void *ev) { (void)word; SetEvent((HANDL
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -338,6 +339,10 @@ static int ssp__recv_raw(ssp_handle sock, unsigned char *buf, size_t *n, ssp_han
 }
 
 static unsigned char *ssp__map(ssp_handle fd, size_t len, int writable) {
+    /* A mapping past the end of the file faults on first touch (SIGBUS). */
+    struct stat st;
+    if (fstat(fd, &st) != 0) return NULL;
+    if (st.st_size < 0 || (uint64_t)st.st_size < len) { errno = EPROTO; return NULL; }
     void *p = mmap(NULL, len, writable ? PROT_READ | PROT_WRITE : PROT_READ, MAP_SHARED, fd, 0);
     return p == MAP_FAILED ? NULL : (unsigned char *)p;
 }
@@ -491,17 +496,22 @@ static int ssp__open(ssp_client *c, int kind, const char *topic, ssp_topic *t) {
     memset(t, 0, sizeof *t);
     t->record_size = ssp__u(&d, 4);
     t->capacity = ssp__u(&d, 4);
-    t->ring_len = (size_t)ssp__u64(&d);
-    t->signal_len = (size_t)ssp__u64(&d);
+    uint64_t ring_len = ssp__u64(&d), signal_len = ssp__u64(&d);
+    t->ring_len = (size_t)ring_len;
+    t->signal_len = (size_t)signal_len;
     t->cursor = SSP__NO_CURSOR;
     if (d.n >= 8) { /* protocol 4 flow fields */
         t->lossless = (int)(ssp__u(&d, 4) & 1);
         t->cursor = ssp__u(&d, 4);
     }
     if (!t->lossless) t->cursor = SSP__NO_CURSOR;
-    size_t stride = (16 + t->record_size + 63) / 64 * 64;
+    /* Sizes in 64 bits with overflow checks: a bogus grant must fail here,
+     * not wrap into a short ring that is then indexed past its end. */
+    uint64_t stride = ((uint64_t)t->record_size + 16 + 63) / 64 * 64;
+    uint64_t need = (uint64_t)t->capacity * stride; /* < 2^32 * 2^33 */
     if (d.bad || !t->record_size || !t->capacity || t->signal_len < 64 ||
-        t->ring_len < SSP__HEADER + t->capacity * stride ||
+        ring_len > SIZE_MAX || signal_len > SIZE_MAX ||
+        need > UINT64_MAX - SSP__HEADER || ring_len < SSP__HEADER + need ||
         (t->lossless && t->signal_len < SSP__SIGNAL_LOSSLESS) ||
         (t->cursor != SSP__NO_CURSOR && nfds != SSP__GRANTED_HANDLES + 1) ||
         nfds - SSP__GRANTED_HANDLES > SSP_MAX_CURSORS) {
@@ -558,6 +568,22 @@ static int ssp__open(ssp_client *c, int kind, const char *topic, ssp_topic *t) {
     return 0;
 }
 
+/* Early wake-ups in a row (a wait that ended before its slice with nothing
+ * to do) after which a waiter sleeps 5 ms: anyone on the topic can bump the
+ * words we wait on, and must not make us spin. */
+#define SSP__EARLY_LIMIT 8u
+static void ssp__note_early(unsigned *count, int early_and_idle) {
+    if (!early_and_idle) { *count = 0; return; }
+    if (++*count >= SSP__EARLY_LIMIT) {
+#ifdef _WIN32
+        Sleep(5);
+#else
+        struct timespec ts = {0, 5000000};
+        nanosleep(&ts, NULL);
+#endif
+    }
+}
+
 /* Lossless subscriber: announce how far we have read; wake a publisher
  * waiting for room. */
 static void ssp__moved(ssp_topic *t) {
@@ -569,9 +595,12 @@ static void ssp__moved(ssp_topic *t) {
     }
 }
 
-/* Lowest next sequence number of all active readers plus capacity. */
-static uint64_t ssp__scan(ssp_topic *t) {
-    uint64_t min = UINT64_MAX;
+/* How far the publisher may write: the lowest next sequence number of all
+ * active readers, never above seq, plus capacity. Starting at seq keeps a
+ * forged joins word harmless: a reader that joins after this scan starts
+ * at seq or later. */
+static uint64_t ssp__scan(ssp_topic *t, uint64_t seq) {
+    uint64_t min = seq;
     for (uint32_t i = 0; i < t->ncursors; i++) {
         uint64_t c = __atomic_load_n(SSP__CURSOR(t, i), __ATOMIC_SEQ_CST);
         if (c != 0 && c - 1 < min) min = c - 1;
@@ -585,8 +614,9 @@ static int ssp__wait_room(ssp_topic *t, uint64_t seq, int timeout_ms) {
     if (joins == t->joins_seen && seq < t->limit) return 0;
     t->joins_seen = joins;
     uint64_t end = ssp__now_ns() + (timeout_ms >= 0 ? (uint64_t)timeout_ms * 1000000u : 0);
+    unsigned early = 0;
     for (;;) {
-        t->limit = ssp__scan(t);
+        t->limit = ssp__scan(t, seq);
         if (seq < t->limit) return 0;
         uint64_t left = 100000000u; /* rescan at least every 100 ms */
         if (timeout_ms >= 0) {
@@ -598,8 +628,11 @@ static int ssp__wait_room(ssp_topic *t, uint64_t seq, int timeout_ms) {
         uint32_t seen = __atomic_load_n(SSP__RELEASE(t), __ATOMIC_SEQ_CST);
         /* Re-check after announcing ourselves: a reader that moved its
          * cursor either is visible here or sees the waiter. */
-        if (seq >= ssp__scan(t))
+        if (seq >= ssp__scan(t, seq)) {
+            uint64_t start = ssp__now_ns();
             ssp__wait_on(SSP__RELEASE(t), SSP__RELEASE_EV(t), seen, left);
+            ssp__note_early(&early, ssp__now_ns() - start < left && seq >= ssp__scan(t, seq));
+        }
         __atomic_fetch_sub(SSP__PWAIT(t), 1, __ATOMIC_SEQ_CST);
         t->joins_seen = __atomic_load_n(SSP__JOINS(t), __ATOMIC_SEQ_CST);
     }
@@ -665,11 +698,12 @@ static int ssp__try(ssp_topic *t, void *buf, size_t cap) {
 
 int ssp_recv(ssp_topic *t, void *buf, size_t cap, int timeout_ms) {
     uint64_t end = ssp__now_ns() + (timeout_ms >= 0 ? (uint64_t)timeout_ms * 1000000u : 0);
+    unsigned early = 0;
     for (;;) {
         uint32_t seen = __atomic_load_n(SSP__NOTIFY(t), __ATOMIC_SEQ_CST);
         int n = ssp__try(t, buf, cap);
         if (n >= 0) return n;
-        uint64_t left = 3600u * 1000000000u;
+        uint64_t left = 3600ull * 1000000000ull;
         if (timeout_ms >= 0) {
             uint64_t now = ssp__now_ns();
             if (now >= end) { errno = EAGAIN; return -1; }
@@ -684,6 +718,8 @@ int ssp_recv(ssp_topic *t, void *buf, size_t cap, int timeout_ms) {
         if (__atomic_load_n(SSP__WSEQ(t), __ATOMIC_SEQ_CST) <= t->next) {
             uint64_t start = ssp__now_ns();
             ssp__wait(t, seen, slice);
+            ssp__note_early(&early, ssp__now_ns() - start < slice &&
+                                        __atomic_load_n(SSP__WSEQ(t), __ATOMIC_SEQ_CST) <= t->next);
             if (ssp__now_ns() - start >= slice) {
                 if (__atomic_load_n(SSP__WSEQ(t), __ATOMIC_SEQ_CST) > t->next)
                     t->slice_ns = SSP__SLICE_MIN_NS;

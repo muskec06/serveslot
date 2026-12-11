@@ -94,6 +94,11 @@ aarch64 (results/*-guvenlik*.json).
   only read (chmod of the shared memory object, then reopen through
   `/proc`); under a root serveslotd plugins run as `nobody` and cannot.
   Hardening of same-user sandboxing is tracked in faz-8/06d.
+- A record lent in place by a lossless subscriber (`try_recv_with`) lives
+  in memory the publisher can write: a hostile publisher can change it
+  while it is read. Copy before validating when the publisher is not
+  trusted. The stall guard gives up on a lossless reader after five kills
+  and leaves it failed.
 - Kernel vulnerabilities are out of scope.
 
 ## macOS and Windows

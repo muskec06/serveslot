@@ -451,6 +451,7 @@ fn hostile_plugin_on_shared_memory() {
         ("cursors-high", true, 2),
         ("zero-waiters", true, 2),
         ("spam-words", true, 2),
+        ("joins-frozen", true, 2),
     ];
     let mut lines = Vec::new();
     for (mode, lossless, expect) in cases {
@@ -482,4 +483,68 @@ fn hostile_plugin_on_shared_memory() {
     if let Ok(out) = std::env::var("SERVESLOT_ATTACK_OUT") {
         fs::write(out, lines.join("\n") + "\n").unwrap();
     }
+}
+
+/// faz-8/06c K2: a lossless reader that keeps holding the publisher back
+/// is killed by the stall guard each time, and after `max_failures` kills
+/// it stays down, even when each instance lived longer than `stable_after`.
+#[test]
+fn stall_guard_gives_up_on_a_reader_that_always_stalls() {
+    let d = tmp("stall-escalation");
+    let plugins = vec![
+        plugin_with(
+            &d,
+            "frozen",
+            Path::new(TESTEE),
+            // Its cursor pinned at record 0: the publisher never has room.
+            &["ringattack", "cursors-low", "nums"],
+            "subscribe",
+            LOSSLESS,
+        ),
+        plugin_with(
+            &d,
+            "rs-pub",
+            Path::new(TESTEE),
+            &["pub", "nums", "1000"],
+            "publish",
+            LOSSLESS,
+        ),
+    ];
+    let cfg = Config {
+        state_dir: d.join("state"),
+        stop_grace: Duration::from_millis(200),
+        cgroup: false,
+        run_as: RunAs::Same,
+        max_failures: 3,
+        backoff_initial: Duration::from_millis(20),
+        backoff_max: Duration::from_millis(50),
+        // Shorter than one stall: no kill resets the count by itself.
+        stable_after: Duration::from_millis(100),
+        lossless_stall: Some(Duration::from_millis(300)),
+        ..Config::default()
+    };
+    let (mut sup, _) = Supervisor::new(cfg, plugins).unwrap();
+    sup.start_all();
+    let end = Instant::now() + Duration::from_secs(30);
+    let state = |sup: &Supervisor| {
+        let s = sup
+            .status()
+            .into_iter()
+            .find(|s| s.name == "frozen")
+            .unwrap();
+        format!("{:?}", s.state)
+    };
+    while Instant::now() < end && !state(&sup).starts_with("Failed") {
+        sup.tick();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let st = state(&sup);
+    let log = fs::read_to_string(sup.log_path("frozen")).unwrap_or_default();
+    let publog = fs::read_to_string(sup.log_path("rs-pub")).unwrap_or_default();
+    sup.shutdown();
+    let _ = fs::remove_dir_all(&d);
+    assert!(
+        st.contains("held back a lossless publisher 3 times"),
+        "{st}\n{log}\n{publog}"
+    );
 }

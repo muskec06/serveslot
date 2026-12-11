@@ -19,6 +19,10 @@
 //! 0   u32 notify   4  u32 waiters   8  u32 release   12 u32 publisher waiting
 //! 16  u32 joins
 //! ```
+//! Every word is a hint that any reader can forge: `joins` only makes a
+//! publisher rescan early. A publisher never writes past the lowest cursor
+//! it saw or the record it is about to write, plus capacity, so a missed
+//! join cannot let it overwrite what a new reader expects.
 //!
 //! Ring header (all little-endian, native atomics):
 //! ```text

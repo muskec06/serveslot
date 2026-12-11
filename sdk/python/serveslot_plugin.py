@@ -142,6 +142,34 @@ def _add(word, delta):
         word.value = (word.value + delta) & 0xFFFFFFFF
 
 
+# Early wake-ups in a row (a wait that ended before its slice with nothing
+# to do) after which a waiter sleeps a short while: anyone on the topic can
+# bump the words we wait on, and must not make us spin.
+_EARLY_LIMIT = 8
+_EARLY_SLEEP = 0.005
+
+
+def _note_early(count, early_and_idle):
+    if not early_and_idle:
+        return 0
+    count += 1
+    if count >= _EARLY_LIMIT:
+        time.sleep(_EARLY_SLEEP)
+    return count
+
+
+# Plain Python stores to the ring are not ordered on weakly ordered CPUs
+# (ARM); an atomic read-modify-write through the OS is a full barrier there.
+# x86 keeps stores and loads in order, so no fence is needed.
+_STRONG_ORDER = platform.machine().lower() in ("x86_64", "amd64", "i386", "i686", "x86")
+_fence_word = ctypes.c_uint32(0)
+
+
+def _fence():
+    if not _STRONG_ORDER and _ATOMIC_ADD is not None:
+        _ATOMIC_ADD(ctypes.addressof(_fence_word), 0)
+
+
 def _str(s):
     b = s.encode()
     return struct.pack("<H", len(b)) + b
@@ -255,14 +283,17 @@ class Topic:
             if self._pwait.value:
                 self._bump_release()
 
-    def _scan(self):
-        """Lowest next sequence number of all active readers plus capacity."""
-        low = None
+    def _scan(self, seq):
+        """How far the publisher may write: the lowest next sequence number
+        of all active readers, never above `seq`, plus capacity. Starting at
+        `seq` keeps a forged `joins` word harmless: a reader that joins
+        after this scan starts at `seq` or later."""
+        low = seq
         for page in self._pages:
             c = struct.unpack_from("<Q", page, 0)[0]
-            if c and (low is None or c - 1 < low):
+            if c and c - 1 < low:
                 low = c - 1
-        return float("inf") if low is None else low + self.capacity
+        return low + self.capacity
 
     def _wait_room(self, seq, timeout):
         joins = self._joins.value
@@ -270,8 +301,9 @@ class Topic:
             return
         self._joins_seen = joins
         end = None if timeout is None else time.monotonic() + timeout
+        early = 0
         while True:
-            self._limit = self._scan()
+            self._limit = self._scan(seq)
             if seq < self._limit:
                 return
             left = 0.1
@@ -281,8 +313,10 @@ class Topic:
                     raise TimeoutError("subscribers did not keep up")
             self._pwait.value += 1
             seen = self._release.value
-            if seq >= self._scan():
+            if seq >= self._scan(seq):
+                start = time.monotonic()
                 self._wait_word(self._release_addr, self._release, self._release_event, seen, left)
+                early = _note_early(early, time.monotonic() - start < left and seq >= self._scan(seq))
             self._pwait.value = max(self._pwait.value - 1, 0)
             self._joins_seen = self._joins.value
 
@@ -304,12 +338,15 @@ class Topic:
             self._wait_room(seq, timeout)
         off = self._slot(seq)
         struct.pack_into("<Q", self.ring, off, 2 * seq + 1)
+        _fence()
         struct.pack_into("<I", self.ring, off + 8, total)
         at = off + 16
         for p in parts:
             self.ring[at : at + len(p)] = p
             at += len(p)
+        _fence()
         struct.pack_into("<Q", self.ring, off, 2 * seq + 2)
+        _fence()
         struct.pack_into("<Q", self.ring, OFF_WRITE_SEQ, seq + 1)
         self._notify.value = (self._notify.value + 1) & 0xFFFFFFFF
         if self._waiters.value:
@@ -338,6 +375,7 @@ class Topic:
             w = self._write_seq()
             if self.next >= w:
                 return None
+            _fence()
             if w - self.next > self.capacity:
                 self.lost += w - self.capacity - self.next
                 self.next = w - self.capacity
@@ -348,8 +386,10 @@ class Topic:
                 self.next += 1
                 self._moved()
                 continue
+            _fence()
             n = min(struct.unpack_from("<I", self.ring, off + 8)[0], self.record_size)
             data = self.ring[off + 16 : off + 16 + n]
+            _fence()
             if struct.unpack_from("<Q", self.ring, off)[0] != expect:
                 self.lost += 1
                 self.next += 1
@@ -369,6 +409,7 @@ class Topic:
     def recv(self, timeout=None):
         """Waits for the next record; None after `timeout` seconds."""
         end = None if timeout is None else time.monotonic() + timeout
+        early = 0
         while True:
             seen = self._notify.value
             data = self.try_recv()
@@ -379,7 +420,9 @@ class Topic:
                 return None
             _add(self._waiters, 1)
             if self._write_seq() <= self.next:
+                start = time.monotonic()
                 self._wait(seen, max(left, 0))
+                early = _note_early(early, time.monotonic() - start < left and self._write_seq() <= self.next)
             _add(self._waiters, -1)
 
 

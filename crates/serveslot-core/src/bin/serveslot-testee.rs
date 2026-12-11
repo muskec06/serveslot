@@ -757,8 +757,8 @@ mod ringattack {
     use std::time::Duration;
 
     use serveslot_proto::layout::{
-        CURSOR_OFF, CURSOR_PAGE_LEN, OFF_WRITE_SEQ, SIGNAL_OFF_JOINS, SIGNAL_OFF_NOTIFY,
-        SIGNAL_OFF_PWAIT, SIGNAL_OFF_RELEASE, SIGNAL_OFF_WAITERS,
+        CURSOR_OFF, CURSOR_PAGE_LEN, HEADER_LEN, OFF_WRITE_SEQ, SIGNAL_OFF_JOINS,
+        SIGNAL_OFF_NOTIFY, SIGNAL_OFF_PWAIT, SIGNAL_OFF_RELEASE, SIGNAL_OFF_WAITERS,
     };
     use serveslot_proto::os::OwnedFd;
     use serveslot_sdk::map::Mapping;
@@ -809,6 +809,12 @@ mod ringattack {
                 // Its cursor looks gone or far ahead.
                 "cursors-free" => cursors().for_each(|c| c.store(0, Ordering::SeqCst)),
                 "cursors-high" => cursors().for_each(|c| c.store(u64::MAX, Ordering::SeqCst)),
+                // Hides every join from the publisher (faz-8/06c S1): the
+                // join counter never moves, its own cursor looks gone.
+                "joins-frozen" => {
+                    sig.u32_at(SIGNAL_OFF_JOINS).store(0, Ordering::SeqCst);
+                    cursors().for_each(|c| c.store(0, Ordering::SeqCst));
+                }
                 "spam-words" => {
                     for off in [SIGNAL_OFF_NOTIFY, SIGNAL_OFF_RELEASE, SIGNAL_OFF_JOINS] {
                         sig.u32_at(off).fetch_add(1, Ordering::SeqCst);
@@ -817,8 +823,17 @@ mod ringattack {
                         .store(rnd() as u32, Ordering::SeqCst);
                     cursors().for_each(|c| c.store(rnd(), Ordering::SeqCst));
                 }
-                // A lossless reader that joined and never reads.
-                "freeze" => std::thread::sleep(Duration::from_secs(3600)),
+                // A lossless reader that joins at the newest record, as an
+                // SDK reader does, and never reads (before faz-8/06c it did
+                // not join, so it held nothing back).
+                "freeze" => {
+                    let r = Box::leak(Box::new(
+                        Mapping::new(&ring, HEADER_LEN, false).expect("map ring"),
+                    ));
+                    let at = r.u64_at(OFF_WRITE_SEQ).load(Ordering::SeqCst) + 1;
+                    cursors().for_each(|c| c.store(at, Ordering::SeqCst));
+                    std::thread::sleep(Duration::from_secs(3600))
+                }
                 // The publisher writes random bytes over its whole ring,
                 // header and write position included, and wakes readers.
                 "garbage-ring" => {

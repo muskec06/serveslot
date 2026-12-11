@@ -178,6 +178,12 @@ struct Slot {
     ready: Arc<AtomicBool>,
     /// A newly installed version on probation (faz-2/04).
     trial: Option<Trial>,
+    /// Restarts by the lossless stall guard (faz-8/06b K2). Unlike
+    /// `failures`, a stable run does not reset it: a reader that holds its
+    /// cursor back on purpose runs "stable" between kills.
+    stall_kills: u32,
+    /// The running instance was killed by the stall guard.
+    stall_killed: bool,
 }
 
 /// Probation of a new version: if it is not healthy by its manifest's
@@ -357,6 +363,8 @@ impl Supervisor {
             dead_groups: Vec::new(),
             ready: Arc::default(),
             trial: None,
+            stall_kills: 0,
+            stall_killed: false,
         })
     }
 
@@ -712,6 +720,7 @@ impl Supervisor {
                 slot.state = State::Running { pid: group.pid() };
                 slot.pid = Some(group);
                 slot.started = Instant::now();
+                slot.stall_killed = false;
                 slot.oom_before = limits::oom_kills(&slot.prepared);
             }
             Err(e) => {
@@ -816,19 +825,22 @@ impl Supervisor {
         }
         self.stalls.retain(|k, _| seen.contains(k));
         for (topic, plugin) in stalled {
-            let Some(slot) = self.slots.iter().find(|s| s.loaded.manifest.name == plugin) else {
+            let log = self.log_path(&plugin);
+            let Some(slot) = self
+                .slots
+                .iter_mut()
+                .find(|s| s.loaded.manifest.name == plugin)
+            else {
                 continue;
             };
             let Some(group) = &slot.pid else { continue };
+            slot.stall_killed = true;
             let msg = format!(
                 "serveslotd: {plugin}: lossless reader of {topic} held back the publisher \
                  for {limit:?}; restarting it"
             );
             eprintln!("{msg}");
-            if let Ok(mut f) = fs::OpenOptions::new()
-                .append(true)
-                .open(self.log_path(&plugin))
-            {
+            if let Ok(mut f) = fs::OpenOptions::new().append(true).open(&log) {
                 let _ = writeln!(f, "{msg}");
             }
             group.kill();
@@ -847,6 +859,16 @@ impl Supervisor {
         // A dead subscriber must not stall a lossless publisher; the next
         // run joins again at the newest record.
         self.bus.release_cursors(&slot.loaded.manifest.name);
+        if slot.stall_killed {
+            slot.stall_kills += 1;
+            if slot.stall_kills >= cfg.max_failures {
+                slot.state = State::Failed(format!(
+                    "held back a lossless publisher {} times",
+                    slot.stall_kills
+                ));
+                return;
+            }
+        }
         if !exit.is_failure() {
             slot.state = State::Done;
             return;

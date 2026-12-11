@@ -306,10 +306,16 @@ impl Publisher {
         self.send_with(data.len(), |buf| buf.copy_from_slice(data))
     }
 
-    /// Lowest `next` of all active subscribers plus capacity.
-    fn scan(&self) -> u64 {
+    /// How far the publisher may write: the lowest `next` of all active
+    /// subscribers, but never above `seq` (the record about to be
+    /// written), plus capacity. Starting at `seq` makes the `joins` word a
+    /// mere hint (faz-8/06b S1): a reader that joins after this scan reads
+    /// from `seq` or later, so nothing written below `seq + capacity` can
+    /// overwrite it, whatever a co-subscriber does to `joins`. A cursor
+    /// that claims to be ahead of `seq` counts as `seq`.
+    fn scan(&self, seq: u64) -> u64 {
         let s = &self.s;
-        let mut min = u64::MAX;
+        let mut min = seq;
         for i in 0..s.cursors.len() {
             let c = s.cursor(i).load(Ordering::SeqCst);
             if c != 0 {
@@ -327,8 +333,9 @@ impl Publisher {
         }
         self.joins_seen = joins;
         let deadline = self.send_timeout.map(|t| Instant::now() + t);
+        let mut early = EarlyWakes::default();
         loop {
-            self.limit = self.scan();
+            self.limit = self.scan(seq);
             if seq < self.limit {
                 return Ok(());
             }
@@ -344,8 +351,10 @@ impl Publisher {
             let seen = s.release().load(Ordering::SeqCst);
             // Re-check after announcing ourselves: a subscriber that moved
             // its cursor either is visible here or sees the waiter.
-            if seq >= self.scan() {
+            if seq >= self.scan(seq) {
+                let start = Instant::now();
                 platform::wait(s.release(), seen, Some(wait));
+                early.note(start.elapsed() < wait && seq >= self.scan(seq));
             }
             s.pwait().fetch_sub(1, Ordering::SeqCst);
             self.joins_seen = s.joins().load(Ordering::SeqCst);
@@ -413,6 +422,29 @@ pub struct Subscriber {
 /// within the idle wake-up budget (D-085).
 const SLICE_MIN: Duration = Duration::from_millis(5);
 const SLICE_MAX: Duration = Duration::from_secs(4);
+
+/// Wake-ups that ended before their slice with nothing to do (faz-8/06b
+/// S3): any plugin on the topic can bump the notify or release word, and
+/// each bump ends a wait at once. After [`EarlyWakes::LIMIT`] in a row the
+/// waiter sleeps [`SLICE_MIN`] unconditionally, so a forged word costs a
+/// few wake-ups per slice, not a busy loop.
+#[derive(Default)]
+struct EarlyWakes(u32);
+
+impl EarlyWakes {
+    const LIMIT: u32 = 8;
+
+    fn note(&mut self, early_and_idle: bool) {
+        if !early_and_idle {
+            self.0 = 0;
+            return;
+        }
+        self.0 += 1;
+        if self.0 >= Self::LIMIT {
+            std::thread::sleep(SLICE_MIN);
+        }
+    }
+}
 
 impl Subscriber {
     /// Maps a topic from the fds the runtime granted (ring may be read-only).
@@ -582,6 +614,9 @@ impl Subscriber {
     /// subscriber the record is lent in place, without a copy, and its slot
     /// is released when `f` returns; otherwise it is copied into an internal
     /// buffer first (a lossy slot may be overwritten while being read).
+    /// A lent slice stays in shared memory that the publisher can write:
+    /// an honest one never does while it is lent, but a hostile one can
+    /// change it under `f`, so copy what you validate before relying on it.
     pub fn try_recv_with<R>(&mut self, f: impl FnOnce(&[u8]) -> R) -> Option<R> {
         let mut f = Some(f);
         self.attempt_with(&mut f)
@@ -658,6 +693,7 @@ impl Subscriber {
         mut attempt: impl FnMut(&mut Self) -> Option<R>,
     ) -> Option<R> {
         let deadline = Instant::now() + timeout;
+        let mut early = EarlyWakes::default();
         loop {
             let seen = self.s.notify().load(Ordering::SeqCst);
             if let Some(r) = attempt(self) {
@@ -671,6 +707,10 @@ impl Subscriber {
                 let slice = left.min(self.slice);
                 let start = Instant::now();
                 platform::wait(self.s.notify(), seen, Some(slice));
+                early.note(
+                    start.elapsed() < slice
+                        && self.s.write_seq().load(Ordering::SeqCst) <= self.next,
+                );
                 if start.elapsed() >= slice {
                     self.slice = if self.s.write_seq().load(Ordering::SeqCst) > self.next {
                         SLICE_MIN

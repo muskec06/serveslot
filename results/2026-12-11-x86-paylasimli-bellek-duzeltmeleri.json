@@ -1,0 +1,28 @@
+{
+ "step": "faz-8/06c",
+ "date": "2026-12-11",
+ "machine": "x86_64 Linux container (Xeon, CI runner class), cargo test",
+ "attacks": [
+  {
+   "attack": "joins-frozen",
+   "lossless": true,
+   "victims": "c, py, rs: 1500/1500 records, gaps 0, lost 0, restarts 0",
+   "hostile_state": "Running (cursor freed, holds nothing)"
+  },
+  {
+   "attack": "freeze (now joins at the newest record)",
+   "lossless": true,
+   "victims": "c, py, rs: 1500/1500, gaps 0, lost 0, restarts 0",
+   "hostile_state": "Failed(\"held back a lossless publisher 5 times\")",
+   "test_secs": 38.2
+  }
+ ],
+ "stall_escalation": {
+  "test": "stall_guard_gives_up_on_a_reader_that_always_stalls",
+  "max_failures": 3,
+  "lossless_stall_ms": 300,
+  "result": "Failed after 3 kills",
+  "secs": 1.5
+ },
+ "note": "Throughput not re-measured: the publisher limit only differs while a reader joins (cursor-1 <= write_seq for honest readers); no performance claim changed."
+}

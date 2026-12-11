@@ -20,7 +20,7 @@
    "area": "supervisor",
    "severity": "medium",
    "finding": "Stall guard never escalates: failures reset after stable_after, a hostile lossless reader stalls a topic forever",
-   "status": "06c"
+   "status": "fixed 06c: stall kills counted per plugin, failed after max_failures (5); test sdks.rs stall_guard_gives_up_on_a_reader_that_always_stalls"
   },
   {
    "id": "K3",
@@ -48,42 +48,42 @@
    "area": "sdk ring",
    "severity": "high",
    "finding": "Forged joins word keeps a lossless publisher from rescanning: lossy over a joined reader; torn in-place reads accepted",
-   "status": "06c"
+   "status": "fixed 06c: publisher limit = min(next record, lowest cursor) + capacity in Rust, C, Python; joins only an early-rescan hint; attack joins-frozen loss-free"
   },
   {
    "id": "S2",
    "area": "sdk map",
    "severity": "medium",
    "finding": "In-place lending gives &[u8] over memory a hostile publisher mutates (double fetch)",
-   "status": "06c"
+   "status": "documented 06c: try_recv_with doc and SECURITY known limit (copy before validating when the publisher is not trusted)"
   },
   {
    "id": "S3",
    "area": "sdk ring",
    "severity": "medium-low",
    "finding": "Forged notify/release turns sliced waits into a busy loop",
-   "status": "06c"
+   "status": "fixed 06c: 8 early idle wake-ups in a row -> 5 ms sleep (Rust, C, Python; subscriber and lossless publisher)"
   },
   {
    "id": "S4",
    "area": "sdk ring",
    "severity": "medium",
    "finding": "Lossless publisher waits forever on a frozen reader (default no timeout)",
-   "status": "06c (with K2)"
+   "status": "fixed 06c with K2: the frozen reader is restarted, then failed; publisher resumes (attack freeze now really joins)"
   },
   {
    "id": "S5",
    "area": "sdk python",
    "severity": "low",
    "finding": "Python SDK publishes without memory barriers (ARM)",
-   "status": "06c"
+   "status": "fixed 06c: Python fences via an OS atomic on non-x86 around stamp, data and write_seq"
   },
   {
    "id": "S6",
    "area": "sdk c",
    "severity": "low",
    "finding": "C header: record_size stride arithmetic in 32 bits, no fstat size check (defense in depth)",
-   "status": "06c"
+   "status": "fixed 06c: C sizes in 64 bits with overflow checks, fstat size check before mmap, 3600 s constant overflow fixed"
   },
   {
    "id": "P1",
