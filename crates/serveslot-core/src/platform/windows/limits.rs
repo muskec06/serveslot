@@ -9,6 +9,9 @@
 //! - `cpu_percent`: a hard cap on the job's CPU rate. Windows counts the
 //!   rate in shares of the whole machine; `cpu_percent` is a share of one
 //!   core, so it is divided by the number of logical processors.
+//! - `processes`: `JOB_OBJECT_LIMIT_ACTIVE_PROCESS` (faz-8/05b), the most
+//!   processes alive in the job at once ([`DEFAULT_PROCESSES`] when not
+//!   set); a create over it fails. Threads are not counted (unlike Linux).
 
 #![allow(unsafe_code)]
 
@@ -22,13 +25,14 @@ use windows_sys::Win32::System::JobObjects::{
     JobObjectAssociateCompletionPortInformation, JobObjectCpuRateControlInformation,
     SetInformationJobObject, JOBOBJECT_ASSOCIATE_COMPLETION_PORT,
     JOBOBJECT_CPU_RATE_CONTROL_INFORMATION, JOB_OBJECT_CPU_RATE_CONTROL_ENABLE,
-    JOB_OBJECT_CPU_RATE_CONTROL_HARD_CAP, JOB_OBJECT_LIMIT_JOB_MEMORY,
+    JOB_OBJECT_CPU_RATE_CONTROL_HARD_CAP, JOB_OBJECT_LIMIT_ACTIVE_PROCESS,
+    JOB_OBJECT_LIMIT_JOB_MEMORY,
 };
 use windows_sys::Win32::System::IO::{
     CreateIoCompletionPort, GetQueuedCompletionStatus, OVERLAPPED,
 };
 
-use crate::manifest::Limits;
+use crate::manifest::{Limits, DEFAULT_PROCESSES};
 
 /// Job notification: the job's memory limit was hit.
 const JOB_OBJECT_MSG_JOB_MEMORY_LIMIT: u32 = 10;
@@ -49,6 +53,8 @@ pub struct Prepared {
     pub memory_limit: Option<u64>,
     /// Hard CPU cap in 1/100 % of the whole machine.
     pub cpu_rate: Option<u32>,
+    /// Most live processes in the job.
+    pub processes: u32,
     port: Option<Arc<OwnedHandle>>,
     /// Memory-limit notifications seen so far.
     killed: Arc<AtomicU64>,
@@ -95,18 +101,25 @@ pub fn prepare(mode: &Mode, _name: &str, limits: &Limits) -> Result<Prepared, St
     Ok(Prepared {
         memory_limit,
         cpu_rate,
+        processes: limits.processes.unwrap_or(DEFAULT_PROCESSES),
         port,
         killed: Arc::default(),
     })
 }
 
-/// Limit flags and job memory limit for the job's extended limits (set
-/// together with the runtime's own flags when the job is created).
-pub fn job_memory(p: &Prepared) -> (u32, usize) {
-    match p.memory_limit {
+/// Limit flags, job memory limit and active process limit for the job's
+/// extended limits (set together with the runtime's own flags when the job
+/// is created).
+pub fn job_limits(p: &Prepared) -> (u32, usize, u32) {
+    let (flag, memory) = match p.memory_limit {
         Some(b) => (JOB_OBJECT_LIMIT_JOB_MEMORY, b as usize),
         None => (0, 0),
+    };
+    // Prepared::default() (no limits prepared) means no process cap.
+    if p.processes == 0 {
+        return (flag, memory, 0);
     }
+    (flag | JOB_OBJECT_LIMIT_ACTIVE_PROCESS, memory, p.processes)
 }
 
 /// Applies the CPU cap and connects the completion port to a new job.

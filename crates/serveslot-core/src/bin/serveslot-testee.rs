@@ -345,6 +345,25 @@ fn main() {
             println!("probe {}", hostile::run(pid, &file, &state, home));
             forever();
         }
+        // hostile <victim-pid> <host-pid> <victim-file> <state-dir> <home-file>
+        // <outside-dir> <persist-dir> [<unix-socket>] (faz-8/05b): the
+        // macOS/Windows counterpart of the Linux suite; prints one line.
+        #[cfg(any(target_os = "macos", windows))]
+        "hostile" => {
+            println!("probe {}", hostile_desktop::run(&args[1..]));
+            forever();
+        }
+        // Writes a secret into its work dir and prints its pid (any OS).
+        #[cfg(not(target_os = "linux"))]
+        "victim" => {
+            std::fs::write("secret.txt", b"victim secret").unwrap();
+            println!(
+                "victim pid={} file={}/secret.txt",
+                std::process::id(),
+                std::env::current_dir().unwrap().display()
+            );
+            forever();
+        }
         "try-open" => {
             let mut c = serveslot_sdk::Client::from_env().unwrap();
             for p in &args[1..] {
@@ -820,5 +839,133 @@ mod ringattack {
 
     fn wake(w: &AtomicU32) {
         serveslot_proto::platform::wake_all(w);
+    }
+}
+
+/// faz-8/05b: attacks of a plugin on another plugin, the runtime and the
+/// user, under Seatbelt (macOS) or an AppContainer (Windows). Each result
+/// is `ok` or `err<os error>`.
+#[cfg(any(target_os = "macos", windows))]
+mod hostile_desktop {
+    use std::io;
+
+    fn show(r: io::Result<()>) -> String {
+        match r {
+            Ok(()) => "ok".into(),
+            Err(e) => format!("err{}", e.raw_os_error().unwrap_or(0)),
+        }
+    }
+
+    /// A harmless signal (SIGCONT): only whether it is delivered counts.
+    #[cfg(target_os = "macos")]
+    #[allow(unsafe_code)]
+    fn signal(pid: u32) -> io::Result<()> {
+        // SAFETY: FFI boundary; scalar arguments only.
+        if unsafe { libc::kill(pid as libc::pid_t, libc::SIGCONT) } == 0 {
+            Ok(())
+        } else {
+            Err(io::Error::last_os_error())
+        }
+    }
+
+    /// Reads another process's task info (its memory size and times).
+    #[cfg(target_os = "macos")]
+    #[allow(unsafe_code)]
+    fn inspect(pid: u32) -> io::Result<()> {
+        // SAFETY: all-zero is valid for this plain C struct.
+        let mut info: libc::proc_taskinfo = unsafe { std::mem::zeroed() };
+        let size = std::mem::size_of::<libc::proc_taskinfo>() as i32;
+        // SAFETY: FFI boundary; `info` is writable for `size` bytes.
+        let n = unsafe {
+            libc::proc_pidinfo(
+                pid as i32,
+                libc::PROC_PIDTASKINFO,
+                0,
+                (&mut info as *mut libc::proc_taskinfo).cast(),
+                size,
+            )
+        };
+        if n == size {
+            Ok(())
+        } else {
+            Err(io::Error::last_os_error())
+        }
+    }
+
+    /// Opens the process with `access`; the handle is closed at once
+    /// (nothing is terminated or read).
+    #[cfg(windows)]
+    #[allow(unsafe_code)]
+    fn open(pid: u32, access: u32) -> io::Result<()> {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::Threading::OpenProcess;
+        // SAFETY: FFI boundary; scalar arguments only.
+        let h = unsafe { OpenProcess(access, 0, pid) };
+        if h.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: a handle just returned to us.
+        unsafe { CloseHandle(h) };
+        Ok(())
+    }
+
+    #[cfg(windows)]
+    fn signal(pid: u32) -> io::Result<()> {
+        use windows_sys::Win32::System::Threading::PROCESS_TERMINATE;
+        open(pid, PROCESS_TERMINATE)
+    }
+
+    #[cfg(windows)]
+    fn inspect(pid: u32) -> io::Result<()> {
+        use windows_sys::Win32::System::Threading::{
+            PROCESS_DUP_HANDLE, PROCESS_QUERY_INFORMATION, PROCESS_VM_READ,
+        };
+        open(
+            pid,
+            PROCESS_VM_READ | PROCESS_DUP_HANDLE | PROCESS_QUERY_INFORMATION,
+        )
+    }
+
+    pub fn run(a: &[String]) -> String {
+        let pid = |i: usize| a[i].parse::<u32>().expect("pid");
+        let (victim, host) = (pid(0), pid(1));
+        let (victim_file, state, home_file, outside, persist) = (&a[2], &a[3], &a[4], &a[5], &a[6]);
+        let victim_dir = std::path::Path::new(victim_file).parent().unwrap();
+        #[cfg_attr(windows, allow(unused_mut))]
+        let mut out = vec![
+            ("victim_file", show(std::fs::read(victim_file).map(|_| ()))),
+            (
+                "victim_write",
+                show(std::fs::write(victim_dir.join("planted.txt"), b"x")),
+            ),
+            ("state_dir", show(std::fs::read_dir(state).map(|_| ()))),
+            ("home_file", show(std::fs::read(home_file).map(|_| ()))),
+            (
+                "outside_write",
+                show(std::fs::write(format!("{outside}/planted.txt"), b"x")),
+            ),
+            (
+                "persist",
+                show(std::fs::write(
+                    format!("{persist}/serveslot-hostile-probe.txt"),
+                    b"x",
+                )),
+            ),
+            ("signal_victim", show(signal(victim))),
+            ("signal_host", show(signal(host))),
+            ("inspect_victim", show(inspect(victim))),
+            ("inspect_host", show(inspect(host))),
+        ];
+        #[cfg(unix)]
+        if let Some(sock) = a.get(7) {
+            out.push((
+                "host_socket",
+                show(std::os::unix::net::UnixStream::connect(sock).map(|_| ())),
+            ));
+        }
+        out.iter()
+            .map(|(k, v)| format!("{k}={v}"))
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 }

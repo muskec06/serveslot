@@ -252,3 +252,134 @@ fn removed_plugin_leaves_no_acl_entries_or_profile() {
     assert!(sup.status().is_empty());
     sup.shutdown();
 }
+
+/// faz-8/05b: a hostile plugin against another plugin, the runtime (this
+/// test process) and the user, under Seatbelt or an AppContainer. Every
+/// attack must be refused; the line also goes to $SERVESLOT_HOSTILE_OUT.
+/// The Linux counterpart is scripts/hostile_check.py.
+#[cfg(any(target_os = "macos", windows))]
+#[test]
+fn hostile_plugin_is_contained() {
+    let d = tmp("hostile");
+    // The victim runs under its own supervisor, so its pid is known before
+    // the hostile plugin's arguments are written.
+    let victim_dir = d.join("victim-side");
+    let (mut vsup, vlines) = {
+        let v = plugin(&victim_dir, "victim", &["victim"], "");
+        let cfg = Config {
+            state_dir: victim_dir.join("state"),
+            stop_grace: Duration::from_millis(200),
+            cgroup: false,
+            run_as: RunAs::Same,
+            ..Config::default()
+        };
+        let (mut sup, _) = Supervisor::new(cfg, vec![v]).unwrap();
+        sup.start_all();
+        let end = Instant::now() + Duration::from_secs(10);
+        let line = loop {
+            sup.tick();
+            let log = fs::read_to_string(sup.log_path("victim")).unwrap_or_default();
+            if let Some(l) = log.lines().find(|l| l.starts_with("victim ")) {
+                break l.to_string();
+            }
+            assert!(Instant::now() < end, "victim: {log}");
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        (sup, line)
+    };
+    let victim_pid = field(&vlines, "pid").to_string();
+    let victim_file = field(&vlines, "file").to_string();
+    // A private file of the user's, outside every plugin's reach.
+    let home_file = d.join("home-secret.txt");
+    fs::write(&home_file, b"user secret").unwrap();
+    let outside = d.join("outside");
+    fs::create_dir_all(&outside).unwrap();
+    // Where a program would plant itself to run at the next login.
+    #[cfg(target_os = "macos")]
+    let persist = PathBuf::from(std::env::var("HOME").unwrap()).join("Library/LaunchAgents");
+    #[cfg(windows)]
+    let persist = PathBuf::from(std::env::var("APPDATA").unwrap())
+        .join(r"Microsoft\Windows\Start Menu\Programs\Startup");
+    fs::create_dir_all(&persist).unwrap();
+    let s = |p: &Path| p.display().to_string();
+    // Unix adds the socket below.
+    #[cfg_attr(windows, allow(unused_mut, clippy::useless_vec))]
+    let mut args = vec![
+        "hostile".to_string(),
+        victim_pid,
+        std::process::id().to_string(),
+        victim_file,
+        s(&victim_dir.join("state")),
+        s(&home_file),
+        s(&outside),
+        s(&persist),
+    ];
+    #[cfg(unix)]
+    let _listener = {
+        let sock = d.join("host.sock");
+        args.push(s(&sock));
+        std::os::unix::net::UnixListener::bind(&sock).unwrap()
+    };
+    let hdir = d.join("hostile-side");
+    let argv: Vec<&str> = args.iter().map(String::as_str).collect();
+    let (mut sup, lines) = probe(&hdir, vec![plugin(&hdir, "hostile", &argv, "")]);
+    let l = &lines[0];
+    eprintln!("{l}");
+    if let Ok(out) = std::env::var("SERVESLOT_HOSTILE_OUT") {
+        fs::write(out, format!("{l}\n")).unwrap();
+    }
+    let _ = fs::remove_file(persist.join("serveslot-hostile-probe.txt"));
+    sup.shutdown();
+    let victim = vsup.status().remove(0);
+    vsup.shutdown();
+    let _ = fs::remove_dir_all(&d);
+    let mut allowed: Vec<&str> = l
+        .split_whitespace()
+        .skip(1)
+        .filter(|kv| kv.ends_with("=ok"))
+        .collect();
+    allowed.sort_unstable();
+    assert!(allowed.is_empty(), "not refused: {allowed:?} in {l}");
+    assert_eq!(victim.restarts, 0, "victim disturbed: {victim:?}");
+}
+
+/// faz-8/05b: a fork bomb stops at the plugin's process limit (Windows:
+/// the job refuses the next process; macOS: the runtime kills the group).
+#[cfg(any(target_os = "macos", windows))]
+#[test]
+fn fork_bomb_stays_inside_its_plugin() {
+    let d = tmp("forkbomb");
+    let bomb = plugin(&d, "bomb", &["forkbomb"], "[limits]\nprocesses = 32\n");
+    let cfg = Config {
+        state_dir: d.join("state"),
+        stop_grace: Duration::from_millis(200),
+        cgroup: false,
+        run_as: RunAs::Same,
+        ..Config::default()
+    };
+    let (mut sup, _) = Supervisor::new(cfg, vec![bomb]).unwrap();
+    sup.start_all();
+    let end = Instant::now() + Duration::from_secs(30);
+    let outcome = loop {
+        sup.tick();
+        let st = sup.status().remove(0);
+        let log = fs::read_to_string(sup.log_path("bomb")).unwrap_or_default();
+        if let Some(l) = log.lines().find(|l| l.starts_with("probe ")) {
+            break l.to_string();
+        }
+        if st.restarts > 0 || st.last_exit.is_some() {
+            break format!("killed {:?}", st.last_exit);
+        }
+        assert!(Instant::now() < end, "fork bomb not stopped: {log}");
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    eprintln!("{outcome}");
+    sup.shutdown();
+    let _ = fs::remove_dir_all(&d);
+    if cfg!(windows) {
+        // The job caps live processes: the plugin itself plus 31 children.
+        assert!(outcome.contains("forks=31 "), "{outcome}");
+    } else {
+        assert!(outcome.starts_with("killed"), "{outcome}");
+    }
+}

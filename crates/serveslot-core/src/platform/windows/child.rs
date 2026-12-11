@@ -304,10 +304,11 @@ fn new_job(limits: &super::limits::Prepared) -> io::Result<OwnedHandle> {
     let job = unsafe { OwnedHandle::from_raw_handle(h) };
     // SAFETY: an all-zero limit struct is a valid value.
     let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
-    let (memory_flag, memory) = super::limits::job_memory(limits);
+    let (limit_flags, memory, processes) = super::limits::job_limits(limits);
     info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
         | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION
-        | memory_flag;
+        | limit_flags;
+    info.BasicLimitInformation.ActiveProcessLimit = processes;
     info.JobMemoryLimit = memory;
     // SAFETY: FFI boundary; `info` is valid for its size.
     let ok = unsafe {

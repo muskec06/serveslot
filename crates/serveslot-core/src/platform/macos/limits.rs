@@ -6,6 +6,12 @@
 //! plugin's process group once it is over `memory_mb`; the exit is
 //! reported as [`OutOfMemory`](crate::supervisor::Exit::OutOfMemory).
 //!
+//! Processes (faz-8/05b): macOS has no per-group process limit (its
+//! `RLIMIT_NPROC` counts every process of the user), so the same tick
+//! counts the plugin's process group and kills it once it holds more than
+//! `limits.processes` ([`DEFAULT_PROCESSES`]) processes; the exit counts
+//! as a crash. A child that leaves the group (`setpgid`) is not counted.
+//!
 //! Limits of this approach: the check runs once per tick (serveslotd:
 //! 50 ms), so a fast allocator can overshoot by what it allocates in that
 //! time; children of the plugin are not counted. CPU is not limited
@@ -18,7 +24,7 @@ use std::sync::Arc;
 
 use rustix::process::Pid;
 
-use crate::manifest::Limits;
+use crate::manifest::{Limits, DEFAULT_PROCESSES};
 
 /// How limits are enforced on this machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +47,8 @@ pub struct Prepared {
     pub cgroup_dir: Option<PathBuf>,
     /// Physical footprint limit in bytes.
     pub memory_limit: Option<u64>,
+    /// Most processes in the plugin's process group (0: not watched).
+    pub processes: u32,
     /// Kills by [`enforce`] so far.
     killed: Arc<AtomicU64>,
 }
@@ -57,6 +65,7 @@ pub fn prepare(mode: &Mode, _name: &str, limits: &Limits) -> Result<Prepared, St
     match mode {
         Mode::Rlimit => Ok(Prepared {
             memory_limit: limits.memory_mb.map(|mb| u64::from(mb) * 1024 * 1024),
+            processes: limits.processes.unwrap_or(DEFAULT_PROCESSES),
             ..Prepared::default()
         }),
         Mode::Cgroup { .. } => Err("cgroups are not available on macOS".into()),
@@ -85,12 +94,35 @@ pub fn footprint(pid: Pid) -> Option<u64> {
     (r == 0).then_some(info.ri_phys_footprint)
 }
 
+/// Processes in process group `pgid`, counted up to `max + 1`.
+#[allow(unsafe_code)]
+pub fn group_size(pgid: Pid, max: u32) -> usize {
+    let mut pids = vec![0 as libc::pid_t; max as usize + 1];
+    let bytes = std::mem::size_of_val(pids.as_slice());
+    // SAFETY: FFI boundary; `pids` is writable for `bytes` bytes and the
+    // kernel writes at most that many.
+    let n = unsafe {
+        libc::proc_listpgrppids(
+            pgid.as_raw_nonzero().get(),
+            pids.as_mut_ptr().cast(),
+            bytes as libc::c_int,
+        )
+    };
+    // proc_listpgrppids returns bytes written.
+    (n.max(0) as usize / std::mem::size_of::<libc::pid_t>()).min(pids.len())
+}
+
 /// Called on every supervisor tick for a running plugin: kills its process
-/// group when it is over its memory limit.
+/// group when it is over its memory or process limit.
 pub fn enforce(g: &crate::platform::Group, p: &Prepared) {
-    let Some(limit) = p.memory_limit else { return };
-    if footprint(g.pgid()).is_some_and(|b| b > limit) {
-        p.killed.fetch_add(1, Ordering::Relaxed);
+    if let Some(limit) = p.memory_limit {
+        if footprint(g.pgid()).is_some_and(|b| b > limit) {
+            p.killed.fetch_add(1, Ordering::Relaxed);
+            g.kill();
+            return;
+        }
+    }
+    if p.processes > 0 && group_size(g.pgid(), p.processes) > p.processes as usize {
         g.kill();
     }
 }
