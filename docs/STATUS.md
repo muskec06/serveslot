@@ -58,7 +58,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Çalıştır: `cargo test -p serveslot-core --test sdks` (10 saldırı + `stall_guard_gives_up_on_a_reader_that_always_stalls`)
 - Ölçüm: joins-frozen ve freeze'de 3 kurban 1500/1500 kayıpsız; freeze saldırganı "held back ... 5 times" ile Failed (x86 konteyner, results/2026-12-11-x86-paylasimli-bellek-duzeltmeleri.json)
 - Karar: D-094
-- Açık/sorun: ödünç dilim düşman yayıncıda değişebilir (S2) → belgelendi, kopya önerisi
+- Açık/sorun: ödünç dilim düşman yayıncıda değişebilir (S2) → belgelendi; CI linux/windows/audit yeşil, macOS 4 denemede runner alamadı (GitHub arm64 kapasitesi) → sonraki push doğrular
 
 ### faz-8/06b-bagimsiz-kod-incelemesi — tamam (a896523)
 - Ne var: 4 bağımsız inceleyici (kontrol/bus, SDK, kurulum/daemon, sandbox) → 29 bulgu (6 yüksek); düzeltilen: wire `recv_plain` (Windows'ta eklentiden tanıtıcı alınmaz, akışta fd sınırı), linux `shared_memory_ro` memfd'yi 0 moduna çeker, package `portable_component` (Windows `C:` kaçışı), install `check_component` (ayrılmış sürüm adları)
