@@ -32,7 +32,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [03a-paylasimli-bellek-saldirilari](steps/faz-8/03a-paylasimli-bellek-saldirilari.md) | tamam | (ba0579b) |
 | [03b-paylasimli-bellek-duzeltmeler](steps/faz-8/03b-paylasimli-bellek-duzeltmeler.md) | tamam | (0af6637) |
 | [03c-halka-fuzz](steps/faz-8/03c-halka-fuzz.md) | tamam | (949c138) |
-| [03d-okuyucu-imlec-sayfalari](steps/faz-8/03d-okuyucu-imlec-sayfalari.md) | tamam | (HASH) |
+| [03d-okuyucu-imlec-sayfalari](steps/faz-8/03d-okuyucu-imlec-sayfalari.md) | tamam | (b111eff) |
 | [04-unsafe-denetimi](steps/faz-8/04-unsafe-denetimi.md) | bekliyor | |
 | [05-macos-windows-saldirgan](steps/faz-8/05-macos-windows-saldirgan.md) | bekliyor | |
 | [06-paket-saldirilari-inceleme](steps/faz-8/06-paket-saldirilari-inceleme.md) | bekliyor | |
@@ -47,7 +47,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-8/03d-okuyucu-imlec-sayfalari — tamam (HASH)
+### faz-8/03d-okuyucu-imlec-sayfalari — tamam (b111eff)
 - Ne var: düzen 2 / protokol 5: layout.rs `CURSOR_PAGE_LEN`, `MAX_CURSORS`=64, wire `MAX_FDS`=68; sdk `TopicFds` + `Publisher::open`/`Subscriber::open`, `cursor_value`; bus.rs `Topic::cursor_page`/`cursor_pages_ro`; control.rs sayfaları Granted ile yollar (v3–4 kayıplı okur); C (`cursors[]`, `ncursors`) ve Python (`_pages`) SDK; gömülü host ve bench
 - Sonraki adımın kullanacağı: unsafe noktaları değişmedi; yeni eşleme yalnız `Mapping::new` üzerinden
 - Çalıştır: `cargo test -p serveslot-core --test sdks hostile_plugin_on_shared_memory`
