@@ -108,8 +108,9 @@ pub fn group_size(pgid: Pid, max: u32) -> usize {
             bytes as libc::c_int,
         )
     };
-    // proc_listpgrppids returns bytes written.
-    (n.max(0) as usize / std::mem::size_of::<libc::pid_t>()).min(pids.len())
+    // libproc's proc_listpgrppids returns a count of pids (it divides the
+    // kernel's byte count itself).
+    (n.max(0) as usize).min(pids.len())
 }
 
 /// Called on every supervisor tick for a running plugin: kills its process
@@ -124,5 +125,28 @@ pub fn enforce(g: &crate::platform::Group, p: &Prepared) {
     }
     if p.processes > 0 && group_size(g.pgid(), p.processes) > p.processes as usize {
         g.kill();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::process::CommandExt;
+    use std::process::Command;
+    use std::time::Duration;
+
+    #[test]
+    fn group_size_counts_a_process_group() {
+        let mut sh = Command::new("/bin/sh")
+            .args(["-c", "sleep 30 & sleep 30 & wait"])
+            .process_group(0)
+            .spawn()
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        let pgid = rustix::process::Pid::from_raw(sh.id() as i32).unwrap();
+        let n = super::group_size(pgid, 100);
+        let capped = super::group_size(pgid, 1);
+        let _ = rustix::process::kill_process_group(pgid, rustix::process::Signal::KILL);
+        let _ = sh.wait();
+        assert_eq!((n, capped), (3, 2), "sh and two sleeps; capped at max + 1");
     }
 }

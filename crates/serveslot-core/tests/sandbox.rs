@@ -333,10 +333,17 @@ fn hostile_plugin_is_contained() {
     let victim = vsup.status().remove(0);
     vsup.shutdown();
     let _ = fs::remove_dir_all(&d);
+    // Known limits (SECURITY.md): Seatbelt does not hide another
+    // process's task info (memory size, CPU times) from a plugin.
+    let known: &[&str] = if cfg!(target_os = "macos") {
+        &["inspect_victim=ok", "inspect_host=ok"]
+    } else {
+        &[]
+    };
     let mut allowed: Vec<&str> = l
         .split_whitespace()
         .skip(1)
-        .filter(|kv| kv.ends_with("=ok"))
+        .filter(|kv| kv.ends_with("=ok") && !known.contains(kv))
         .collect();
     allowed.sort_unstable();
     assert!(allowed.is_empty(), "not refused: {allowed:?} in {l}");
