@@ -115,15 +115,25 @@ struct TopicFds {
     ring_ro: OwnedFd,
     signal: OwnedFd,
     info: TopicInfo,
+    /// Lossless: read-only views of every cursor page (for a publisher).
+    pages_ro: Vec<OwnedFd>,
+    /// Lossless: the application's own cursor page (writable).
+    app_page: Option<OwnedFd>,
     /// Windows: the topic's wake-up events.
     #[cfg(windows)]
     events: [OwnedFd; 2],
 }
 
 impl TopicFds {
-    #[cfg(windows)]
-    fn events(&self) -> io::Result<serveslot_sdk::Events> {
-        Ok([self.events[0].try_clone()?, self.events[1].try_clone()?])
+    /// SDK handles over `ring` with the given cursor pages.
+    fn sdk(&self, ring: &OwnedFd, cursors: Vec<OwnedFd>) -> io::Result<serveslot_sdk::TopicFds> {
+        let mut fds = serveslot_sdk::TopicFds::new(ring.try_clone()?, self.signal.try_clone()?);
+        fds.cursors = cursors;
+        #[cfg(windows)]
+        {
+            fds.events = Some([self.events[0].try_clone()?, self.events[1].try_clone()?]);
+        }
+        Ok(fds)
     }
 }
 
@@ -175,6 +185,17 @@ impl Topics {
                                 t.event_fds()[0].try_clone_to_owned()?,
                                 t.event_fds()[1].try_clone_to_owned()?,
                             ],
+                            pages_ro: t
+                                .cursor_pages_ro()
+                                .into_iter()
+                                .map(|p| p.try_clone_to_owned())
+                                .collect::<io::Result<_>>()?,
+                            app_page: t
+                                .cursors
+                                .get(APP_CURSOR)
+                                .and_then(|&c| t.cursor_page(c))
+                                .map(|p| p.try_clone_to_owned())
+                                .transpose()?,
                             info: TopicInfo {
                                 record_size: t.record_size,
                                 capacity: t.capacity,
@@ -421,15 +442,12 @@ impl Host {
                     format!("{topic} already has a publisher"),
                 ));
             }
-            #[cfg(windows)]
-            return Publisher::from_handles(
-                t.ring.try_clone()?,
-                t.signal.try_clone()?,
-                t.events()?,
-                t.info,
-            );
-            #[cfg(unix)]
-            Publisher::from_fds(t.ring.try_clone()?, t.signal.try_clone()?, t.info)
+            let pages = t
+                .pages_ro
+                .iter()
+                .map(OwnedFd::try_clone)
+                .collect::<io::Result<_>>()?;
+            Publisher::open(t.sdk(&t.ring, pages)?, t.info)
         })
     }
 
@@ -439,23 +457,21 @@ impl Host {
     /// one is refused until the first is dropped.
     pub fn subscriber(&self, topic: &str) -> io::Result<Subscriber> {
         self.topic(topic, |t, _| {
-            if let (true, Some(c)) = (t.info.lossless, t.info.cursor) {
-                if serveslot_sdk::cursor_in_use(&t.signal, t.info.signal_len, c)? {
+            let mut page = None;
+            if let (true, Some(p)) = (t.info.lossless, &t.app_page) {
+                page = Some(p.try_clone()?);
+                if serveslot_sdk::cursor_in_use(p)? {
                     return Err(io::Error::new(
                         io::ErrorKind::AlreadyExists,
                         format!("{topic} is lossless and already has an application reader"),
                     ));
                 }
             }
-            #[cfg(windows)]
-            return Subscriber::from_handles(
-                t.ring_ro.try_clone()?,
-                t.signal.try_clone()?,
-                t.events()?,
-                t.info,
-            );
-            #[cfg(unix)]
-            Subscriber::from_fds(t.ring_ro.try_clone()?, t.signal.try_clone()?, t.info)
+            let mut info = t.info;
+            if page.is_none() {
+                info.cursor = None;
+            }
+            Subscriber::open(t.sdk(&t.ring_ro, page.into_iter().collect())?, info)
         })
     }
 

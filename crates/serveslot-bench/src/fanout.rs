@@ -82,20 +82,42 @@ fn ring_setup(size: usize) -> std::io::Result<Vec<OwnedFd>> {
 }
 
 /// The lossless topic's handles for `k` subscribers: ring, signal page
-/// (Windows: and the notify and release events).
+/// (Windows: and the notify and release events), then one cursor page per
+/// subscriber.
 fn lossless_setup(size: usize, k: usize) -> std::io::Result<Vec<OwnedFd>> {
     let info = paths::lossless_info(size);
     let sig = paths::memfd("signal", info.signal_len)?;
-    Mapping::new(&sig, info.signal_len as usize, true)?
-        .u32_at(layout::SIGNAL_OFF_NCURSORS)
-        .store(k as u32, Ordering::SeqCst);
-    #[allow(unused_mut)]
     let mut v = vec![paths::memfd("ring", info.ring_len)?, sig];
     #[cfg(windows)]
     for _ in 0..2 {
         v.push(serveslot_proto::platform::event()?);
     }
+    for _ in 0..k {
+        v.push(paths::memfd("cursor", layout::CURSOR_PAGE_LEN as u64)?);
+    }
     Ok(v)
+}
+
+/// Topic handles from what remains after ring and signal page: a
+/// lossless topic's cursor pages (a publisher takes all, a subscriber with
+/// a cursor its own).
+fn topic_fds(
+    ring: OwnedFd,
+    sig: OwnedFd,
+    rest: impl Iterator<Item = OwnedFd>,
+    info: &TopicInfo,
+    publisher: bool,
+) -> serveslot_sdk::TopicFds {
+    let mut fds = serveslot_sdk::TopicFds::new(ring, sig);
+    if info.lossless {
+        let pages: Vec<OwnedFd> = rest.collect();
+        fds.cursors = match (publisher, info.cursor) {
+            (true, _) => pages,
+            (false, Some(i)) => pages.into_iter().skip(i as usize).take(1).collect(),
+            (false, None) => Vec::new(),
+        };
+    }
+    fds
 }
 
 fn clones(fds: &[OwnedFd]) -> Result<Vec<OwnedFd>, String> {
@@ -120,12 +142,14 @@ fn publisher(fds: Vec<OwnedFd>, info: TopicInfo) -> Result<(Publisher, Option<Ma
         if let Some(c) = &ctl {
             serveslot_proto::platform::register_waker(word(c, ACKGEN), it.next().unwrap());
         }
-        let p = Publisher::from_handles(ring, sig, ev, info).map_err(err)?;
+        let mut fds = topic_fds(ring, sig, it, &info, true);
+        fds.events = Some(ev);
+        let p = Publisher::open(fds, info).map_err(err)?;
         Ok((p, ctl))
     }
     #[cfg(unix)]
     {
-        let p = Publisher::from_fds(ring, sig, info).map_err(err)?;
+        let p = Publisher::open(topic_fds(ring, sig, it, &info, true), info).map_err(err)?;
         Ok((p, ctl))
     }
 }
@@ -146,12 +170,14 @@ fn subscriber(fds: Vec<OwnedFd>, info: TopicInfo) -> Result<(Subscriber, Option<
         if let Some(c) = &ctl {
             serveslot_proto::platform::register_waker(word(c, ACKGEN), it.next().unwrap());
         }
-        let s = Subscriber::from_handles(ring, sig, ev, info).map_err(err)?;
+        let mut fds = topic_fds(ring, sig, it, &info, false);
+        fds.events = Some(ev);
+        let s = Subscriber::open(fds, info).map_err(err)?;
         Ok((s, ctl))
     }
     #[cfg(unix)]
     {
-        let s = Subscriber::from_fds(ring, sig, info).map_err(err)?;
+        let s = Subscriber::open(topic_fds(ring, sig, it, &info, false), info).map_err(err)?;
         Ok((s, ctl))
     }
 }

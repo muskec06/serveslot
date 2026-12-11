@@ -59,6 +59,7 @@ impl TopicInfo {
             || self.ring_len < needed
             || self.signal_len < signal as u64
             || self.cursor.is_some_and(|c| c as usize >= MAX_CURSORS)
+            || self.cursor.is_some() && !self.lossless
         {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
@@ -74,10 +75,38 @@ impl TopicInfo {
 #[cfg(windows)]
 pub type Events = [OwnedFd; 2];
 
+/// The handles of a topic as the runtime grants them.
+pub struct TopicFds {
+    pub ring: OwnedFd,
+    pub signal: OwnedFd,
+    /// Lossless topics: a publisher gets a read-only view of every
+    /// subscriber's cursor page (in slot order), a subscriber with a cursor
+    /// its own page, writable (D-088). Empty otherwise.
+    pub cursors: Vec<OwnedFd>,
+    /// Windows: the topic's wake-up events; without them waits poll.
+    #[cfg(windows)]
+    pub events: Option<Events>,
+}
+
+impl TopicFds {
+    /// Ring and signal page only (lossy topics, or no cursors).
+    pub fn new(ring: OwnedFd, signal: OwnedFd) -> Self {
+        Self {
+            ring,
+            signal,
+            cursors: Vec::new(),
+            #[cfg(windows)]
+            events: None,
+        }
+    }
+}
+
 struct Shared {
     info: TopicInfo,
     ring: Mapping,
     signal: Mapping,
+    /// Mapped cursor pages (see [`TopicFds::cursors`]).
+    cursors: Vec<Mapping>,
     /// Windows: events registered for this mapping's words.
     #[cfg(windows)]
     events: bool,
@@ -95,17 +124,39 @@ impl Drop for Shared {
 }
 
 impl Shared {
-    fn new(ring: OwnedFd, signal: OwnedFd, info: TopicInfo, writable: bool) -> io::Result<Self> {
+    /// Maps a grant. `publisher`: the ring writable, cursor pages
+    /// read-only; a subscriber the other way round (its own page only).
+    fn new(fds: TopicFds, info: TopicInfo, publisher: bool) -> io::Result<Self> {
         info.check()?;
-        let ring = Mapping::new(&ring, info.ring_len as usize, writable)?;
-        let signal = Mapping::new(&signal, info.signal_len as usize, true)?;
-        Ok(Self {
+        let bad = |why: &str| io::Error::new(io::ErrorKind::InvalidData, why.to_string());
+        if fds.cursors.len() > MAX_CURSORS {
+            return Err(bad("too many cursor pages"));
+        }
+        if !publisher && info.cursor.is_some() && fds.cursors.len() != 1 {
+            return Err(bad("a lossless subscriber needs its cursor page"));
+        }
+        let ring = Mapping::new(&fds.ring, info.ring_len as usize, publisher)?;
+        let signal = Mapping::new(&fds.signal, info.signal_len as usize, true)?;
+        let own = !publisher && info.cursor.is_some();
+        let cursors = fds
+            .cursors
+            .iter()
+            .map(|fd| Mapping::new(fd, CURSOR_PAGE_LEN, own))
+            .collect::<io::Result<Vec<_>>>()?;
+        let shared = Self {
             info,
             ring,
             signal,
+            cursors,
             #[cfg(windows)]
             events: false,
-        })
+        };
+        #[cfg(windows)]
+        let shared = match fds.events {
+            Some(ev) => shared.with_events(ev),
+            None => shared,
+        };
+        Ok(shared)
     }
 
     #[cfg(windows)]
@@ -142,7 +193,7 @@ impl Shared {
     }
 
     fn cursor(&self, i: usize) -> &AtomicU64 {
-        self.signal.u64_at(cursor_offset(i))
+        self.cursors[i].u64_at(CURSOR_OFF)
     }
 
     fn slot(&self, seq: u64) -> usize {
@@ -159,30 +210,35 @@ fn wake_publisher(signal: &Mapping) {
     }
 }
 
-/// Frees cursor slot `index` of a lossless topic (the runtime calls this
-/// when the subscriber's plugin exits, so a dead subscriber cannot stall
-/// the publisher) and wakes the publisher.
-pub fn release_cursor(signal: impl AsFd, signal_len: u64, index: u32) -> io::Result<()> {
-    if index as usize >= MAX_CURSORS || signal_len < SIGNAL_LEN_LOSSLESS as u64 {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "bad cursor"));
+/// Frees a lossless subscriber's cursor page (the runtime calls this when
+/// the subscriber's plugin exits, so a dead subscriber cannot stall the
+/// publisher) and wakes the publisher.
+pub fn release_cursor(signal: impl AsFd, signal_len: u64, page: impl AsFd) -> io::Result<()> {
+    if signal_len < SIGNAL_LEN_LOSSLESS as u64 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "bad signal page",
+        ));
     }
-    let m = Mapping::new(signal, signal_len as usize, true)?;
-    m.u64_at(cursor_offset(index as usize))
+    Mapping::new(page, CURSOR_PAGE_LEN, true)?
+        .u64_at(CURSOR_OFF)
         .store(0, Ordering::SeqCst);
+    let m = Mapping::new(signal, signal_len as usize, true)?;
     m.u32_at(SIGNAL_OFF_RELEASE).fetch_add(1, Ordering::SeqCst);
     platform::wake_all(m.u32_at(SIGNAL_OFF_RELEASE));
     Ok(())
 }
 
-/// Whether cursor slot `index` of a lossless topic is held by a reader.
-pub fn cursor_in_use(signal: impl AsFd, signal_len: u64, index: u32) -> io::Result<bool> {
-    if index as usize >= MAX_CURSORS || signal_len < SIGNAL_LEN_LOSSLESS as u64 {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "bad cursor"));
-    }
-    let m = Mapping::new(signal, signal_len as usize, false)?;
-    Ok(m.u64_at(cursor_offset(index as usize))
-        .load(Ordering::SeqCst)
-        != 0)
+/// A cursor page's value: next sequence number to read + 1, 0 if free.
+pub fn cursor_value(page: impl AsFd) -> io::Result<u64> {
+    Ok(Mapping::new(page, CURSOR_PAGE_LEN, false)?
+        .u64_at(CURSOR_OFF)
+        .load(Ordering::SeqCst))
+}
+
+/// Whether a cursor page is held by a reader.
+pub fn cursor_in_use(page: impl AsFd) -> io::Result<bool> {
+    Ok(cursor_value(page)? != 0)
 }
 
 /// Writing end of a topic.
@@ -195,9 +251,15 @@ pub struct Publisher {
 }
 
 impl Publisher {
-    /// Maps a topic from the fds the runtime granted.
+    /// Maps a topic from the handles the runtime granted.
+    pub fn open(fds: TopicFds, info: TopicInfo) -> io::Result<Self> {
+        Ok(Self::from_shared(Shared::new(fds, info, true)?))
+    }
+
+    /// [`open`](Self::open) with a ring and signal page only (a lossy
+    /// topic, or a lossless one nobody reads with a cursor).
     pub fn from_fds(ring: OwnedFd, signal: OwnedFd, info: TopicInfo) -> io::Result<Self> {
-        Ok(Self::from_shared(Shared::new(ring, signal, info, true)?))
+        Self::open(TopicFds::new(ring, signal), info)
     }
 
     /// Windows: [`from_fds`](Self::from_fds) with the topic's wake-up
@@ -209,9 +271,9 @@ impl Publisher {
         events: Events,
         info: TopicInfo,
     ) -> io::Result<Self> {
-        Ok(Self::from_shared(
-            Shared::new(ring, signal, info, true)?.with_events(events),
-        ))
+        let mut fds = TopicFds::new(ring, signal);
+        fds.events = Some(events);
+        Self::open(fds, info)
     }
 
     fn from_shared(s: Shared) -> Self {
@@ -247,10 +309,8 @@ impl Publisher {
     /// Lowest `next` of all active subscribers plus capacity.
     fn scan(&self) -> u64 {
         let s = &self.s;
-        let n = (s.signal.u32_at(SIGNAL_OFF_NCURSORS).load(Ordering::Relaxed) as usize)
-            .min(MAX_CURSORS);
         let mut min = u64::MAX;
-        for i in 0..n {
+        for i in 0..s.cursors.len() {
             let c = s.cursor(i).load(Ordering::SeqCst);
             if c != 0 {
                 min = min.min(c - 1);
@@ -368,7 +428,7 @@ impl Subscriber {
         if !self.s.info.lossless {
             return Vec::new();
         }
-        (0..MAX_CURSORS)
+        (0..self.s.cursors.len())
             .filter_map(|i| {
                 let c = self.s.cursor(i).load(Ordering::Acquire);
                 (c != 0).then(|| (i as u32, c - 1))
@@ -376,10 +436,18 @@ impl Subscriber {
             .collect()
     }
 
-    /// With a cursor on a lossless topic, the publisher waits for this
-    /// subscriber from now on.
+    /// Maps a topic from the handles the runtime granted. With a cursor
+    /// (`info.cursor`, its page in `fds.cursors`) on a lossless topic, the
+    /// publisher waits for this subscriber from now on. Without one, any
+    /// pages given are read-only views (diagnostics: [`cursors`](Self::cursors)).
+    pub fn open(fds: TopicFds, info: TopicInfo) -> io::Result<Self> {
+        Ok(Self::from_shared(Shared::new(fds, info, false)?))
+    }
+
+    /// [`open`](Self::open) with a ring and signal page only: reads without
+    /// a cursor.
     pub fn from_fds(ring: OwnedFd, signal: OwnedFd, info: TopicInfo) -> io::Result<Self> {
-        Ok(Self::from_shared(Shared::new(ring, signal, info, false)?))
+        Self::open(TopicFds::new(ring, signal), info)
     }
 
     /// Windows: [`from_fds`](Self::from_fds) with the topic's wake-up
@@ -391,14 +459,15 @@ impl Subscriber {
         events: Events,
         info: TopicInfo,
     ) -> io::Result<Self> {
-        Ok(Self::from_shared(
-            Shared::new(ring, signal, info, false)?.with_events(events),
-        ))
+        let mut fds = TopicFds::new(ring, signal);
+        fds.events = Some(events);
+        Self::open(fds, info)
     }
 
     fn from_shared(s: Shared) -> Self {
         let info = s.info;
-        let cursor = info.cursor.filter(|_| info.lossless).map(|c| c as usize);
+        // Its own page is the only one a subscriber with a cursor maps.
+        let cursor = info.cursor.filter(|_| info.lossless).map(|_| 0);
         let mut next = s.write_seq().load(Ordering::SeqCst);
         if let Some(c) = cursor {
             // Hold back the publisher at a lower bound first, announce the
@@ -817,31 +886,46 @@ pub(crate) mod tests {
         }
     }
 
-    /// A lossless topic with `subs` subscribers (cursor slots 0..subs).
-    fn lossless(cap: u32, subs: usize) -> (Publisher, Vec<Subscriber>, OwnedFd) {
+    /// A lossless topic with `subs` subscribers (cursor slots 0..subs),
+    /// each with its own cursor page; also returns the signal page and the
+    /// pages (the runtime's handles).
+    fn lossless(cap: u32, subs: usize) -> (Publisher, Vec<Subscriber>, OwnedFd, Vec<OwnedFd>) {
         let (ring, sig, mut info) = topic(16, cap);
         info.lossless = true;
-        Mapping::new(&sig, info.signal_len as usize, true)
-            .unwrap()
-            .u32_at(SIGNAL_OFF_NCURSORS)
-            .store(subs as u32, Ordering::SeqCst);
+        let pages: Vec<OwnedFd> = (0..subs)
+            .map(|_| platform::shared_memory("c", CURSOR_PAGE_LEN as u64, false).unwrap())
+            .collect();
         let subs = (0..subs)
             .map(|i| {
                 let info = TopicInfo {
                     cursor: Some(i as u32),
                     ..info
                 };
-                Subscriber::from_fds(ring.try_clone().unwrap(), sig.try_clone().unwrap(), info)
-                    .unwrap()
+                let mut fds = TopicFds::new(ring.try_clone().unwrap(), sig.try_clone().unwrap());
+                fds.cursors.push(pages[i].try_clone().unwrap());
+                Subscriber::open(fds, info).unwrap()
             })
             .collect();
         let keep = sig.try_clone().unwrap();
-        (Publisher::from_fds(ring, sig, info).unwrap(), subs, keep)
+        let mut fds = TopicFds::new(ring, sig);
+        fds.cursors = pages.iter().map(|p| p.try_clone().unwrap()).collect();
+        (Publisher::open(fds, info).unwrap(), subs, keep, pages)
+    }
+
+    /// A subscriber writes only its own cursor page: forging the page of
+    /// another reader is impossible (it has no handle to it), and writing
+    /// its own just holds back the publisher (D-088).
+    #[test]
+    fn a_subscriber_maps_only_its_own_cursor() {
+        let (_p, subs, _sig, _pages) = lossless(4, 3);
+        for s in &subs {
+            assert_eq!(s.s.cursors.len(), 1);
+        }
     }
 
     #[test]
     fn lossless_publisher_waits_for_the_slowest_subscriber() {
-        let (mut p, mut subs, _sig) = lossless(4, 2);
+        let (mut p, mut subs, _sig, _pages) = lossless(4, 2);
         p.set_send_timeout(Some(Duration::from_millis(20)));
         for i in 0u64..4 {
             p.send(&i.to_le_bytes()).unwrap();
@@ -864,7 +948,7 @@ pub(crate) mod tests {
 
     #[test]
     fn lossless_read_in_place_sees_every_record_across_threads() {
-        let (mut p, subs, _sig) = lossless(8, 3);
+        let (mut p, subs, _sig, _pages) = lossless(8, 3);
         let handles: Vec<_> = subs
             .into_iter()
             .map(|mut s| {
@@ -895,18 +979,18 @@ pub(crate) mod tests {
 
     #[test]
     fn released_cursor_unblocks_the_publisher() {
-        let (mut p, mut subs, sig) = lossless(4, 2);
+        let (mut p, mut subs, sig, pages) = lossless(4, 2);
         p.set_send_timeout(Some(Duration::from_millis(20)));
         for i in 0u64..4 {
             p.send(&i.to_le_bytes()).unwrap();
         }
         while subs[0].try_recv(&mut [0u8; 16]).is_some() {}
         // The runtime frees the slot of a dead subscriber...
-        release_cursor(&sig, SIGNAL_LEN_LOSSLESS as u64, 1).unwrap();
+        release_cursor(&sig, SIGNAL_LEN_LOSSLESS as u64, &pages[1]).unwrap();
         std::mem::forget(subs.pop());
         p.send(b"x").unwrap();
         // ... and a dropped one frees its own.
-        let (mut p, mut subs, _sig) = lossless(4, 1);
+        let (mut p, mut subs, _sig, _pages) = lossless(4, 1);
         p.set_send_timeout(Some(Duration::from_millis(20)));
         for _ in 0..4 {
             p.send(b"y").unwrap();

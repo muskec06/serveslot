@@ -14,10 +14,12 @@ pub mod os;
 pub mod platform;
 pub mod wire;
 
-/// Protocol version spoken over the plugin control socket. Version 4 adds
-/// flow control to `Granted`; the runtime still serves version 3 plugins
-/// (lossy, as before).
-pub const PROTOCOL_VERSION: u32 = 4;
+/// Protocol version spoken over the plugin control socket. Version 4 added
+/// flow control to `Granted`; version 5 moves each lossless cursor to a
+/// page of its own, sent with the grant (D-088). The runtime still serves
+/// versions 3 and 4, without flow control (they read lossless topics as
+/// lossy ones).
+pub const PROTOCOL_VERSION: u32 = 5;
 
 /// Oldest protocol version the runtime still serves.
 pub const PROTOCOL_VERSION_MIN: u32 = 3;

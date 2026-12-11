@@ -25,8 +25,9 @@ use rustix::net::{
 use crate::msg::{Msg, MAX_FRAME};
 use crate::os::{AsFd, BorrowedFd, OwnedFd};
 
-/// Most fds carried by one message.
-pub const MAX_FDS: usize = 4;
+/// Most fds carried by one message: ring, signal page, two Windows events
+/// and the cursor pages of a lossless topic.
+pub const MAX_FDS: usize = 4 + crate::layout::MAX_CURSORS;
 
 /// Creates a connected control socket pair (both ends close-on-exec).
 pub fn pair() -> io::Result<(OwnedFd, OwnedFd)> {

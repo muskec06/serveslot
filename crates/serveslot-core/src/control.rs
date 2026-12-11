@@ -1,7 +1,7 @@
 //! Per-plugin control channel: handshake, then topic grants limited to what
 //! the plugin's manifest declares.
 
-use serveslot_proto::os::{AsFd, OwnedFd};
+use serveslot_proto::os::{AsFd, BorrowedFd, OwnedFd};
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -171,19 +171,32 @@ fn serve_on(sock: &OwnedFd, grants: Grants, bus: Arc<Bus>, devices: Vec<Opened>)
             Kind::Publish => t.ring_fd(),
             Kind::Subscribe => t.ring_ro_fd(),
         };
-        let flow = (peer >= 4).then(|| {
+        // Protocol 5: flow control, with the cursors in pages of their own
+        // (D-088). Older plugins read lossless topics as lossy ones: they
+        // would look for cursors in the signal page, where none are now.
+        let mut pages: Vec<BorrowedFd<'_>> = Vec::new();
+        let flow = (peer >= 5).then(|| {
             let mut cursor = Flow::NO_CURSOR;
             if kind == Kind::Subscribe && !cursors_held.contains(&topic) {
                 if let Some(&c) = t.cursors.get(&grants.name) {
                     cursor = c;
                     cursors_held.push(topic.clone());
+                    pages.extend(t.cursor_page(c));
                 }
+            }
+            if kind == Kind::Publish && t.lossless {
+                pages = t.cursor_pages_ro();
             }
             Flow {
                 lossless: t.lossless,
                 cursor,
             }
         });
+        #[cfg(unix)]
+        let mut fds = vec![ring, t.signal_fd()];
+        #[cfg(windows)]
+        let mut fds = vec![ring, t.signal_fd(), t.event_fds()[0], t.event_fds()[1]];
+        fds.extend(pages);
         wire::send(
             sock,
             &Msg::Granted {
@@ -195,10 +208,7 @@ fn serve_on(sock: &OwnedFd, grants: Grants, bus: Arc<Bus>, devices: Vec<Opened>)
                 signal_len: t.signal_len,
                 flow,
             },
-            #[cfg(unix)]
-            &[ring, t.signal_fd()],
-            #[cfg(windows)]
-            &[ring, t.signal_fd(), t.event_fds()[0], t.event_fds()[1]],
+            &fds,
         )?;
     }
     Ok(())
@@ -341,6 +351,58 @@ mod tests {
         for i in 5u8..20 {
             p.send(&[i]).unwrap();
         }
+    }
+
+    /// Protocol 5: the publisher gets every cursor page read-only, a
+    /// subscriber only its own; protocol 4 gets none and no flow (D-088).
+    #[test]
+    fn cursor_pages_go_only_to_their_reader_and_the_publisher() {
+        let texts = [
+            "name='a'\nversion='1'\nexec='x'\npublish=[{topic='v',record_size=16,lossless=true}]\n",
+            "name='b'\nversion='1'\nexec='x'\nsubscribe=[{topic='v',record_size=16}]\n",
+            "name='c'\nversion='1'\nexec='x'\nsubscribe=[{topic='v',record_size=16}]\n",
+        ];
+        let ms: Vec<Manifest> = texts
+            .iter()
+            .map(|t| parse(Path::new("x/slot.toml"), t).unwrap())
+            .collect();
+        let loaded: Vec<_> = ms
+            .iter()
+            .map(|m| crate::manifest::Loaded {
+                file: "x".into(),
+                manifest: m.clone(),
+            })
+            .collect();
+        let bus = Arc::new(Bus::from_manifests(&loaded).unwrap());
+        let base = if cfg!(windows) { 4 } else { 2 };
+        let open = |m: &Manifest, version: u32, kind: Kind| {
+            let (rt, plugin) = wire::pair().unwrap();
+            let (g, b) = (Grants::from_manifest(m), bus.clone());
+            std::thread::spawn(move || serve(rt, g, b, vec![]));
+            wire::send(&plugin, &Msg::Hello { version }, &[]).unwrap();
+            wire::recv(&plugin).unwrap().unwrap();
+            let open = Msg::Open {
+                kind,
+                topic: "v".into(),
+            };
+            wire::send(&plugin, &open, &[]).unwrap();
+            let (m, fds) = wire::recv(&plugin).unwrap().unwrap();
+            (m, fds, plugin)
+        };
+        let (m, fds, _p) = open(&ms[0], 5, Kind::Publish);
+        assert!(matches!(m, Msg::Granted { flow: Some(_), .. }), "{m:?}");
+        assert_eq!(fds.len(), base + 2, "one page per subscriber");
+        // The publisher's views are read-only.
+        #[cfg(target_os = "linux")]
+        for page in &fds[base..] {
+            assert!(serveslot_sdk::map::Mapping::new(page, 64, true).is_err());
+        }
+        let (_, fds, _b) = open(&ms[1], 5, Kind::Subscribe);
+        assert_eq!(fds.len(), base + 1, "its own page only");
+        assert!(serveslot_sdk::map::Mapping::new(&fds[base], 64, true).is_ok());
+        let (m, fds, _c) = open(&ms[2], 4, Kind::Subscribe);
+        assert!(matches!(m, Msg::Granted { flow: None, .. }), "{m:?}");
+        assert_eq!(fds.len(), base, "protocol 4: no pages, reads lossy");
     }
 
     #[test]

@@ -321,10 +321,8 @@ pub fn setup(path: Path, size: usize) -> io::Result<Setup> {
         Path::RingLossless => {
             let info = lossless_info(size);
             let sig = memfd("signal", info.signal_len)?;
-            Mapping::new(&sig, info.signal_len as usize, true)?
-                .u32_at(layout::SIGNAL_OFF_NCURSORS)
-                .store(1, Ordering::SeqCst);
-            let mine = vec![memfd("ring", info.ring_len)?, sig, event()?, event()?];
+            let page = memfd("cursor", layout::CURSOR_PAGE_LEN as u64)?;
+            let mine = vec![memfd("ring", info.ring_len)?, sig, event()?, event()?, page];
             let child = mine
                 .iter()
                 .map(|h| h.try_clone())
@@ -386,12 +384,10 @@ pub fn setup(path: Path, size: usize) -> io::Result<Setup> {
             let info = lossless_info(size);
             let ring = memfd("ring", info.ring_len)?;
             let sig = memfd("signal", info.signal_len)?;
-            // Through a mapping: macOS shared memory has no pwrite.
-            serveslot_sdk::map::Mapping::new(&sig, info.signal_len as usize, true)?
-                .u32_at(layout::SIGNAL_OFF_NCURSORS)
-                .store(1, std::sync::atomic::Ordering::SeqCst);
-            let child = vec![ring.try_clone()?, sig.try_clone()?];
-            (vec![ring, sig], child)
+            // One subscriber: the consumer, with its cursor page.
+            let page = memfd("cursor", layout::CURSOR_PAGE_LEN as u64)?;
+            let child = vec![ring.try_clone()?, sig.try_clone()?, page.try_clone()?];
+            (vec![ring, sig, page], child)
         }
         Path::ShmInplace => {
             let cap = topic_info(size).capacity as u64;
@@ -512,7 +508,10 @@ impl Producer {
                 let mut it = fds.into_iter();
                 let (ring, sig) = (it.next().unwrap(), it.next().unwrap());
                 let ev = [it.next().unwrap(), it.next().unwrap()];
-                let mut p = Publisher::from_handles(ring, sig, ev, lossless_info(size))?;
+                let mut fds = serveslot_sdk::TopicFds::new(ring, sig);
+                fds.events = Some(ev);
+                fds.cursors = it.collect();
+                let mut p = Publisher::open(fds, lossless_info(size))?;
                 p.set_send_timeout(Some(Duration::from_secs(5)));
                 Producer::Lossless(p)
             }
@@ -534,11 +533,9 @@ impl Producer {
             #[cfg(unix)]
             Path::RingLossless => {
                 let mut it = fds.into_iter();
-                let mut p = Publisher::from_fds(
-                    it.next().unwrap(),
-                    it.next().unwrap(),
-                    lossless_info(size),
-                )?;
+                let mut fds = serveslot_sdk::TopicFds::new(it.next().unwrap(), it.next().unwrap());
+                fds.cursors = it.collect();
+                let mut p = Publisher::open(fds, lossless_info(size))?;
                 p.set_send_timeout(Some(Duration::from_secs(5)));
                 Producer::Lossless(p)
             }
@@ -740,7 +737,10 @@ impl Consumer {
                 let mut it = fds.into_iter();
                 let (ring, sig) = (it.next().unwrap(), it.next().unwrap());
                 let ev = [it.next().unwrap(), it.next().unwrap()];
-                Consumer::Lossless(Subscriber::from_handles(ring, sig, ev, info)?)
+                let mut fds = serveslot_sdk::TopicFds::new(ring, sig);
+                fds.events = Some(ev);
+                fds.cursors = it.collect();
+                Consumer::Lossless(Subscriber::open(fds, info)?)
             }
             #[cfg(windows)]
             _ => return Err(io::Error::other("not on Windows")),
@@ -764,11 +764,9 @@ impl Consumer {
                     ..lossless_info(size)
                 };
                 let mut it = fds.into_iter();
-                Consumer::Lossless(Subscriber::from_fds(
-                    it.next().unwrap(),
-                    it.next().unwrap(),
-                    info,
-                )?)
+                let mut fds = serveslot_sdk::TopicFds::new(it.next().unwrap(), it.next().unwrap());
+                fds.cursors = it.collect();
+                Consumer::Lossless(Subscriber::open(fds, info)?)
             }
             #[cfg(unix)]
             Path::ShmInplace => {

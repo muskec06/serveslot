@@ -346,7 +346,9 @@ fn attack(c: &Path, py: &Path, mode: &str, lossless: bool, secs: u64) -> String 
         stop_grace: Duration::from_millis(300),
         cgroup: false,
         run_as: RunAs::Same,
-        lossless_stall: Some(Duration::from_secs(1)),
+        // Longer than a subscriber's longest sleep (4 s): a missed wake-up
+        // must not look like a stall.
+        lossless_stall: Some(Duration::from_secs(5)),
         ..Config::default()
     };
     let (mut sup, _) = Supervisor::new(cfg, plugins).unwrap();
@@ -437,27 +439,27 @@ fn hostile_plugin_on_shared_memory() {
     };
     let only = std::env::var("SERVESLOT_ATTACK_ONLY").ok();
     // (attack, lossless topic, expectation): 2 = every victim reads every
-    // record without a restart, 1 = victims finish without a restart (the
-    // attack forges other readers' cursors, so a lossless topic may drop
-    // records), 0 = known limit, victims may stall (D-085): garbage from
-    // the publisher itself; a reader holding every cursor back.
+    // record without a restart, 1 = victims finish without a restart,
+    // 0 = known limit, victims may stall: garbage from the publisher
+    // itself. Since layout 2 (D-088) a reader writes only its own cursor
+    // page, so the cursor attacks hurt the attacker alone.
     let cases = [
         ("zero-waiters", false, 2),
         ("spam-words", false, 2),
         ("garbage-ring", false, 0),
         ("freeze", true, 2),
-        ("cursors-low", true, 0),
-        ("cursors-free", true, 1),
-        ("cursors-high", true, 1),
+        ("cursors-low", true, 2),
+        ("cursors-free", true, 2),
+        ("cursors-high", true, 2),
         ("zero-waiters", true, 2),
-        ("spam-words", true, 1),
+        ("spam-words", true, 2),
     ];
     let mut lines = Vec::new();
     for (mode, lossless, expect) in cases {
         if only.as_deref().is_some_and(|o| o != mode) {
             continue;
         }
-        let line = attack(&c, &py, mode, lossless, 30);
+        let line = attack(&c, &py, mode, lossless, 60);
         eprintln!("{line}");
         assert!(line.contains("\"hostile_ran\": true"), "{line}");
         if expect >= 1 {

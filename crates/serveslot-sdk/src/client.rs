@@ -8,7 +8,7 @@ use serveslot_proto::{wire, CONTROL_FD_ENV, PROTOCOL_VERSION};
 
 use crate::devices::{DeviceInfo, Gpio, I2c, Serial};
 use crate::map::inherited_fd;
-use crate::ring::{Publisher, Subscriber, TopicInfo};
+use crate::ring::{Publisher, Subscriber, TopicFds, TopicInfo};
 
 /// A plugin's session with the runtime.
 pub struct Client {
@@ -120,38 +120,26 @@ impl Client {
     }
 
     pub fn publisher(&self, topic: &str) -> io::Result<Publisher> {
-        let (ring, signal, info, _events) = self.open(Kind::Publish, topic)?;
-        #[cfg(windows)]
-        return Publisher::from_handles(ring, signal, _events, info);
-        #[cfg(unix)]
-        Publisher::from_fds(ring, signal, info)
+        let (fds, info) = self.open(Kind::Publish, topic)?;
+        Publisher::open(fds, info)
     }
 
     pub fn subscriber(&self, topic: &str) -> io::Result<Subscriber> {
-        let (ring, signal, info, _events) = self.open(Kind::Subscribe, topic)?;
-        #[cfg(windows)]
-        return Subscriber::from_handles(ring, signal, _events, info);
-        #[cfg(unix)]
-        Subscriber::from_fds(ring, signal, info)
+        let (fds, info) = self.open(Kind::Subscribe, topic)?;
+        Subscriber::open(fds, info)
     }
 
-    /// The raw ring and signal page of a topic, for the hostile plugin of
-    /// the attack tests (faz-8/03a): what a plugin can do to memory it was
-    /// granted, without the SDK's rules. Not for plugins.
+    /// The raw handles of a topic, for the hostile plugin of the attack
+    /// tests (faz-8/03a): what a plugin can do to memory it was granted,
+    /// without the SDK's rules. Not for plugins.
     #[doc(hidden)]
-    #[cfg(unix)]
-    pub fn open_raw(
-        &self,
-        publish: bool,
-        topic: &str,
-    ) -> io::Result<(OwnedFd, OwnedFd, TopicInfo)> {
+    pub fn open_raw(&self, publish: bool, topic: &str) -> io::Result<(TopicFds, TopicInfo)> {
         let kind = if publish {
             Kind::Publish
         } else {
             Kind::Subscribe
         };
-        let (ring, signal, info, _) = self.open(kind, topic)?;
-        Ok((ring, signal, info))
+        self.open(kind, topic)
     }
 
     /// A TCP connection to `addr`, which must appear verbatim under
@@ -175,9 +163,9 @@ impl Client {
         }
     }
 
-    /// The topic's ring, signal page and info; on Windows also its two
-    /// wake-up events (the runtime sends them after the signal page).
-    fn open(&self, kind: Kind, topic: &str) -> io::Result<(OwnedFd, OwnedFd, TopicInfo, Events)> {
+    /// The topic's handles and info: ring and signal page, on Windows its
+    /// two wake-up events, then any cursor pages (protocol 5, D-088).
+    fn open(&self, kind: Kind, topic: &str) -> io::Result<(TopicFds, TopicInfo)> {
         wire::send(
             &self.sock,
             &Msg::Open {
@@ -197,13 +185,14 @@ impl Client {
                     ..
                 },
                 fds,
-            ) if fds.len() == GRANTED_HANDLES => {
+            ) if fds.len() >= GRANTED_HANDLES => {
                 let mut fds = fds.into_iter();
-                let (ring, signal) = (fds.next().unwrap(), fds.next().unwrap());
+                let mut topic = TopicFds::new(fds.next().unwrap(), fds.next().unwrap());
                 #[cfg(windows)]
-                let events = [fds.next().unwrap(), fds.next().unwrap()];
-                #[cfg(unix)]
-                let events = ();
+                {
+                    topic.events = Some([fds.next().unwrap(), fds.next().unwrap()]);
+                }
+                topic.cursors = fds.collect();
                 let info = TopicInfo {
                     record_size,
                     capacity,
@@ -212,24 +201,19 @@ impl Client {
                     ..TopicInfo::default()
                 }
                 .with_flow(flow);
-                Ok((ring, signal, info, events))
+                Ok((topic, info))
             }
             (other, _) => Err(unexpected(other)),
         }
     }
 }
 
-/// Handles in a `Granted` reply: ring and signal page, plus the notify and
-/// release events on Windows.
+/// Handles in a `Granted` reply before the cursor pages: ring and signal
+/// page, plus the notify and release events on Windows.
 #[cfg(unix)]
 const GRANTED_HANDLES: usize = 2;
 #[cfg(windows)]
 const GRANTED_HANDLES: usize = 4;
-
-#[cfg(unix)]
-type Events = ();
-#[cfg(windows)]
-type Events = crate::ring::Events;
 
 fn request_reply(sock: &OwnedFd) -> io::Result<(Msg, Vec<OwnedFd>)> {
     wire::recv(sock)?.ok_or_else(|| io::Error::new(io::ErrorKind::UnexpectedEof, "runtime closed"))

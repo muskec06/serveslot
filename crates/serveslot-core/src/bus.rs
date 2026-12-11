@@ -23,6 +23,10 @@ pub struct Topic {
     /// Lossless topics: cursor slot of each subscribing plugin, by name,
     /// fixed at startup.
     pub cursors: BTreeMap<String, u32>,
+    /// One cursor page per cursor slot: (writable, read-only) handles. The
+    /// subscriber of the slot gets the writable one, the publisher every
+    /// read-only one (D-088).
+    pages: Vec<(OwnedFd, OwnedFd)>,
     ring: OwnedFd,
     ring_ro: OwnedFd,
     signal: OwnedFd,
@@ -92,9 +96,14 @@ impl Topic {
         } else {
             BTreeMap::new()
         };
-        serveslot_sdk::map::Mapping::new(&signal, signal_len as usize, true)?
-            .u32_at(SIGNAL_OFF_NCURSORS)
-            .store(cursors.len() as u32, std::sync::atomic::Ordering::SeqCst);
+        let pages = (0..cursors.len())
+            .map(|i| {
+                serveslot_proto::platform::shared_memory_ro(
+                    &format!("{name}.cursor{i}"),
+                    round_to_page(CURSOR_PAGE_LEN),
+                )
+            })
+            .collect::<io::Result<Vec<_>>>()?;
         Ok(Self {
             name: name.into(),
             record_size,
@@ -103,6 +112,7 @@ impl Topic {
             signal_len,
             lossless,
             cursors,
+            pages,
             ring,
             ring_ro,
             signal,
@@ -134,12 +144,26 @@ impl Topic {
         self.signal.as_fd()
     }
 
+    /// The writable cursor page of slot `i` (its subscriber's).
+    pub fn cursor_page(&self, i: u32) -> Option<BorrowedFd<'_>> {
+        self.pages.get(i as usize).map(|p| p.0.as_fd())
+    }
+
+    /// Read-only views of every cursor page, in slot order (the publisher's).
+    pub fn cursor_pages_ro(&self) -> Vec<BorrowedFd<'_>> {
+        self.pages.iter().map(|p| p.1.as_fd()).collect()
+    }
+
     /// Frees the cursor slot of `plugin` (after it exited), so the
     /// publisher does not wait for a subscriber that is gone.
     pub fn release_cursor(&self, plugin: &str) -> io::Result<()> {
         match self.cursors.get(plugin) {
             Some(&i) => {
-                serveslot_sdk::release_cursor(&self.signal, self.signal_len, i)?;
+                serveslot_sdk::release_cursor(
+                    &self.signal,
+                    self.signal_len,
+                    &self.pages[i as usize].0,
+                )?;
                 // Our mapping of the release word has no event registered.
                 #[cfg(windows)]
                 serveslot_proto::platform::set_event(self.events[1].as_fd());
@@ -155,29 +179,20 @@ impl Topic {
     }
 
     /// Lossless: the subscribers whose cursor holds back a full ring (the
-    /// publisher has no room until they read), with their cursor. Slots no
-    /// subscriber owns are cleared on the way: any reader can write them,
-    /// and a forged one would stall the publisher with no one to blame.
+    /// publisher has no room until they read), with their cursor. Each
+    /// cursor sits in a page only its subscriber can write (D-088), so the
+    /// one named is the one holding the topic back.
     pub fn blocking_readers(&self) -> io::Result<Vec<(String, u64)>> {
         use std::sync::atomic::Ordering::SeqCst;
         if !self.has_cursors() {
             return Ok(Vec::new());
         }
         let ring = serveslot_sdk::map::Mapping::new(&self.ring, HEADER_LEN, false)?;
-        let sig = serveslot_sdk::map::Mapping::new(&self.signal, self.signal_len as usize, true)?;
         let written = ring.u64_at(OFF_WRITE_SEQ).load(SeqCst);
-        let owned = self.cursors.len();
-        sig.u32_at(SIGNAL_OFF_NCURSORS).store(owned as u32, SeqCst);
-        for i in owned..MAX_CURSORS {
-            let c = sig.u64_at(cursor_offset(i));
-            if c.load(SeqCst) != 0 {
-                c.store(0, SeqCst);
-            }
-        }
         let mut out = Vec::new();
         for (plugin, &i) in &self.cursors {
             // Cursor = next sequence number to read + 1; 0 = free.
-            let c = sig.u64_at(cursor_offset(i as usize)).load(SeqCst);
+            let c = serveslot_sdk::cursor_value(&self.pages[i as usize].1)?;
             if c != 0 && written >= (c - 1).saturating_add(u64::from(self.capacity)) {
                 out.push((plugin.clone(), c));
             }
@@ -196,23 +211,27 @@ impl Topic {
         }
     }
 
+    /// Every read-only cursor page, cloned (for an in-runtime view).
+    fn cloned_pages_ro(&self) -> io::Result<Vec<OwnedFd>> {
+        self.pages.iter().map(|p| p.1.try_clone()).collect()
+    }
+
     /// A publisher inside the runtime (tests, injected data). The ring has a
     /// single writer: only use it on a topic no plugin publishes.
     pub fn publisher(&self) -> io::Result<serveslot_sdk::Publisher> {
-        serveslot_sdk::Publisher::from_fds(
-            self.ring.try_clone()?,
-            self.signal.try_clone()?,
-            self.info(),
-        )
+        let mut fds =
+            serveslot_sdk::TopicFds::new(self.ring.try_clone()?, self.signal.try_clone()?);
+        fds.cursors = self.cloned_pages_ro()?;
+        serveslot_sdk::Publisher::open(fds, self.info())
     }
 
-    /// A read-only subscriber inside the runtime (diagnostics, tests).
+    /// A read-only subscriber inside the runtime (diagnostics, tests); it
+    /// sees every cursor ([`Subscriber::cursors`](serveslot_sdk::Subscriber::cursors)).
     pub fn subscriber(&self) -> io::Result<serveslot_sdk::Subscriber> {
-        serveslot_sdk::Subscriber::from_fds(
-            self.ring_ro.try_clone()?,
-            self.signal.try_clone()?,
-            self.info(),
-        )
+        let mut fds =
+            serveslot_sdk::TopicFds::new(self.ring_ro.try_clone()?, self.signal.try_clone()?);
+        fds.cursors = self.cloned_pages_ro()?;
+        serveslot_sdk::Subscriber::open(fds, self.info())
     }
 }
 

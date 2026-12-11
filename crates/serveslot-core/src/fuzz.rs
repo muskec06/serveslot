@@ -9,7 +9,7 @@
 use std::path::Path;
 
 #[cfg(unix)]
-use serveslot_proto::layout::SIGNAL_OFF_CURSORS;
+use serveslot_proto::layout::SIGNAL_LEN;
 use serveslot_proto::msg::Msg;
 
 use crate::sign::{self, Signer, Trust};
@@ -65,10 +65,10 @@ pub fn message(data: &[u8]) {
     }
 }
 
-/// Bytes of the signal page taken from a `ring` input: the words and the
-/// first 16 cursor slots (the rest stays zero).
+/// Bytes of a `ring` input after the ring: the signal page, then the
+/// subscriber's cursor page (one `u64`, used on a lossless topic).
 #[cfg(unix)]
-const RING_SIGNAL_BYTES: usize = SIGNAL_OFF_CURSORS + 8 * 16;
+const RING_SIGNAL_BYTES: usize = SIGNAL_LEN + 8;
 /// One step of a `ring` input: op, 16-bit offset, 64-bit value.
 #[cfg(unix)]
 const RING_OP: usize = 11;
@@ -84,9 +84,9 @@ const RING_OP: usize = 11;
 /// signal word, or wait briefly.
 #[cfg(unix)]
 pub fn ring(data: &[u8]) {
-    use serveslot_proto::layout::{ring_len, SIGNAL_LEN_LOSSLESS};
+    use serveslot_proto::layout::{ring_len, CURSOR_OFF, CURSOR_PAGE_LEN, SIGNAL_LEN_LOSSLESS};
     use serveslot_sdk::map::Mapping;
-    use serveslot_sdk::{Subscriber, TopicInfo};
+    use serveslot_sdk::{Subscriber, TopicFds, TopicInfo};
     use std::sync::atomic::Ordering;
     use std::time::Duration;
 
@@ -121,11 +121,24 @@ pub fn ring(data: &[u8]) {
     rm.write(0, &rest[..ring_part]);
     let rest = &rest[ring_part..];
     let sig_part = rest.len().min(RING_SIGNAL_BYTES);
-    sm.write(0, &rest[..sig_part]);
-    let (Ok(r), Ok(g)) = (ring.try_clone(), sig.try_clone()) else {
+    sm.write(0, &rest[..sig_part.min(SIGNAL_LEN)]);
+    let Ok(page) = shm("fuzz-cursor", CURSOR_PAGE_LEN as u64, false) else {
         return;
     };
-    let Ok(mut sub) = Subscriber::from_fds(r, g, info) else {
+    let Ok(pm) = Mapping::new(&page, CURSOR_PAGE_LEN, true) else {
+        return;
+    };
+    if sig_part > SIGNAL_LEN {
+        pm.write(0, &rest[SIGNAL_LEN..sig_part]);
+    }
+    let (Ok(r), Ok(g), Ok(c)) = (ring.try_clone(), sig.try_clone(), page.try_clone()) else {
+        return;
+    };
+    let mut fds = TopicFds::new(r, g);
+    if lossless {
+        fds.cursors.push(c);
+    }
+    let Ok(mut sub) = Subscriber::open(fds, info) else {
         return;
     };
     let size = record_size as usize;
@@ -146,9 +159,12 @@ pub fn ring(data: &[u8]) {
             2 => rm
                 .u64_at(off % (info.ring_len as usize & !7))
                 .store(value, Ordering::SeqCst),
-            3 => sm
-                .u64_at(off % RING_SIGNAL_BYTES)
-                .store(value, Ordering::SeqCst),
+            // Signal words, or the subscriber's own cursor (a co-reader
+            // cannot reach it, but a bug in the subscriber could).
+            3 => match off % RING_SIGNAL_BYTES {
+                o if o < SIGNAL_LEN => sm.u64_at(o).store(value, Ordering::SeqCst),
+                _ => pm.u64_at(CURSOR_OFF).store(value, Ordering::SeqCst),
+            },
             _ => {
                 let _ = sub.recv_timeout(&mut buf, Duration::from_micros(u64::from(step[1] % 4)));
             }
@@ -202,7 +218,7 @@ fn ring_seed(b0: u8, b1: u8, records: u64) -> Vec<u8> {
     out.extend_from_slice(&bytes);
     let sm = Mapping::new(&sig, info.signal_len as usize, false).expect("map");
     let mut bytes = vec![0u8; RING_SIGNAL_BYTES];
-    sm.read(0, &mut bytes);
+    sm.read(0, &mut bytes[..SIGNAL_LEN]);
     out.extend_from_slice(&bytes);
     let mut step = vec![2u8];
     step.extend_from_slice(&(ws as u16).to_le_bytes());

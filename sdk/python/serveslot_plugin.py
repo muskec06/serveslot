@@ -24,9 +24,10 @@ fallback poll interval, never data. The same holds for the counters of a
 lossless topic (joins, release): any write changes the value a waiter
 compares against.
 
-Lossless topics (protocol 4): a subscriber announces how far it has read
-in its cursor slot; `send` waits for the slowest reader (`timeout`: give
-up with TimeoutError, nothing written). `close` frees the slot.
+Lossless topics (protocol 5): a subscriber announces how far it has read
+in its own cursor page (only it can write it); `send` waits for the
+slowest reader (`timeout`: give up with TimeoutError, nothing written).
+`close` frees the cursor.
 """
 
 import ctypes
@@ -38,12 +39,14 @@ import struct
 import time
 
 __version__ = "0.1.0"  # Serveslot version (docs/VERSIONING.md)
-PROTOCOL_VERSION = 4
+PROTOCOL_VERSION = 5
 MAX_FRAME = 4096
 HEADER = 128
 OFF_WRITE_SEQ = 64
-MAX_CURSORS = 256
-SIGNAL_LEN_LOSSLESS = 64 + 8 * MAX_CURSORS
+MAX_CURSORS = 64  # lossless readers per topic, each with its own cursor page
+SIGNAL_LEN_LOSSLESS = 64
+CURSOR_PAGE = 64
+MAX_FDS = 4 + MAX_CURSORS  # ring, signal, two Windows events, cursor pages
 NO_CURSOR = 0xFFFFFFFF
 
 HELLO, WELCOME, OPEN, GRANTED, ERROR, DEVICE, CONNECT, CONNECTED = 1, 2, 3, 4, 5, 6, 7, 8
@@ -152,17 +155,30 @@ class Topic:
     """One end of a topic. Use `send` on publishers, `recv` on subscribers."""
 
     def __init__(self, fds, record_size, capacity, ring_len, signal_len, writable,
-                 lossless=False, cursor=NO_CURSOR):
+                 lossless=False, cursor=NO_CURSOR, pages=()):
         self.record_size, self.capacity = record_size, capacity
         self.stride = (16 + record_size + 63) // 64 * 64
         self.lossless = lossless
         self.cursor = cursor if lossless and not writable else NO_CURSOR
         if (record_size == 0 or capacity == 0 or signal_len < 64 or ring_len < HEADER + capacity * self.stride
                 or (lossless and signal_len < SIGNAL_LEN_LOSSLESS)
-                or (self.cursor != NO_CURSOR and self.cursor >= MAX_CURSORS)):
-            for f in fds:
+                or (self.cursor != NO_CURSOR and len(pages) != 1)
+                or len(pages) > MAX_CURSORS):
+            for f in list(fds) + list(pages):
                 _close(f)
             raise Error(1, "bad topic parameters")
+        # Cursor pages (protocol 5): a lossless publisher reads every
+        # reader's (read-only), a reader with a cursor writes its own.
+        self._pages = []
+        use = lossless and (writable or self.cursor != NO_CURSOR)
+        for f in pages:
+            if use:
+                if _WINDOWS:
+                    self._pages.append(_map_view(f, CURSOR_PAGE, not writable))
+                else:
+                    prot = mmap.PROT_READ | (0 if writable else mmap.PROT_WRITE)
+                    self._pages.append(mmap.mmap(f, CURSOR_PAGE, mmap.MAP_SHARED, prot))
+            _close(f)
         self._event = self._release_event = None
         if _WINDOWS:
             self.ring = _map_view(fds[0], ring_len, writable)
@@ -176,7 +192,7 @@ class Topic:
         _close(fds[1])
         u32 = lambda off: ctypes.c_uint32.from_buffer(self.signal, off)  # noqa: E731
         self._notify, self._waiters = u32(0), u32(4)
-        self._release, self._pwait, self._joins, self._ncursors = u32(8), u32(12), u32(16), u32(20)
+        self._release, self._pwait, self._joins = u32(8), u32(12), u32(16)
         self._notify_addr = ctypes.addressof(self._notify)
         self._release_addr = ctypes.addressof(self._release)
         self._limit, self._joins_seen = 0, 0
@@ -185,15 +201,12 @@ class Topic:
         if self.cursor != NO_CURSOR:
             # Hold the publisher back at a lower bound, announce the join (it
             # rescans cursors), then start at the newest record.
-            self._mine = self._cursor(self.cursor)
+            self._mine = ctypes.c_uint64.from_buffer(self._pages[0], 0)
             self._mine.value = self.next + 1
             self._joins.value = (self._joins.value + 1) & 0xFFFFFFFF
             self.next = self._write_seq()
             self._mine.value = self.next + 1
             self._bump_release()
-
-    def _cursor(self, i):
-        return ctypes.c_uint64.from_buffer(self.signal, 64 + 8 * i)
 
     def _write_seq(self):
         return struct.unpack_from("<Q", self.ring, OFF_WRITE_SEQ)[0]
@@ -218,8 +231,8 @@ class Topic:
     def _scan(self):
         """Lowest next sequence number of all active readers plus capacity."""
         low = None
-        for i in range(min(self._ncursors.value, MAX_CURSORS)):
-            c = struct.unpack_from("<Q", self.signal, 64 + 8 * i)[0]
+        for page in self._pages:
+            c = struct.unpack_from("<Q", page, 0)[0]
             if c and (low is None or c - 1 < low):
                 low = c - 1
         return float("inf") if low is None else low + self.capacity
@@ -407,7 +420,7 @@ class Client:
         data, fds = b"", []
         want = 4
         while len(data) < want:
-            chunk, got, _flags, _addr = socket.recv_fds(self.sock, want - len(data), 4)
+            chunk, got, _flags, _addr = socket.recv_fds(self.sock, want - len(data), MAX_FDS)
             if not chunk:
                 raise Error(1, "runtime closed the control socket")
             for f in got:
@@ -426,7 +439,7 @@ class Client:
         elif self._stream:
             data, fds = self._recv_stream()
         else:
-            data, fds, _flags, _addr = socket.recv_fds(self.sock, MAX_FRAME, 4)
+            data, fds, _flags, _addr = socket.recv_fds(self.sock, MAX_FRAME, MAX_FDS)
         if not data:
             raise Error(1, "runtime closed the control socket")
         r = _Reader(data)
@@ -453,8 +466,10 @@ class Client:
     def _open(self, kind, topic):
         self._send(struct.pack("<BB", OPEN, kind) + _str(topic))
         tag, r, fds = self._recv()
-        # Ring and signal page; on Windows also the notify and release events.
-        if tag != GRANTED or len(fds) != (4 if _WINDOWS else 2):
+        # Ring and signal page; on Windows also the notify and release
+        # events; then any cursor pages.
+        base = 4 if _WINDOWS else 2
+        if tag != GRANTED or len(fds) < base:
             for f in fds:
                 _close(f)
             raise Error(1, "bad Granted message")
@@ -464,7 +479,7 @@ class Client:
         lossless, cursor = False, NO_CURSOR
         if len(r.d) - r.i >= 8:  # protocol 4 flow fields
             lossless, cursor = bool(r.take("<I") & 1), r.take("<I")
-        return Topic(fds, rs, cap, rl, sl, kind == 0, lossless, cursor)
+        return Topic(fds[:base], rs, cap, rl, sl, kind == 0, lossless, cursor, fds[base:])
 
     def publish(self, topic):
         return self._open(0, topic)

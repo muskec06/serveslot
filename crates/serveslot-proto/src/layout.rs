@@ -1,19 +1,23 @@
 //! Shared-memory layout of one topic.
 //!
-//! A topic uses two memfds:
+//! A topic uses two memfds, plus one per lossless subscriber:
 //! - **ring**: a header and `capacity` fixed-size slots. Only the publisher
 //!   maps it writable; subscribers get a read-only fd.
 //! - **signal**: words every party may write: a notification counter
 //!   (futex word) and the number of sleeping subscribers; for lossless
 //!   topics also a release counter (the publisher's futex word), the number
-//!   of waiting publishers, a join counter, the number of cursor slots and
-//!   one cursor per subscriber (`next sequence + 1`, 0 = inactive).
+//!   of waiting publishers and a join counter. All are hints: a forged
+//!   value costs wake-ups, never records (readers and the publisher sleep
+//!   in bounded slices).
+//! - **cursor page** (lossless, layout 2, D-088): one per subscriber, the
+//!   only memory a subscriber writes that the publisher trusts. Writable by
+//!   that subscriber alone; the publisher maps every page read-only, so one
+//!   subscriber cannot move another's cursor.
 //!
 //! Signal page:
 //! ```text
 //! 0   u32 notify   4  u32 waiters   8  u32 release   12 u32 publisher waiting
-//! 16  u32 joins    20 u32 cursor slots in use (written by the runtime)
-//! 64  u64 cursor[MAX_CURSORS]
+//! 16  u32 joins
 //! ```
 //!
 //! Ring header (all little-endian, native atomics):
@@ -32,7 +36,7 @@
 //! bounds.
 
 pub const RING_MAGIC: u32 = 0x4553_4c52; // "ESLR"
-pub const LAYOUT_VERSION: u32 = 1;
+pub const LAYOUT_VERSION: u32 = 2;
 pub const HEADER_LEN: usize = 128;
 pub const OFF_MAGIC: usize = 0;
 pub const OFF_LAYOUT: usize = 4;
@@ -48,19 +52,19 @@ pub const SIGNAL_OFF_WAITERS: usize = 4;
 pub const SIGNAL_OFF_RELEASE: usize = 8;
 pub const SIGNAL_OFF_PWAIT: usize = 12;
 pub const SIGNAL_OFF_JOINS: usize = 16;
-pub const SIGNAL_OFF_NCURSORS: usize = 20;
-pub const SIGNAL_OFF_CURSORS: usize = 64;
-/// Lossless subscribers per topic.
-pub const MAX_CURSORS: usize = 256;
-/// Minimum signal length (lossy topics).
+/// Lossless subscribers per topic (each has its own cursor page).
+pub const MAX_CURSORS: usize = 64;
+/// Minimum signal length.
 pub const SIGNAL_LEN: usize = 64;
-/// Minimum signal length of a lossless topic.
-pub const SIGNAL_LEN_LOSSLESS: usize = SIGNAL_OFF_CURSORS + 8 * MAX_CURSORS;
-
-/// Offset of cursor `i` in the signal page.
-pub const fn cursor_offset(i: usize) -> usize {
-    SIGNAL_OFF_CURSORS + 8 * i
-}
+/// Minimum signal length of a lossless topic (layout 2: the cursors moved
+/// out of the signal page, D-088).
+pub const SIGNAL_LEN_LOSSLESS: usize = SIGNAL_LEN;
+/// A lossless subscriber's cursor page: one `u64` at offset 0, the next
+/// sequence number it will read plus 1 (0 = no subscriber). Only that
+/// subscriber maps it writable; the publisher maps every page read-only.
+pub const CURSOR_PAGE_LEN: usize = 64;
+/// Offset of the cursor in its page.
+pub const CURSOR_OFF: usize = 0;
 
 /// Target ring size used to pick a default capacity.
 pub const DEFAULT_RING_BYTES: usize = 256 * 1024;

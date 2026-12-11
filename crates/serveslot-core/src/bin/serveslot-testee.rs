@@ -711,15 +711,16 @@ mod hostile {
 
 /// A plugin that ignores the ring protocol and writes whatever it likes to
 /// the memory it was granted (faz-8/03a, docs/THREAT_MODEL.md B5/B6):
-/// a subscriber can write its topic's signal page, a publisher its ring.
+/// a subscriber can write its topic's signal page and its own cursor page
+/// (layout 2: nobody else's, D-088), a publisher its ring.
 #[cfg(unix)]
 mod ringattack {
     use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
     use std::time::Duration;
 
     use serveslot_proto::layout::{
-        MAX_CURSORS, OFF_WRITE_SEQ, SIGNAL_OFF_CURSORS, SIGNAL_OFF_JOINS, SIGNAL_OFF_NCURSORS,
-        SIGNAL_OFF_NOTIFY, SIGNAL_OFF_PWAIT, SIGNAL_OFF_RELEASE, SIGNAL_OFF_WAITERS,
+        CURSOR_OFF, CURSOR_PAGE_LEN, OFF_WRITE_SEQ, SIGNAL_OFF_JOINS, SIGNAL_OFF_NOTIFY,
+        SIGNAL_OFF_PWAIT, SIGNAL_OFF_RELEASE, SIGNAL_OFF_WAITERS,
     };
     use serveslot_proto::os::{AsRawFd, OwnedFd};
 
@@ -763,8 +764,19 @@ mod ringattack {
     pub fn run(mode: &str, topic: &str) -> ! {
         let c = serveslot_sdk::Client::from_env().unwrap();
         let publish = mode == "garbage-ring";
-        let (ring, signal, info) = c.open_raw(publish, topic).unwrap();
+        let (fds, info) = c.open_raw(publish, topic).unwrap();
+        let (ring, signal) = (fds.ring, fds.signal);
         let sig = map(&signal, info.signal_len as usize);
+        // The cursor pages it holds: its own (a subscriber's, writable);
+        // a publisher's read-only views are left alone.
+        let own: Vec<&'static AtomicU64> = if publish {
+            Vec::new()
+        } else {
+            fds.cursors
+                .iter()
+                .map(|p| &map(p, CURSOR_PAGE_LEN)[CURSOR_OFF / 8])
+                .collect()
+        };
         println!("attack {mode} on {topic} (cursor {:?})", info.cursor);
         let mut x = 0x9e37_79b9_7f4a_7c15u64;
         let mut rnd = move || {
@@ -773,18 +785,15 @@ mod ringattack {
             x ^= x << 17;
             x
         };
-        let cursors = || (0..MAX_CURSORS).map(|i| &sig[(SIGNAL_OFF_CURSORS + 8 * i) / 8]);
+        let cursors = || own.iter();
         loop {
             match mode {
                 // Publishers skip the wake-up when nobody seems to wait.
                 "zero-waiters" => u32_at(sig, SIGNAL_OFF_WAITERS).store(0, Ordering::SeqCst),
-                // Every reader looks stuck at record 0: a lossless
-                // publisher has no room.
-                "cursors-low" => {
-                    u32_at(sig, SIGNAL_OFF_NCURSORS).store(MAX_CURSORS as u32, Ordering::SeqCst);
-                    cursors().for_each(|c| c.store(1, Ordering::SeqCst));
-                }
-                // Every reader looks gone: the publisher overwrites.
+                // Its cursor stuck at record 0: a lossless publisher has
+                // no room (before layout 2 it forged every reader's).
+                "cursors-low" => cursors().for_each(|c| c.store(1, Ordering::SeqCst)),
+                // Its cursor looks gone or far ahead.
                 "cursors-free" => cursors().for_each(|c| c.store(0, Ordering::SeqCst)),
                 "cursors-high" => cursors().for_each(|c| c.store(u64::MAX, Ordering::SeqCst)),
                 "spam-words" => {
@@ -792,7 +801,6 @@ mod ringattack {
                         u32_at(sig, off).fetch_add(1, Ordering::SeqCst);
                     }
                     u32_at(sig, SIGNAL_OFF_PWAIT).store(rnd() as u32, Ordering::SeqCst);
-                    u32_at(sig, SIGNAL_OFF_NCURSORS).store(u32::MAX, Ordering::SeqCst);
                     cursors().for_each(|c| c.store(rnd(), Ordering::SeqCst));
                 }
                 // A lossless reader that joined and never reads.

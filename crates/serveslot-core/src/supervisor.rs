@@ -64,8 +64,9 @@ pub struct Config {
     pub app: crate::bus::AppFlow,
     /// A lossless subscriber whose cursor holds back a full ring this long
     /// without moving is restarted (it counts as a failure), so a frozen
-    /// or hostile reader cannot stall a topic for good (D-085). `None`:
-    /// never.
+    /// or hostile reader cannot stall a topic for good (D-085). Keep it
+    /// above a subscriber's longest sleep (4 s): a missed wake-up delays a
+    /// reader that long. `None`: never.
     pub lossless_stall: Option<Duration>,
 }
 

@@ -33,7 +33,9 @@
 
 /* Serveslot version this header belongs to (docs/VERSIONING.md). */
 #define SSP_VERSION "0.1.0"
-#define SSP_PROTOCOL_VERSION 4
+#define SSP_PROTOCOL_VERSION 5
+/* Lossless subscribers per topic (each has its own cursor page). */
+#define SSP_MAX_CURSORS 64
 #define SSP_MAX_DEVICES 16
 #define SSP_NAME_MAX 128
 
@@ -72,6 +74,10 @@ typedef struct {
     uint64_t limit;  /* publisher: sequence numbers below are free to write */
     uint32_t joins_seen;
     uint64_t slice_ns; /* subscriber: longest sleep without a wake-up (0 = minimum) */
+    /* Lossless cursor pages (protocol 5): a publisher maps every reader's
+     * read-only, a subscriber with a cursor only its own, writable. */
+    unsigned char *cursors[SSP_MAX_CURSORS];
+    uint32_t ncursors;
 #ifdef _WIN32
     void *notify_event;  /* wakes waiters on the notify word */
     void *release_event; /* wakes a lossless publisher waiting for room */
@@ -119,10 +125,12 @@ void ssp_close(ssp_topic *t);
 #define SSP__RELEASE(t) ((uint32_t *)((t)->signal + 8))
 #define SSP__PWAIT(t) ((uint32_t *)((t)->signal + 12))
 #define SSP__JOINS(t) ((uint32_t *)((t)->signal + 16))
-#define SSP__NCURSORS(t) ((uint32_t *)((t)->signal + 20))
-#define SSP__CURSOR(t, i) ((uint64_t *)((t)->signal + 64 + 8 * (size_t)(i)))
-#define SSP__MAX_CURSORS 256u
-#define SSP__SIGNAL_LOSSLESS (64u + 8u * SSP__MAX_CURSORS)
+#define SSP__CURSOR(t, i) ((uint64_t *)((t)->cursors[i]))
+#define SSP__OWN_CURSOR(t) SSP__CURSOR(t, 0)
+#define SSP__CURSOR_PAGE 64u
+#define SSP__SIGNAL_LOSSLESS 64u
+/* Ring, signal page, two Windows events and the cursor pages. */
+#define SSP__MAX_FDS (4 + SSP_MAX_CURSORS)
 #define SSP__NO_CURSOR 0xffffffffu
 
 /* Platform layer: control channel I/O (ssp__write, ssp__recv_raw), handle
@@ -190,7 +198,7 @@ static int ssp__recv_raw(ssp_handle sock, unsigned char *buf, size_t *n, ssp_han
         if (ssp__read_exact(sock, v, 8) != 0) return -1;
         uint64_t h = 0;
         for (int k = 7; k >= 0; k--) h = (h << 8) | v[k];
-        if (*nfds < 4) fds[(*nfds)++] = (ssp_handle)h; else CloseHandle((HANDLE)(uintptr_t)h);
+        if (*nfds < SSP__MAX_FDS) fds[(*nfds)++] = (ssp_handle)h; else CloseHandle((HANDLE)(uintptr_t)h);
     }
     *n = 4 + body;
     return 0;
@@ -282,9 +290,9 @@ static int ssp__send_frame(ssp_handle sock, unsigned char *frame, size_t len) {
     return 0;
 }
 
-/* One recvmsg: up to cap bytes, collecting fds (up to 4 in total). */
+/* One recvmsg: up to cap bytes, collecting fds (up to SSP__MAX_FDS). */
 static ssize_t ssp__recvmsg(int sock, unsigned char *buf, size_t cap, int *fds, int *nfds) {
-    char ctl[CMSG_SPACE(4 * sizeof(int))];
+    char ctl[CMSG_SPACE(SSP__MAX_FDS * sizeof(int))];
     struct iovec iov = { buf, cap };
     struct msghdr m;
     memset(&m, 0, sizeof m);
@@ -300,7 +308,7 @@ static ssize_t ssp__recvmsg(int sock, unsigned char *buf, size_t cap, int *fds, 
                 int fd;
                 memcpy(&fd, CMSG_DATA(c) + i * sizeof(int), sizeof(int));
                 if (SSP__STREAM) fcntl(fd, F_SETFD, FD_CLOEXEC);
-                if (*nfds < 4) fds[(*nfds)++] = fd; else close(fd);
+                if (*nfds < SSP__MAX_FDS) fds[(*nfds)++] = fd; else close(fd);
             }
         }
     }
@@ -393,7 +401,7 @@ static size_t ssp__put_str(unsigned char *f, size_t at, const char *s) {
     return at + 2 + n;
 }
 
-/* Receives one message; returns its tag and fills fds (up to 4). */
+/* Receives one message; returns its tag and fills fds (up to SSP__MAX_FDS). */
 static int ssp__recv(ssp_handle sock, unsigned char *buf, ssp__dec *d, ssp_handle *fds, int *nfds) {
     *nfds = 0;
     size_t n = 0;
@@ -432,7 +440,7 @@ int ssp_init(ssp_client *c) {
     f[4] = SSP__HELLO;
     for (int i = 0; i < 4; i++) f[5 + i] = (unsigned char)(SSP_PROTOCOL_VERSION >> (8 * i));
     if (ssp__send(c->sock, f, 9) != 0) return -1;
-    ssp__dec d; ssp_handle fds[4]; int nfds;
+    ssp__dec d; ssp_handle fds[SSP__MAX_FDS]; int nfds;
     int tag = ssp__recv(c->sock, f, &d, fds, &nfds);
     if (tag < 0) return -1;
     ssp__close_all(fds, nfds);
@@ -471,11 +479,11 @@ static int ssp__open(ssp_client *c, int kind, const char *topic, ssp_topic *t) {
     unsigned char f[SSP__BUF];
     f[4] = SSP__OPEN; f[5] = (unsigned char)kind;
     if (ssp__send(c->sock, f, ssp__put_str(f, 6, topic)) != 0) return -1;
-    ssp__dec d; ssp_handle fds[4]; int nfds;
+    ssp__dec d; ssp_handle fds[SSP__MAX_FDS]; int nfds;
     int tag = ssp__recv(c->sock, f, &d, fds, &nfds);
     if (tag < 0) return -1;
     if (tag == SSP__ERROR) { ssp__close_all(fds, nfds); return ssp__error(&d); }
-    if (tag != SSP__GRANTED || nfds != SSP__GRANTED_HANDLES) {
+    if (tag != SSP__GRANTED || nfds < SSP__GRANTED_HANDLES) {
         ssp__close_all(fds, nfds); errno = EPROTO; return -1;
     }
     char name[SSP_NAME_MAX];
@@ -495,8 +503,27 @@ static int ssp__open(ssp_client *c, int kind, const char *topic, ssp_topic *t) {
     if (d.bad || !t->record_size || !t->capacity || t->signal_len < 64 ||
         t->ring_len < SSP__HEADER + t->capacity * stride ||
         (t->lossless && t->signal_len < SSP__SIGNAL_LOSSLESS) ||
-        (t->cursor != SSP__NO_CURSOR && t->cursor >= SSP__MAX_CURSORS)) {
+        (t->cursor != SSP__NO_CURSOR && nfds != SSP__GRANTED_HANDLES + 1) ||
+        nfds - SSP__GRANTED_HANDLES > SSP_MAX_CURSORS) {
         ssp__close_all(fds, nfds); errno = EPROTO; return -1;
+    }
+    /* Cursor pages: a lossless publisher's read-only views, or a reader's
+     * own page (writable); anything else is closed unmapped. */
+    for (int i = SSP__GRANTED_HANDLES; i < nfds; i++) {
+        unsigned char *p = NULL;
+        if (t->lossless && (kind == 0 || t->cursor != SSP__NO_CURSOR))
+            p = ssp__map(fds[i], SSP__CURSOR_PAGE, kind == 1);
+        SSP__CLOSE(fds[i]);
+        if (p) t->cursors[t->ncursors++] = p;
+        else if (t->lossless && (kind == 0 || t->cursor != SSP__NO_CURSOR)) {
+            for (uint32_t k = 0; k < t->ncursors; k++) ssp__unmap(t->cursors[k], SSP__CURSOR_PAGE);
+            for (int k = i + 1; k < nfds; k++) SSP__CLOSE(fds[k]);
+            SSP__CLOSE(fds[0]); SSP__CLOSE(fds[1]);
+#ifdef _WIN32
+            SSP__CLOSE(fds[2]); SSP__CLOSE(fds[3]);
+#endif
+            return -1;
+        }
     }
     unsigned char *ring = ssp__map(fds[0], t->ring_len, kind == 0);
     unsigned char *sig = ssp__map(fds[1], t->signal_len, 1);
@@ -508,6 +535,8 @@ static int ssp__open(ssp_client *c, int kind, const char *topic, ssp_topic *t) {
     if (!ring || !sig) {
         if (ring) ssp__unmap(ring, t->ring_len);
         if (sig) ssp__unmap(sig, t->signal_len);
+        for (uint32_t k = 0; k < t->ncursors; k++) ssp__unmap(t->cursors[k], SSP__CURSOR_PAGE);
+        t->ncursors = 0;
 #ifdef _WIN32
         SSP__CLOSE(fds[2]); SSP__CLOSE(fds[3]);
 #endif
@@ -519,10 +548,10 @@ static int ssp__open(ssp_client *c, int kind, const char *topic, ssp_topic *t) {
         /* Hold the publisher back at a lower bound, announce the join (it
          * rescans cursors), then start at the newest record: nothing we
          * are told to read can be overwritten. */
-        __atomic_store_n(SSP__CURSOR(t, t->cursor), t->next + 1, __ATOMIC_SEQ_CST);
+        __atomic_store_n(SSP__OWN_CURSOR(t), t->next + 1, __ATOMIC_SEQ_CST);
         __atomic_fetch_add(SSP__JOINS(t), 1, __ATOMIC_SEQ_CST);
         t->next = __atomic_load_n(SSP__WSEQ(t), __ATOMIC_SEQ_CST);
-        __atomic_store_n(SSP__CURSOR(t, t->cursor), t->next + 1, __ATOMIC_SEQ_CST);
+        __atomic_store_n(SSP__OWN_CURSOR(t), t->next + 1, __ATOMIC_SEQ_CST);
         __atomic_fetch_add(SSP__RELEASE(t), 1, __ATOMIC_SEQ_CST);
         ssp__wake_on(SSP__RELEASE(t), SSP__RELEASE_EV(t));
     }
@@ -533,7 +562,7 @@ static int ssp__open(ssp_client *c, int kind, const char *topic, ssp_topic *t) {
  * waiting for room. */
 static void ssp__moved(ssp_topic *t) {
     if (t->cursor == SSP__NO_CURSOR) return;
-    __atomic_store_n(SSP__CURSOR(t, t->cursor), t->next + 1, __ATOMIC_SEQ_CST);
+    __atomic_store_n(SSP__OWN_CURSOR(t), t->next + 1, __ATOMIC_SEQ_CST);
     if (__atomic_load_n(SSP__PWAIT(t), __ATOMIC_SEQ_CST) > 0) {
         __atomic_fetch_add(SSP__RELEASE(t), 1, __ATOMIC_SEQ_CST);
         ssp__wake_on(SSP__RELEASE(t), SSP__RELEASE_EV(t));
@@ -542,10 +571,8 @@ static void ssp__moved(ssp_topic *t) {
 
 /* Lowest next sequence number of all active readers plus capacity. */
 static uint64_t ssp__scan(ssp_topic *t) {
-    uint32_t n = __atomic_load_n(SSP__NCURSORS(t), __ATOMIC_RELAXED);
-    if (n > SSP__MAX_CURSORS) n = SSP__MAX_CURSORS;
     uint64_t min = UINT64_MAX;
-    for (uint32_t i = 0; i < n; i++) {
+    for (uint32_t i = 0; i < t->ncursors; i++) {
         uint64_t c = __atomic_load_n(SSP__CURSOR(t, i), __ATOMIC_SEQ_CST);
         if (c != 0 && c - 1 < min) min = c - 1;
     }
@@ -680,7 +707,7 @@ ssp_handle ssp_connect(ssp_client *c, const char *addr) {
     unsigned char f[SSP__BUF];
     f[4] = SSP__CONNECT;
     if (ssp__send(c->sock, f, ssp__put_str(f, 5, addr)) != 0) return -1;
-    ssp__dec d; ssp_handle fds[4]; int nfds;
+    ssp__dec d; ssp_handle fds[SSP__MAX_FDS]; int nfds;
     int tag = ssp__recv(c->sock, f, &d, fds, &nfds);
     if (tag < 0) return -1;
     if (tag == SSP__ERROR) { ssp__close_all(fds, nfds); return ssp__error(&d); }
@@ -692,11 +719,13 @@ ssp_handle ssp_connect(ssp_client *c, const char *addr) {
 void ssp_close(ssp_topic *t) {
     if (t->signal && t->cursor != SSP__NO_CURSOR) {
         /* A lossless reader stops holding back the publisher. */
-        __atomic_store_n(SSP__CURSOR(t, t->cursor), 0, __ATOMIC_SEQ_CST);
+        __atomic_store_n(SSP__OWN_CURSOR(t), 0, __ATOMIC_SEQ_CST);
         __atomic_fetch_add(SSP__RELEASE(t), 1, __ATOMIC_SEQ_CST);
         ssp__wake_on(SSP__RELEASE(t), SSP__RELEASE_EV(t));
         t->cursor = SSP__NO_CURSOR;
     }
+    for (uint32_t i = 0; i < t->ncursors; i++) ssp__unmap(t->cursors[i], SSP__CURSOR_PAGE);
+    t->ncursors = 0;
     if (t->ring) ssp__unmap(t->ring, t->ring_len);
     if (t->signal) ssp__unmap(t->signal, t->signal_len);
     t->ring = t->signal = NULL;
