@@ -32,8 +32,8 @@ trusted signing key, denial of service by the machine's owner.
 
 | # | Boundary | Attacker | Defence | Covered by | Missing → step |
 | --- | --- | --- | --- | --- | --- |
-| B1 | Plugin ↔ OS (files, network, syscalls, devices) | hostile plugin | Linux: nobody/user ns, no_new_privs, Landlock, seccomp, empty net ns, private /dev; macOS Seatbelt; Windows AppContainer | `scripts/hostile_check.py` (root and `--user`, x86_64 + aarch64); `crates/serveslot-core/tests/sandbox.rs` (all three platforms) | Hostile suite on macOS/Windows → 05 |
-| B2 | Plugin ↔ other plugins and host (signals, ptrace, /proc, abstract sockets, files) | hostile plugin | Separate uids or user ns, Landlock scoping (ABI 6+), Job objects, Seatbelt | `hostile_check.py` (`kill_*`, `ptrace`, `vm_read`, `proc_*`, `victim_file`, `shm_victim`) | macOS/Windows → 05 |
+| B1 | Plugin ↔ OS (files, network, syscalls, devices) | hostile plugin | Linux: nobody/user ns, no_new_privs, Landlock, seccomp, empty net ns, private /dev; macOS Seatbelt; Windows AppContainer | `scripts/hostile_check.py` (root and `--user`, x86_64 + aarch64); `crates/serveslot-core/tests/sandbox.rs` (all three platforms; `hostile_plugin_is_contained`, `fork_bomb_stays_inside_its_plugin` on macOS and Windows) | macOS: other processes' task info readable (SECURITY.md) |
+| B2 | Plugin ↔ other plugins and host (signals, ptrace, /proc, abstract sockets, files) | hostile plugin | Separate uids or user ns, Landlock scoping (ABI 6+), Job objects (with a process cap), Seatbelt (`signal`/`process-info` same-sandbox only, process count watched by the runtime) | `hostile_check.py` (`kill_*`, `ptrace`, `vm_read`, `proc_*`, `victim_file`, `shm_victim`); `sandbox.rs` `hostile_plugin_is_contained` (`signal_*`, `inspect_*`, `victim_*`, `host_socket`) | macOS: a child leaving its process group escapes the process count |
 | B3 | Plugin ↔ resources (memory, CPU, processes) | hostile plugin | cgroup v2 / RLIMIT, Job object limits; restart alone | `tests/limits.rs`; `hostile_check.py` `forkbomb`; smoke `chain_runs_and_only_killed_plugin_restarts` | — |
 | B4 | Control channel (plugin → runtime messages) | hostile plugin | Length-checked frames, protocol version check, grants only declared topics and peers | `control.rs` unit tests (`grants_declared_topics_only`, `connects_only_to_declared_peers`, `version_mismatch_is_refused`); fuzz target `message` | — |
 | B5 | Shared memory: ring written by its publisher, read by others | hostile publisher plugin | Readers clamp record length to `record_size`, check the sequence stamp before and after copying; subscribers get a read-only ring mapping | `bus.rs` `readonly_fd_cannot_be_mapped_writable`; Rust SDK `ring.rs` `garbage_ring_never_panics_a_subscriber`, `oversized_record_is_rejected` | The same against the C and Python SDKs and the embedded host's reader; ring fuzz target `fuzz::ring` (03c: 30 min, 9.7 M runs, no finding) |
@@ -50,10 +50,10 @@ trusted signing key, denial of service by the machine's owner.
 - **Linux** is the reviewed platform (root and user session). Defences B1–B3
   are tested by the hostile suite on x86_64 and aarch64.
 - **macOS**: Seatbelt profile per plugin, process groups, kqueue exit
-  watching. Sandbox tests run in CI, but the hostile suite does not yet
-  (→ 05).
+  watching. Sandbox tests and the hostile plugin test
+  (`hostile_plugin_is_contained`, faz-8/05b) run in CI.
 - **Windows**: AppContainer, Job objects, named pipes, events for wake-ups.
-  The same applies: sandbox tests yes, hostile suite not yet (→ 05).
+  Sandbox tests and the hostile plugin test run in CI.
 - **Embedded mode**: the application is the host and is trusted. Plugins
   meet the same boundaries B1–B7. A hostile plugin must not crash or hang
   the application (B5, B6 matter most here).

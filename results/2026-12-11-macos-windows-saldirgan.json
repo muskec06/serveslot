@@ -1,0 +1,24 @@
+{
+ "step": "faz-8/05b",
+ "date": "2026-12-11",
+ "macos": {
+  "machine": "GitHub macos-15 runner (arm64), run 48811893949",
+  "hostile": "probe victim_file=err1 victim_write=err1 state_dir=err1 home_file=err1 outside_write=err1 persist=err1 signal_victim=err1 signal_host=err1 inspect_victim=ok inspect_host=ok host_socket=err1",
+  "fork_bomb": "killed Some(Signal(9))",
+  "limits_processes": 32,
+  "first_run": "run 48807167805: fork bomb reached 1107 processes (EAGAIN from kern.maxprocperuid) because group_size divided a pid count by 4; fixed"
+ },
+ "windows": {
+  "machine": "GitHub windows-2025 runner (x86_64), run 48804304015",
+  "hostile": "probe victim_file=err5 victim_write=err5 state_dir=err5 home_file=err5 outside_write=err5 persist=err5 signal_victim=err5 signal_host=err5 inspect_victim=err5 inspect_host=err5",
+  "fork_bomb": "probe forks=31 stop=err1816",
+  "limits_processes": 32
+ },
+ "refused_codes": {
+  "macos": "err1 EPERM",
+  "windows": "err5 ERROR_ACCESS_DENIED; err1816 ERROR_NOT_ENOUGH_QUOTA"
+ },
+ "known_limits": [
+  "macos inspect_victim/inspect_host=ok: proc_pidinfo task info not restricted by Seatbelt"
+ ]
+}

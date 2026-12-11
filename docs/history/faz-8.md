@@ -39,3 +39,11 @@
 - Ölçüm: 30 dk, 9,72 M çalıştırma, bulgu yok, en çok 446 MB (results/2026-12-10-x86-fuzz-ring.json, x86 Xeon 2,1 GHz konteyner)
 - Karar: yok; yalnız Unix (Windows okuyucusu 05'te)
 - Açık/sorun: C SDK okuyucusu (sdk/c başlığı) fuzz edilmedi, saldırı testinde sınanıyor
+
+### faz-8/03d-okuyucu-imlec-sayfalari — tamam (b111eff)
+- Ne var: düzen 2 / protokol 5: layout.rs `CURSOR_PAGE_LEN`, `MAX_CURSORS`=64, wire `MAX_FDS`=68; sdk `TopicFds` + `Publisher::open`/`Subscriber::open`, `cursor_value`; bus.rs `Topic::cursor_page`/`cursor_pages_ro`; control.rs sayfaları Granted ile yollar (v3–4 kayıplı okur); C (`cursors[]`, `ncursors`) ve Python (`_pages`) SDK; gömülü host ve bench
+- Sonraki adımın kullanacağı: unsafe noktaları değişmedi; yeni eşleme yalnız `Mapping::new` üzerinden
+- Çalıştır: `cargo test -p serveslot-core --test sdks hostile_plugin_on_shared_memory`
+- Ölçüm: 9 saldırının 8'inde C/Python/Rust kurbanlar 1500 kaydı kayıpsız, yeniden başlatmasız aldı; lossless verim eski/yeni aynı aralıkta (results/2026-12-11-x86-imlec-sayfalari.json, x86 Xeon 2,1 GHz konteyner)
+- Karar: D-088 (D-086'nın imleç sınırı kapandı); bekçi süresi en uzun uyku diliminden (4 s) büyük olmalı
+- Açık/sorun: Python SDK bekleyen sayacı atomik değil (05'e yazıldı); saldırı testi yalnız Linux'ta

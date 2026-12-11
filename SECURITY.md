@@ -76,5 +76,32 @@ aarch64 (results/*-guvenlik*.json).
   controller; serveslotd warns at start.
 - A plugin's manifest is its author's: an administrator should read it
   (`serveslotd inspect <file.slot>`) before trusting the key that signed it.
-- Kernel vulnerabilities are out of scope. macOS (Seatbelt) and Windows
-  (AppContainer) sandboxes exist but are not part of this review.
+- Kernel vulnerabilities are out of scope.
+
+## macOS and Windows
+
+Plugins run as the user who started the runtime, each in its own sandbox:
+a Seatbelt profile (macOS) or an AppContainer with a Job object
+(Windows). A plugin reads and writes only its own folder, its work dir,
+what its manifest declares and read-only system directories; it has no
+network unless `needs.net` says so; it cannot signal another plugin or
+the runtime, open them (Windows: terminate, read memory, duplicate
+handles), read the user's files, the runtime's state dir or another
+plugin's files, or write into a login-autostart folder. Its processes are
+capped at `limits.processes` (default 512): on Windows the Job object
+refuses the next process; on macOS the runtime counts the plugin's
+process group every tick and kills the plugin when it is over.
+`crates/serveslot-core/tests/sandbox.rs` (`hostile_plugin_is_contained`,
+`fork_bomb_stays_inside_its_plugin`) checks this in CI.
+
+Known limits there:
+
+- macOS: a plugin can read other processes' task information (memory
+  size, CPU times; not their memory) and file metadata (`stat`) outside
+  its paths; Seatbelt does not restrict these.
+- macOS: the process cap is checked once per tick (50 ms in serveslotd),
+  so a fast fork bomb can overshoot it until then; a child that leaves the
+  plugin's process group (`setpgid`, `setsid`) is not counted. The
+  user's own process limit (`kern.maxprocperuid`) still applies.
+- macOS: memory is watched by the runtime, CPU is not limited.
+- Windows: the process cap counts processes, not threads.
