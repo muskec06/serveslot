@@ -4,7 +4,7 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** Faz 9 seçimi (kullanıcı kararı: devam / yön değiştir / dur).
+**Sıradaki adım:** faz-9/01 kopyasız yol ölçüm tabanı.
 **Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-12 faz-8 faz sonu](reports/2026-12-12-faz-8-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074), Faz 7 masaüstü akışı (kapı geçti 2026-12-10, D-082), Faz 8 güvenlik (kapı geçti 2026-12-12, D-100)
@@ -22,10 +22,19 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | 6 | Linux masaüstü | 8 | tamam |
 | 7 | Masaüstü akışı ve gömülü kip uyandırıcıları | 6 | tamam |
 | 8 | Güvenlik denetimi ve sertleştirme | 22 | tamam |
+| 9 | Kopyasız SDK API'si | 7 | aktif |
 
 ## Faz 9
 
-Kullanıcı kararı bekleniyor (Faz 8 raporu "Sıradaki").
+| Adım | Durum | Commit |
+| --- | --- | --- |
+| [01-olcum-tabani](steps/faz-9/01-olcum-tabani.md) | bekliyor | |
+| [02-rust-odunc-api](steps/faz-9/02-rust-odunc-api.md) | bekliyor | |
+| [03-c-odunc-api](steps/faz-9/03-c-odunc-api.md) | bekliyor | |
+| [04-python-odunc-api](steps/faz-9/04-python-odunc-api.md) | bekliyor | |
+| [05-gomulu-host-odunc](steps/faz-9/05-gomulu-host-odunc.md) | bekliyor | |
+| [06-zincir-ve-kiyas](steps/faz-9/06-zincir-ve-kiyas.md) | bekliyor | |
+| [07-faz9-kapisi](steps/faz-9/07-faz9-kapisi.md) | bekliyor | |
 
 ## Kullanıcıdan beklenen
 - Kararlar devredildi (2026-12-04). Repo public, lisans çift: AGPL-3.0-only + ticari (D-047); ticari sözleşme metni, CLA ve marka tescili kullanıcıda.
@@ -42,7 +51,7 @@ Kullanıcı kararı bekleniyor (Faz 8 raporu "Sıradaki").
 - Çalıştır: `python3 scripts/gate_faz8.py --evidence <klasör> --out results/<tarih>-gate-faz8.json`
 - Ölçüm: 6/6; 4 platformda 10/10 saldırı; 29/29 bulgu; 2 sa soak RSS 5100→5128 KB x86 (results/2026-12-12-gate-faz8.json, -kapi8-*.json)
 - Karar: D-100
-- Açık/sorun: Windows `registered_word_wakes_through_its_event` yarışı (testte) düzeltildi; Faz 9 kullanıcıda
+- Açık/sorun: Windows `registered_word_wakes_through_its_event` yarışı (testte) düzeltildi; Faz 9 = kopyasız SDK API'si (D-101), adımlar docs/steps/faz-9/
 
 ### faz-8/06f-anahtar-kapsami-guncelleme-acl — tamam (37c0337)
 - Ne var: sign.rs `Scoped`, `parse_trusted`, `Trust::Scoped`, `keygen_allowing`, `verify(.., name)`; selfupdate.rs `good` dosyası (`read_good`/`write_good`); windows/sandbox.rs `GRANTS_FILE`, `wanted`, `stale`, `revoke_if_allowed`; serveslotd `keygen --allow`
