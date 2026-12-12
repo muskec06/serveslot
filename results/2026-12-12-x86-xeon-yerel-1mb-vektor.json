@@ -1,0 +1,121 @@
+{
+ "check": "intel-1mb-in-place",
+ "step": "faz-9/02b",
+ "date": "2026-12-12",
+ "machine": {
+  "arch": "x86_64",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "cpus": 4,
+  "kernel": "6.18.44-fc-v1607",
+  "python": "3.13.18"
+ },
+ "question": "Why is in-place reading of 1 MB records not faster than copying on Intel Xeon (2 MB L2/core)?",
+ "rejected": [
+  {
+   "try": "cldemote over the record in Loan::commit (push lines to the shared L3)",
+   "result": "publisher CPU about 3x (e.g. 1 MB: 88 -> 195 us/record); every path slower; single run, not kept"
+  },
+  {
+   "try": "prefetcht1 over the whole record at borrow",
+   "result": "1 MB loan 8621 vs copy 10137 MB/s, 2 MB worse; single run, not kept"
+  }
+ ],
+ "finding": "The record is still in the writer core's L2; the reader's loop decides how many lines are in flight. The copy path's glibc memcpy is AVX-dispatched; the same consume loop built for baseline x86-64 (SSE2) reads remotely at about copy speed, built for the host CPU (AVX2/AVX-512) it is 1.47x copy.",
+ "runs": {
+  "baseline_x86_64": [
+   {
+    "path": "rust-copy",
+    "size": 1048576,
+    "records": 512,
+    "secs": 0.0557,
+    "mb_per_s": 9635.8,
+    "records_per_s": 9189.5,
+    "cpu_us_per_record": {
+     "publisher": 97.66,
+     "subscriber": 97.66,
+     "total": 195.31
+    },
+    "publisher_line": "zc pub copy size=1048576 n=512 secs=0.063360 cpu_ms=50 sum=0",
+    "subscriber_line": "zc sub copy size=1048576 n=512 secs=0.055716 cpu_ms=50 sum=18446744073676128256",
+    "runs_mb_per_s": [
+     10729.3,
+     9635.8,
+     8489.7,
+     10355.3,
+     9605.2
+    ]
+   },
+   {
+    "path": "rust-loan",
+    "size": 1048576,
+    "records": 512,
+    "secs": 0.0533,
+    "mb_per_s": 10065.8,
+    "records_per_s": 9599.5,
+    "cpu_us_per_record": {
+     "publisher": 78.12,
+     "subscriber": 97.66,
+     "total": 175.78
+    },
+    "publisher_line": "zc pub loan size=1048576 n=512 secs=0.053510 cpu_ms=40 sum=0",
+    "subscriber_line": "zc sub loan size=1048576 n=512 secs=0.053336 cpu_ms=50 sum=18446744073676128256",
+    "runs_mb_per_s": [
+     10703.2,
+     9391.3,
+     12611.8,
+     10065.8,
+     9395.2
+    ]
+   }
+  ],
+  "target_cpu_native": [
+   {
+    "path": "rust-copy",
+    "size": 1048576,
+    "records": 512,
+    "secs": 0.0561,
+    "mb_per_s": 9577.7,
+    "records_per_s": 9134.0,
+    "cpu_us_per_record": {
+     "publisher": 97.66,
+     "subscriber": 78.12,
+     "total": 175.78
+    },
+    "publisher_line": "zc pub copy size=1048576 n=512 secs=0.057878 cpu_ms=50 sum=0",
+    "subscriber_line": "zc sub copy size=1048576 n=512 secs=0.056054 cpu_ms=40 sum=18446744073676128256",
+    "runs_mb_per_s": [
+     9614.6,
+     10063.2,
+     9457.3,
+     9577.7,
+     8977.0
+    ]
+   },
+   {
+    "path": "rust-loan",
+    "size": 1048576,
+    "records": 512,
+    "secs": 0.0381,
+    "mb_per_s": 14094.8,
+    "records_per_s": 13441.8,
+    "cpu_us_per_record": {
+     "publisher": 58.59,
+     "subscriber": 58.59,
+     "total": 117.19
+    },
+    "publisher_line": "zc pub loan size=1048576 n=512 secs=0.040153 cpu_ms=30 sum=0",
+    "subscriber_line": "zc sub loan size=1048576 n=512 secs=0.038090 cpu_ms=30 sum=18446744073676128256",
+    "runs_mb_per_s": [
+     14094.8,
+     11235.1,
+     11760.3,
+     14325.0,
+     14323.1
+    ]
+   }
+  ]
+ },
+ "note": "4 vCPU shared container: single runs vary by up to 40%; 5 repeats each, median reported. Built with -C target-cpu=native for the second set (CARGO_TARGET_DIR separate).",
+ "loan_vs_copy_baseline": 1.045,
+ "loan_vs_copy_native": 1.472
+}

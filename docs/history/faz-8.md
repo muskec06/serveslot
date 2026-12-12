@@ -158,3 +158,11 @@
 - Ölçüm: yok (doğruluk testleri; x86 Xeon konteyner, results/2026-12-12-x86-anahtar-kapsami.json)
 - Karar: D-099 (anahtar kapsamı; kapsamsız anahtar çalışma zamanını imzalayamaz)
 - Açık/sorun: X6 Windows testleri yalnız CI'da çalışır (yerelde `cargo check --target x86_64-pc-windows-msvc`); inceleme 29/29 kapalı veya belgeli
+
+### faz-8/07-faz8-kapisi — tamam (77f04e4, e67023e)
+- Ne var: scripts/gate_faz8.py (6 ölçüt, Faz 7 kapısını çağırır), scripts/collect_evidence.py (commit'in CI artefaktları → gate adları, ci-runs.json); CI saldırı çıktısı `saldiri-*.json` (Linux x86/arm64 hostile işi, macOS, Windows)
+- Sonraki adımın kullanacağı: `python3 scripts/collect_evidence.py --sha <commit> --dir <klasör>` → `gate_faz8.py --evidence <klasör>`
+- Çalıştır: `python3 scripts/gate_faz8.py --evidence <klasör> --out results/<tarih>-gate-faz8.json`
+- Ölçüm: 6/6; 4 platformda 10/10 saldırı; 29/29 bulgu; 2 sa soak RSS 5100→5128 KB x86 (results/2026-12-12-gate-faz8.json, -kapi8-*.json)
+- Karar: D-100
+- Açık/sorun: Windows `registered_word_wakes_through_its_event` yarışı (testte) düzeltildi; Faz 9 = kopyasız SDK API'si (D-101), adımlar docs/steps/faz-9/

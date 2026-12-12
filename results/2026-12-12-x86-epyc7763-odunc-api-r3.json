@@ -1,0 +1,415 @@
+{
+ "check": "zero-copy-baseline",
+ "step": "faz-9/02b",
+ "date": "2026-12-12",
+ "machine": {
+  "arch": "x86_64",
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "cpus": 4,
+  "kernel": "7.0.0-1020-azure",
+  "python": "3.12.3"
+ },
+ "bytes_per_case": 2147483648,
+ "repeat": 3,
+ "note": "CPU is user+system of each whole process (10 ms clock ticks, includes start and a 1.5 s idle wait); Python paths move the record only, Rust/C paths fill and read every byte",
+ "ratios": {
+  "65536": {
+   "inplace_vs_copy_throughput": 1.259,
+   "inplace_vs_copy_cpu": 0.683,
+   "loan_vs_copy_throughput": 1.255,
+   "loan_vs_inplace_throughput": 0.997,
+   "loan_vs_copy_cpu": 0.727,
+   "loan_vs_socket_throughput": 3.59,
+   "copy_vs_socket_throughput": 2.86,
+   "inplace_vs_socket_throughput": 3.602,
+   "c_copy_vs_socket_throughput": 1.843,
+   "python_copy_vs_socket_throughput": 2.088
+  },
+  "1048576": {
+   "inplace_vs_copy_throughput": 1.869,
+   "inplace_vs_copy_cpu": 0.45,
+   "loan_vs_copy_throughput": 1.84,
+   "loan_vs_inplace_throughput": 0.985,
+   "loan_vs_copy_cpu": 0.45,
+   "loan_vs_socket_throughput": 5.74,
+   "copy_vs_socket_throughput": 3.119,
+   "inplace_vs_socket_throughput": 5.831,
+   "c_copy_vs_socket_throughput": 1.649,
+   "python_copy_vs_socket_throughput": 4.052
+  },
+  "4194304": {
+   "inplace_vs_copy_throughput": 1.849,
+   "inplace_vs_copy_cpu": 0.515,
+   "loan_vs_copy_throughput": 1.834,
+   "loan_vs_inplace_throughput": 0.992,
+   "loan_vs_copy_cpu": 0.515,
+   "loan_vs_socket_throughput": 2.977,
+   "copy_vs_socket_throughput": 1.623,
+   "inplace_vs_socket_throughput": 3.002,
+   "c_copy_vs_socket_throughput": 1.516,
+   "python_copy_vs_socket_throughput": 1.975
+  }
+ },
+ "cases": [
+  {
+   "path": "rust-copy",
+   "size": 65536,
+   "records": 32768,
+   "secs": 0.1219,
+   "mb_per_s": 17622.4,
+   "records_per_s": 268896.5,
+   "cpu_us_per_record": {
+    "publisher": 3.36,
+    "subscriber": 3.36,
+    "total": 6.71
+   },
+   "publisher_line": "zc pub copy size=65536 n=32768 secs=0.121994 cpu_ms=110 sum=0",
+   "subscriber_line": "zc sub copy size=65536 n=32768 secs=0.121861 cpu_ms=110 sum=402653184",
+   "runs_mb_per_s": [
+    17622.4,
+    10781.0,
+    18074.5
+   ]
+  },
+  {
+   "path": "rust-inplace",
+   "size": 65536,
+   "records": 32768,
+   "secs": 0.0968,
+   "mb_per_s": 22194.6,
+   "records_per_s": 338662.8,
+   "cpu_us_per_record": {
+    "publisher": 2.44,
+    "subscriber": 2.14,
+    "total": 4.58
+   },
+   "publisher_line": "zc pub inplace size=65536 n=32768 secs=0.096865 cpu_ms=80 sum=0",
+   "subscriber_line": "zc sub inplace size=65536 n=32768 secs=0.096757 cpu_ms=70 sum=402653184",
+   "runs_mb_per_s": [
+    22675.5,
+    22194.6,
+    19717.6
+   ]
+  },
+  {
+   "path": "rust-loan",
+   "size": 65536,
+   "records": 32768,
+   "secs": 0.0971,
+   "mb_per_s": 22120.8,
+   "records_per_s": 337536.1,
+   "cpu_us_per_record": {
+    "publisher": 2.75,
+    "subscriber": 2.14,
+    "total": 4.88
+   },
+   "publisher_line": "zc pub loan size=65536 n=32768 secs=0.097203 cpu_ms=90 sum=0",
+   "subscriber_line": "zc sub loan size=65536 n=32768 secs=0.097080 cpu_ms=70 sum=402653184",
+   "runs_mb_per_s": [
+    22120.8,
+    22221.0,
+    21739.2
+   ]
+  },
+  {
+   "path": "c-copy",
+   "size": 65536,
+   "records": 32768,
+   "secs": 0.1891,
+   "mb_per_s": 11356.5,
+   "records_per_s": 173286.7,
+   "cpu_us_per_record": {
+    "publisher": 4.76,
+    "subscriber": 5.77,
+    "total": 10.53
+   },
+   "publisher_line": "zc pub copy size=65536 n=32768 secs=0.189300 cpu_ms=156 sum=0",
+   "subscriber_line": "zc sub copy size=65536 n=32768 secs=0.189097 cpu_ms=189 sum=402653184",
+   "runs_mb_per_s": [
+    11356.5,
+    12170.8,
+    10353.0
+   ]
+  },
+  {
+   "path": "python-copy",
+   "size": 65536,
+   "records": 32768,
+   "secs": 0.1669,
+   "mb_per_s": 12866.3,
+   "records_per_s": 196324.9,
+   "cpu_us_per_record": {
+    "publisher": 6.07,
+    "subscriber": 6.1,
+    "total": 12.18
+   },
+   "publisher_line": "zc pub copy size=65536 n=32768 secs=0.167194 cpu_ms=199 sum=0",
+   "subscriber_line": "zc sub copy size=65536 n=32768 secs=0.166907 cpu_ms=200 sum=536854528",
+   "runs_mb_per_s": [
+    12866.3,
+    12802.8,
+    12979.7
+   ]
+  },
+  {
+   "path": "socket-rust",
+   "size": 65536,
+   "records": 32768,
+   "secs": 0.3486,
+   "mb_per_s": 6161.1,
+   "records_per_s": 94010.4,
+   "cpu_us_per_record": {
+    "publisher": 10.07,
+    "subscriber": 8.85,
+    "total": 18.92
+   },
+   "publisher_line": "zc sockpub socket size=65536 n=32768 secs=0.348592 cpu_ms=330 sum=0",
+   "subscriber_line": "zc socksub socket size=65536 n=32768 secs=0.348557 cpu_ms=290 sum=402653184",
+   "runs_mb_per_s": [
+    6161.1,
+    6212.7,
+    5746.5
+   ]
+  },
+  {
+   "path": "rust-copy",
+   "size": 1048576,
+   "records": 2048,
+   "secs": 0.1056,
+   "mb_per_s": 20328.9,
+   "records_per_s": 19387.1,
+   "cpu_us_per_record": {
+    "publisher": 48.83,
+    "subscriber": 48.83,
+    "total": 97.66
+   },
+   "publisher_line": "zc pub copy size=1048576 n=2048 secs=0.107527 cpu_ms=100 sum=0",
+   "subscriber_line": "zc sub copy size=1048576 n=2048 secs=0.105637 cpu_ms=100 sum=18446744073577431040",
+   "runs_mb_per_s": [
+    20579.4,
+    20328.9,
+    20056.8
+   ]
+  },
+  {
+   "path": "rust-inplace",
+   "size": 1048576,
+   "records": 2048,
+   "secs": 0.0565,
+   "mb_per_s": 37999.1,
+   "records_per_s": 36238.8,
+   "cpu_us_per_record": {
+    "publisher": 24.41,
+    "subscriber": 19.53,
+    "total": 43.95
+   },
+   "publisher_line": "zc pub inplace size=1048576 n=2048 secs=0.057493 cpu_ms=50 sum=0",
+   "subscriber_line": "zc sub inplace size=1048576 n=2048 secs=0.056514 cpu_ms=40 sum=18446744073577431040",
+   "runs_mb_per_s": [
+    38571.8,
+    37313.8,
+    37999.1
+   ]
+  },
+  {
+   "path": "rust-loan",
+   "size": 1048576,
+   "records": 2048,
+   "secs": 0.0574,
+   "mb_per_s": 37410.7,
+   "records_per_s": 35677.6,
+   "cpu_us_per_record": {
+    "publisher": 24.41,
+    "subscriber": 19.53,
+    "total": 43.95
+   },
+   "publisher_line": "zc pub loan size=1048576 n=2048 secs=0.058242 cpu_ms=50 sum=0",
+   "subscriber_line": "zc sub loan size=1048576 n=2048 secs=0.057403 cpu_ms=40 sum=18446744073577431040",
+   "runs_mb_per_s": [
+    38528.2,
+    37410.7,
+    37288.5
+   ]
+  },
+  {
+   "path": "c-copy",
+   "size": 1048576,
+   "records": 2048,
+   "secs": 0.1999,
+   "mb_per_s": 10743.6,
+   "records_per_s": 10245.9,
+   "cpu_us_per_record": {
+    "publisher": 63.48,
+    "subscriber": 96.19,
+    "total": 159.67
+   },
+   "publisher_line": "zc pub copy size=1048576 n=2048 secs=0.201349 cpu_ms=130 sum=0",
+   "subscriber_line": "zc sub copy size=1048576 n=2048 secs=0.199884 cpu_ms=197 sum=18446744073577431040",
+   "runs_mb_per_s": [
+    8972.0,
+    12568.5,
+    10743.6
+   ]
+  },
+  {
+   "path": "python-copy",
+   "size": 1048576,
+   "records": 2048,
+   "secs": 0.0813,
+   "mb_per_s": 26405.5,
+   "records_per_s": 25182.3,
+   "cpu_us_per_record": {
+    "publisher": 55.66,
+    "subscriber": 53.71,
+    "total": 109.38
+   },
+   "publisher_line": "zc pub copy size=1048576 n=2048 secs=0.082870 cpu_ms=114 sum=0",
+   "subscriber_line": "zc sub copy size=1048576 n=2048 secs=0.081327 cpu_ms=110 sum=2096128",
+   "runs_mb_per_s": [
+    27648.8,
+    26067.4,
+    26405.5
+   ]
+  },
+  {
+   "path": "socket-rust",
+   "size": 1048576,
+   "records": 2048,
+   "secs": 0.3295,
+   "mb_per_s": 6517.0,
+   "records_per_s": 6215.1,
+   "cpu_us_per_record": {
+    "publisher": 151.37,
+    "subscriber": 126.95,
+    "total": 278.32
+   },
+   "publisher_line": "zc sockpub socket size=1048576 n=2048 secs=0.330693 cpu_ms=310 sum=0",
+   "subscriber_line": "zc socksub socket size=1048576 n=2048 secs=0.329521 cpu_ms=260 sum=18446744073577431040",
+   "runs_mb_per_s": [
+    6388.9,
+    7236.3,
+    6517.0
+   ]
+  },
+  {
+   "path": "rust-copy",
+   "size": 4194304,
+   "records": 512,
+   "secs": 0.2047,
+   "mb_per_s": 10493.0,
+   "records_per_s": 2501.7,
+   "cpu_us_per_record": {
+    "publisher": 390.62,
+    "subscriber": 253.91,
+    "total": 644.53
+   },
+   "publisher_line": "zc pub copy size=4194304 n=512 secs=0.211910 cpu_ms=200 sum=0",
+   "subscriber_line": "zc sub copy size=4194304 n=512 secs=0.204659 cpu_ms=130 sum=18446744073575464960",
+   "runs_mb_per_s": [
+    10914.3,
+    10493.0,
+    10080.3
+   ]
+  },
+  {
+   "path": "rust-inplace",
+   "size": 4194304,
+   "records": 512,
+   "secs": 0.1107,
+   "mb_per_s": 19400.4,
+   "records_per_s": 4625.4,
+   "cpu_us_per_record": {
+    "publisher": 175.78,
+    "subscriber": 156.25,
+    "total": 332.03
+   },
+   "publisher_line": "zc pub inplace size=4194304 n=512 secs=0.113120 cpu_ms=90 sum=0",
+   "subscriber_line": "zc sub inplace size=4194304 n=512 secs=0.110693 cpu_ms=80 sum=18446744073575464960",
+   "runs_mb_per_s": [
+    18668.9,
+    19400.4,
+    19541.8
+   ]
+  },
+  {
+   "path": "rust-loan",
+   "size": 4194304,
+   "records": 512,
+   "secs": 0.1116,
+   "mb_per_s": 19243.9,
+   "records_per_s": 4588.1,
+   "cpu_us_per_record": {
+    "publisher": 175.78,
+    "subscriber": 156.25,
+    "total": 332.03
+   },
+   "publisher_line": "zc pub loan size=4194304 n=512 secs=0.113838 cpu_ms=90 sum=0",
+   "subscriber_line": "zc sub loan size=4194304 n=512 secs=0.111593 cpu_ms=80 sum=18446744073575464960",
+   "runs_mb_per_s": [
+    18407.0,
+    19243.9,
+    19559.0
+   ]
+  },
+  {
+   "path": "c-copy",
+   "size": 4194304,
+   "records": 512,
+   "secs": 0.2192,
+   "mb_per_s": 9798.2,
+   "records_per_s": 2336.1,
+   "cpu_us_per_record": {
+    "publisher": 443.36,
+    "subscriber": 386.72,
+    "total": 830.08
+   },
+   "publisher_line": "zc pub copy size=4194304 n=512 secs=0.226252 cpu_ms=227 sum=0",
+   "subscriber_line": "zc sub copy size=4194304 n=512 secs=0.219172 cpu_ms=198 sum=18446744073575464960",
+   "runs_mb_per_s": [
+    9190.1,
+    9988.8,
+    9798.2
+   ]
+  },
+  {
+   "path": "python-copy",
+   "size": 4194304,
+   "records": 512,
+   "secs": 0.1683,
+   "mb_per_s": 12763.6,
+   "records_per_s": 3043.1,
+   "cpu_us_per_record": {
+    "publisher": 408.2,
+    "subscriber": 291.02,
+    "total": 699.22
+   },
+   "publisher_line": "zc pub copy size=4194304 n=512 secs=0.174076 cpu_ms=209 sum=0",
+   "subscriber_line": "zc sub copy size=4194304 n=512 secs=0.168251 cpu_ms=149 sum=130816",
+   "runs_mb_per_s": [
+    13090.8,
+    11939.8,
+    12763.6
+   ]
+  },
+  {
+   "path": "socket-rust",
+   "size": 4194304,
+   "records": 512,
+   "secs": 0.3322,
+   "mb_per_s": 6463.5,
+   "records_per_s": 1541.0,
+   "cpu_us_per_record": {
+    "publisher": 625.0,
+    "subscriber": 488.28,
+    "total": 1113.28
+   },
+   "publisher_line": "zc sockpub socket size=4194304 n=512 secs=0.336400 cpu_ms=320 sum=0",
+   "subscriber_line": "zc socksub socket size=4194304 n=512 secs=0.332249 cpu_ms=250 sum=18446744073575464960",
+   "runs_mb_per_s": [
+    6676.8,
+    6421.7,
+    6463.5
+   ]
+  }
+ ]
+}

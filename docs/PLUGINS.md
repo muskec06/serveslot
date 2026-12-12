@@ -50,7 +50,15 @@ dropping the loan publishes nothing) and `Subscriber::borrow()` /
 `borrow_timeout(t)` lend the next record until the borrow is dropped. On a
 lossy topic the publisher may overwrite a borrowed record:
 `Borrowed::intact()` says whether it did, and an overwritten record counts
-as lost.
+as lost. Reading in place pays off most when the reading loop keeps
+many loads in flight: a record that still sits in the writer core's cache
+(up to about the L2 size, 1-2 MB) is fetched line by line from that core.
+On an Intel Xeon with 2 MB L2 a plain byte/word loop built for baseline
+x86-64 read 1 MB records in place only as fast as copying them (1.04x);
+built with `-C target-cpu=x86-64-v3` (or native) it was 1.47x
+(results/2026-12-12-x86-xeon-yerel-1mb-vektor.json). On AMD EPYC 7763 and
+arm64 the in-place path led copying by 1.7-1.8x at 1 MB either way
+(results/2026-12-12-*-odunc-api-r3.json).
 A plugin built with an SDK that speaks protocol 3 reads it lossy. A
 subscriber that exits or crashes, or closes the topic (`ssp_close`,
 `Topic.close()`), stops holding back the publisher. A subscriber installed while serveslotd
