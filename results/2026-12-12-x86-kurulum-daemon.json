@@ -1,0 +1,25 @@
+{
+ "check": "install-daemon-review-fixes",
+ "step": "faz-8/06e",
+ "date": "2026-12-12",
+ "machine": {
+  "arch": "x86_64",
+  "kernel": "6.18.44-fc-v1607",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz"
+ },
+ "tests": {
+  "P3 install refuses a set the daemon would refuse (package_attacks packages_the_daemon_would_refuse_are_not_installed)": "ok",
+  "P3 a broken slot does not stop the others (serveslotd smoke a_broken_slot_does_not_stop_the_others)": "ok",
+  "P6 member changed during extraction refused before write (package_attacks members_are_checked_before_they_are_written)": "ok",
+  "P7 slot changes wait for the per-slot lock (install.rs slot_changes_wait_for_the_lock)": "ok",
+  "P8 replacing a file follows no planted symlink (osutil.rs replacing_a_file_follows_no_symlink)": "ok",
+  "P9 slow status client cut off (status.rs a_slow_client_is_cut_off)": "ok"
+ },
+ "slow_status_client": {
+  "client": "1 byte every 300 ms, 20 bytes",
+  "budget_s": 1.0,
+  "test_run_s": 1.2,
+  "before": "about 32 s per connection (06b review, read from code, not measured)"
+ },
+ "check_sh": "OK"
+}

@@ -273,3 +273,40 @@ fn late_manifest() -> String {
         cmd.display().to_string()
     )
 }
+
+/// faz-8/06e P3: a slot the daemon cannot run (here: a second publisher of
+/// a topic) is skipped with a warning; the others start.
+#[test]
+fn a_broken_slot_does_not_stop_the_others() {
+    let d = tmp("skip");
+    let slots = d.join("slots");
+    for name in ["a", "b"] {
+        fs::create_dir_all(slots.join(name)).unwrap();
+        fs::write(
+            slots.join(name).join("slot.toml"),
+            format!(
+                "name = {name:?}\nversion = \"1\"\nexec = \"/bin/sleep\"\nargs = [\"30\"]\n\
+                 [[publish]]\ntopic = \"t\"\nrecord_size = 64\n"
+            ),
+        )
+        .unwrap();
+    }
+    let cfg = Config {
+        state_dir: d.join("state"),
+        cgroup: false,
+        run_as: RunAs::Same,
+        stop_grace: Duration::from_millis(200),
+        ..Config::default()
+    };
+    let (mut sup, warnings) = serveslotd::start(&slots, cfg).unwrap();
+    assert!(
+        warnings
+            .iter()
+            .any(|w| w.starts_with("skipped:") && w.contains("already claimed")),
+        "{warnings:?}"
+    );
+    let names: Vec<String> = sup.status().into_iter().map(|s| s.name).collect();
+    assert_eq!(names, ["a"]);
+    sup.shutdown();
+    let _ = fs::remove_dir_all(&d);
+}

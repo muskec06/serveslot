@@ -62,11 +62,14 @@ pub fn check(dir: &Path) -> Vec<String> {
 pub fn start(dir: &Path, cfg: Config) -> Result<(Supervisor, Vec<String>), Vec<String>> {
     install::recover(dir).map_err(|e| vec![format!("recovering {}: {e}", dir.display())])?;
     let report = manifest::check_dir(dir);
-    if !report.is_ok() {
-        return Err(report.errors.iter().map(|e| e.to_string()).collect());
-    }
     let mut warnings: Vec<String> = report.warnings.iter().map(|w| w.to_string()).collect();
-    let (mut sup, w) = Supervisor::new(cfg, report.loaded).map_err(|e| vec![e.to_string()])?;
+    // A slot that cannot run is skipped and reported; the others start.
+    let (loaded, errors) = manifest::usable(report);
+    if loaded.is_empty() && !errors.is_empty() {
+        return Err(errors.iter().map(|e| e.to_string()).collect());
+    }
+    warnings.extend(errors.iter().map(|e| format!("skipped: {e}")));
+    let (mut sup, w) = Supervisor::new(cfg, loaded).map_err(|e| vec![e.to_string()])?;
     warnings.extend(w);
     sup.start_all();
     Ok((sup, warnings))

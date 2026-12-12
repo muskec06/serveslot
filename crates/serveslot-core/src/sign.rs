@@ -126,9 +126,10 @@ pub fn keygen(base: &Path, comment: &str) -> Result<(PathBuf, PathBuf), String> 
         .and_then(|()| f.sync_all())
         .map_err(|e| e.to_string())?;
     let comment = comment.replace('\n', " ");
-    fs::write(
+    crate::osutil::write_replace(
         &public,
-        format!("{PUBLIC_TAG} {} {comment}\n", hex(&kp.pk[..])),
+        format!("{PUBLIC_TAG} {} {comment}\n", hex(&kp.pk[..])).as_bytes(),
+        0o644,
     )
     .map_err(|e| format!("{}: {e}", public.display()))?;
     Ok((key, public))

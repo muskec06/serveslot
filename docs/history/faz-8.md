@@ -95,3 +95,11 @@
 - Ölçüm: joins-frozen ve freeze'de 3 kurban 1500/1500 kayıpsız; freeze saldırganı "held back ... 5 times" ile Failed (x86 konteyner, results/2026-12-11-x86-paylasimli-bellek-duzeltmeleri.json)
 - Karar: D-094
 - Açık/sorun: ödünç dilim düşman yayıncıda değişebilir (S2) → belgelendi; CI linux/windows/audit yeşil, macOS 4 denemede runner alamadı (GitHub arm64 kapasitesi) → sonraki push doğrular
+
+### faz-8/06d1-seccomp-yetenekler — tamam (935968c)
+- Ne var: child.rs `drop_root_capabilities` (kök kalan eklenti: sınır kümesi boş, SECBIT_NOROOT kilitli, capset boş); sandbox.rs aygıt mknod reddi, `needs.net` yoksa soket izin listesi (AF_UNIX, AF_NETLINK); tablolar: fanotify_init, pidfd_getfd, process_madvise, arm socketcall; 06d → 06d1/06d2
+- Sonraki adımın kullanacağı: testee `hostile::hardening(pid)`; sandbox.rs `run_args` (BPF yorumlayıcı arg0–2)
+- Çalıştır: `cargo test -p serveslot-core --test sandbox` · `sudo python3 scripts/hostile_check.py --bin target/release`
+- Ölçüm: hostile_check kök kip 68/68 (x86 Xeon konteyner, results/2026-12-11-x86-guvenlik-06d1.json)
+- Karar: D-095
+- Açık/sorun: tablo üreteci (scripts/gen_seccomp_tables.py) repoda hiç yoktu; tablolar elle, yerel ABI libc'ye karşı testli

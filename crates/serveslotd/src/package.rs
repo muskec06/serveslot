@@ -145,7 +145,7 @@ fn read(p: &Path) -> Result<String, String> {
 fn sign_sums(sums: &Path, signer: &Signer) -> Result<String, String> {
     let text = read(sums)?;
     let out = sig_path(sums);
-    std::fs::write(&out, signer.sign_release(&text))
+    serveslot_core::osutil::write_replace(&out, signer.sign_release(&text).as_bytes(), 0o644)
         .map_err(|e| format!("{}: {e}", out.display()))?;
     Ok(format!(
         "wrote {} (key {})",

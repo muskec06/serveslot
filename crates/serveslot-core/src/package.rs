@@ -398,9 +398,45 @@ pub fn pack(
             return Err(format!("two binaries for {arch}"));
         }
     }
-    let tmp = out.with_extension("slot.tmp");
+    let (tmp, file) = crate::osutil::create_temp_beside(out, 0o644)
+        .map_err(|e| format!("{}: {e}", out.display()))?;
+    let res = write_package(file, &text, &by_arch, dir, &exec, signer);
+    let written = match res {
+        Ok(w) => w,
+        Err(e) => {
+            let _ = fs::remove_file(&tmp);
+            return Err(e);
+        }
+    };
+    crate::osutil::rename(&tmp, out).map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        e.to_string()
+    })?;
+    let (sums_text, signature, members) = written;
+    Ok(Package {
+        manifest: m,
+        manifest_text: text,
+        arches: by_arch.values().map(|(_, a)| a.to_string()).collect(),
+        members,
+        sums: sums_text,
+        signature,
+    })
+}
+
+/// Sums text, signature and members of a package written into `file`.
+type Written = (String, Option<String>, Vec<(String, u64)>);
+
+/// Writes the package members into `file` and syncs it.
+fn write_package(
+    file: File,
+    text: &str,
+    by_arch: &BTreeMap<usize, (Vec<u8>, &'static str)>,
+    dir: &Path,
+    exec: &str,
+    signer: Option<&Signer>,
+) -> Result<Written, String> {
     let mut w = TarWriter {
-        w: io::BufWriter::new(File::create(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?),
+        w: io::BufWriter::new(file),
     };
     let mut sums = BTreeMap::new();
     let mut members = Vec::new();
@@ -414,7 +450,7 @@ pub fn pack(
     for (data, arch) in by_arch.values() {
         add(&mut w, format!("bin/{arch}/{exec}"), data, 0o755)?;
     }
-    for rel in data_files(dir, &exec)? {
+    for rel in data_files(dir, exec)? {
         let data = fs::read(dir.join(&rel)).map_err(|e| e.to_string())?;
         // Member names always use '/', whatever this system's separator.
         let parts: Option<Vec<&str>> = rel.components().map(|c| c.as_os_str().to_str()).collect();
@@ -434,15 +470,7 @@ pub fn pack(
         .map_err(|e| e.to_string())?
         .sync_all()
         .map_err(|e| e.to_string())?;
-    fs::rename(&tmp, out).map_err(|e| e.to_string())?;
-    Ok(Package {
-        manifest: m,
-        manifest_text: text,
-        arches: by_arch.values().map(|(_, a)| a.to_string()).collect(),
-        members,
-        sums: sums_text,
-        signature,
-    })
+    Ok((sums_text, signature, members))
 }
 
 /// Reads and verifies a package without writing anything.
@@ -528,22 +556,55 @@ pub fn extract(
             ))?
             .to_string(),
     };
-    fs::create_dir(dest).map_err(|e| format!("{}: {e}", dest.display()))?;
-    let res = extract_into(path, dest, &pkg, &chosen);
-    if let Err(e) = res {
-        let _ = fs::remove_dir_all(dest);
-        return Err(e);
-    }
+    unpack(path, dest, &pkg, &chosen)?;
     Ok((pkg, chosen, signer))
+}
+
+/// Creates `dest` and unpacks `path` into it, checking every member
+/// against `pkg`'s sums; removes `dest` on failure.
+fn unpack(path: &Path, dest: &Path, pkg: &Package, arch: &str) -> Result<(), String> {
+    fs::create_dir(dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+    let res = extract_into(path, dest, pkg, arch);
+    if res.is_err() {
+        let _ = fs::remove_dir_all(dest);
+    }
+    res
+}
+
+/// Test hook (faz-8/06e P6): unpacks `path` against the sums of `pkg`, an
+/// earlier [`inspect`] (of possibly another file), for this machine's
+/// architecture.
+#[doc(hidden)]
+pub fn extract_checked(path: &Path, dest: &Path, pkg: &Package) -> Result<(), String> {
+    let arch = runnable_arches()
+        .into_iter()
+        .find(|a| pkg.arches.iter().any(|x| x == a))
+        .ok_or("no runnable architecture")?;
+    unpack(path, dest, pkg, arch)
 }
 
 fn extract_into(path: &Path, dest: &Path, pkg: &Package, arch: &str) -> Result<(), String> {
     let exec = exec_name(&pkg.manifest)?.to_string();
     let bin = format!("bin/{arch}/{exec}");
     let mut r = io::BufReader::new(File::open(path).map_err(|e| e.to_string())?);
-    // Second read: the file may have changed since `inspect`; read_all
-    // verifies the sums again, and the result must equal the first read.
+    // The signed sums of the first read: every member is checked against
+    // them before a byte of it is written (faz-8/06e P6); the file may have
+    // changed since `inspect`.
+    let signed: BTreeMap<&str, &str> = pkg
+        .sums
+        .lines()
+        .filter_map(|l| l.split_once("  ").map(|(h, n)| (n, h)))
+        .collect();
+    // Second read: read_all verifies the sums again, and the result must
+    // equal the first read.
     let read = read_all(&mut r, |name, data| {
+        let mut h = Sha256::default();
+        h.update(data);
+        if signed.get(name).copied() != Some(sha256::hex(&h.finish()).as_str()) {
+            return Err(format!(
+                "{name}: not as signed (package changed while being extracted)"
+            ));
+        }
         let (rel, mode) = if name == "slot.toml" {
             (name.to_string(), 0o644)
         } else if name == bin {

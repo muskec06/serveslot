@@ -46,6 +46,18 @@ signed package cannot bring back a fixed hole. `serveslotd install
 --allow-downgrade` goes back on purpose; automatic rollback of a failing
 new version still returns to the previous one.
 
+Install checks the new manifest on its own and against the installed
+slots (duplicate names, two publishers of one topic) before it writes
+anything; a slot that still fails at start is skipped with a warning and
+the others run. Each member is hashed against the signed sums while it is
+extracted, so a package changed during install is refused. Install,
+rollback, removal and recovery of one slot take a per-slot lock
+(`.serveslot-lock`), so a CLI install and a daemon rollback do not
+interleave. Temporary files are created with fresh random names
+(`create_new`) and renamed into place, so a planted symlink is not
+followed. The status socket gives each client one second in total and
+handles at most eight per turn, so a slow client cannot hold the daemon.
+
 ### Slots folder
 
 The slots folder (`/var/lib/serveslot/slots`, or `--root`) and the trust

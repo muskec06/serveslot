@@ -636,6 +636,27 @@ pub fn check_dir(dir: &Path) -> Report {
     report
 }
 
+/// The manifests of `report` that can run together: those that loaded,
+/// minus any that a cross-manifest check (`validate_set`) refuses, which
+/// are returned with the reasons (faz-8/06e P3: one broken slot must not
+/// stop the others).
+pub fn usable(report: Report) -> (Vec<Loaded>, Vec<Diag>) {
+    let Report {
+        mut loaded,
+        mut errors,
+        ..
+    } = report;
+    loop {
+        let (errs, _) = validate_set(&loaded);
+        if errs.is_empty() {
+            break;
+        }
+        loaded.retain(|l| !errs.iter().any(|e| e.file == l.file));
+        errors.extend(errs);
+    }
+    (loaded, errors)
+}
+
 /// Human-readable one-block summary of a manifest.
 pub fn summary(l: &Loaded) -> String {
     let m = &l.manifest;

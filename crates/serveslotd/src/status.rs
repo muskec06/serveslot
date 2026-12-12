@@ -459,11 +459,9 @@ fn human(s: f64) -> String {
 /// Writes `text` to `path` atomically (temporary file, then rename), so a
 /// collector never reads half a file.
 pub fn write_atomic(path: &Path, text: &str) -> io::Result<()> {
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
-    let tmp = PathBuf::from(tmp);
-    std::fs::write(&tmp, text)?;
-    std::fs::rename(&tmp, path)
+    // An unpredictable temporary name (faz-8/06e P8): the daemon may run as
+    // root and write into a folder others can write.
+    serveslot_core::osutil::write_replace(path, text.as_bytes(), 0o644)
 }
 
 /// Path of the control socket for `state_dir`.
@@ -476,7 +474,7 @@ pub use unix::{query, ControlSocket};
 
 #[cfg(unix)]
 mod unix {
-    use std::io::{self, BufRead, BufReader, Read, Write};
+    use std::io::{self, Read, Write};
     use std::os::fd::AsFd;
     use std::os::unix::fs::PermissionsExt;
     use std::os::unix::net::{UnixListener, UnixStream};
@@ -511,7 +509,8 @@ mod unix {
             Ok(Self { listener, path })
         }
 
-        /// Answers every pending client; `render(json)` gives the reply.
+        /// Answers up to [`MAX_PER_TURN`] pending clients, each within
+        /// [`CLIENT_BUDGET`]; `render(json)` gives the reply.
         /// Never blocks for long: a client gets 500 ms to send its line.
         /// The listening socket, readable when a client connects.
         pub fn fd(&self) -> std::os::fd::BorrowedFd<'_> {
@@ -520,7 +519,12 @@ mod unix {
         }
 
         pub fn serve(&self, mut render: impl FnMut(bool) -> String) {
-            while let Ok((stream, _)) = self.listener.accept() {
+            // At most a few clients per call: the loop serves the rest at
+            // its next turn, plugins keep being supervised meanwhile.
+            for _ in 0..MAX_PER_TURN {
+                let Ok((stream, _)) = self.listener.accept() else {
+                    break;
+                };
                 // A plugin of a non-root serveslotd has the same uid, so
                 // the socket's mode does not keep it out: check the peer.
                 if !serveslot_core::platform::child::peer_trusted(stream.as_fd()) {
@@ -531,18 +535,45 @@ mod unix {
         }
     }
 
+    /// Clients answered per [`ControlSocket::serve`] call.
+    const MAX_PER_TURN: usize = 8;
+    /// The whole exchange with one client, request and reply (faz-8/06e P9:
+    /// a per-read timeout let a client that sends a byte at a time hold
+    /// the main loop for half a minute).
+    pub(crate) const CLIENT_BUDGET: Duration = Duration::from_secs(1);
+
     fn answer(stream: UnixStream, render: &mut impl FnMut(bool) -> String) -> io::Result<()> {
+        let end = std::time::Instant::now() + CLIENT_BUDGET;
+        let left = || {
+            end.checked_duration_since(std::time::Instant::now())
+                .filter(|d| !d.is_zero())
+                .ok_or_else(|| io::Error::new(io::ErrorKind::TimedOut, "status client too slow"))
+        };
         stream.set_nonblocking(false)?;
-        stream.set_read_timeout(Some(Duration::from_millis(500)))?;
-        stream.set_write_timeout(Some(Duration::from_millis(500)))?;
-        let mut line = String::new();
-        BufReader::new((&stream).take(64)).read_line(&mut line)?;
-        let reply = match line.trim() {
+        let mut line = Vec::new();
+        let mut byte = [0u8; 1];
+        while line.len() < 64 && !line.ends_with(b"\n") {
+            stream.set_read_timeout(Some(left()?))?;
+            match (&stream).read(&mut byte)? {
+                0 => break,
+                _ => line.push(byte[0]),
+            }
+        }
+        let reply = match String::from_utf8_lossy(&line).trim() {
             "json" => render(true),
             "text" => render(false),
             other => format!("error: unknown request {other:?} (json or text)\n"),
         };
-        (&stream).write_all(reply.as_bytes())
+        let mut rest = reply.as_bytes();
+        while !rest.is_empty() {
+            stream.set_write_timeout(Some(left()?))?;
+            let n = (&stream).write(rest)?;
+            if n == 0 {
+                return Err(io::ErrorKind::WriteZero.into());
+            }
+            rest = &rest[n..];
+        }
+        Ok(())
     }
 
     impl Drop for ControlSocket {
@@ -565,6 +596,41 @@ mod unix {
         let mut out = String::new();
         s.read_to_string(&mut out)?;
         Ok(out)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        /// faz-8/06e P9: a client that sends one byte at a time cannot hold
+        /// the daemon's loop beyond its budget.
+        #[test]
+        fn a_slow_client_is_cut_off() {
+            let d = std::env::temp_dir().join(format!("serveslot-p9-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&d);
+            let sock = ControlSocket::bind(&d).unwrap();
+            let path = super::super::socket_path(&d);
+            let client = std::thread::spawn(move || {
+                let mut s = UnixStream::connect(&path).unwrap();
+                for _ in 0..20 {
+                    if s.write_all(b"j").is_err() {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(300));
+                }
+            });
+            std::thread::sleep(Duration::from_millis(100));
+            let t0 = std::time::Instant::now();
+            sock.serve(|_| "x\n".into());
+            let took = t0.elapsed();
+            assert!(
+                took < CLIENT_BUDGET + Duration::from_millis(500),
+                "{took:?}"
+            );
+            drop(sock);
+            let _ = client.join();
+            let _ = std::fs::remove_dir_all(&d);
+        }
     }
 }
 

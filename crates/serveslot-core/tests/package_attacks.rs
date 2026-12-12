@@ -260,3 +260,63 @@ fn hostile_archives_are_refused_before_anything_is_written() {
     install::install(&pkg, &e.root(), &Trust::AllowUnsigned).unwrap();
     let _ = fs::remove_dir_all(&e.dir);
 }
+
+impl Env {
+    /// A signed package of plugin `name` 1.0.0 with `extra` manifest text.
+    fn package_of(&self, name: &str, extra: &str) -> PathBuf {
+        let src = self.dir.join(format!("src-{name}"));
+        fs::create_dir_all(&src).unwrap();
+        fs::write(
+            src.join("slot.toml"),
+            format!("name = {name:?}\nversion = \"1.0.0\"\nexec = \"run.sh\"\n{extra}"),
+        )
+        .unwrap();
+        fs::write(src.join("run.sh"), "#!/bin/sh\n").unwrap();
+        let out = self.dir.join(format!("{name}.slot"));
+        package::pack(&src, &[], &out, Some(&self.signer)).unwrap();
+        out
+    }
+}
+
+/// faz-8/06e P3: what the daemon would refuse is refused at install, so a
+/// bad package cannot be installed next to working slots.
+#[test]
+fn packages_the_daemon_would_refuse_are_not_installed() {
+    let e = env("validate");
+    let publish = "[[publish]]\ntopic = \"t\"\nrecord_size = 64\n";
+    install::install(&e.package_of("a", publish), &e.root(), &e.trust).unwrap();
+    // A second publisher of the same topic.
+    let err = install::install(&e.package_of("b", publish), &e.root(), &e.trust).unwrap_err();
+    assert!(err.contains("already claimed"), "{err}");
+    assert!(!e.root().join("b").exists());
+    // Invalid on its own.
+    let err = install::install(
+        &e.package_of("c", "[limits]\nprocesses = 0\n"),
+        &e.root(),
+        &e.trust,
+    )
+    .unwrap_err();
+    assert!(err.contains("limits.processes"), "{err}");
+    // A slot does not conflict with its own older version.
+    install::install(&e.package_of("a", publish), &e.root(), &e.trust).unwrap();
+    let _ = fs::remove_dir_all(&e.dir);
+}
+
+/// faz-8/06e P6: a member that differs from the signed sums is refused
+/// before it is written (here: the package file changes between inspect
+/// and extract, simulated by extracting a package against the sums of
+/// another build).
+#[test]
+fn members_are_checked_before_they_are_written() {
+    let e = env("p6");
+    let a = e.package("1.0.0", Some(&e.signer));
+    let pkg = package::inspect(&a).unwrap();
+    // Swap the file for another signed build of the same version.
+    fs::write(e.dir.join("src-1.0.0/run.sh"), "#!/bin/sh\necho other\n").unwrap();
+    package::pack(&e.dir.join("src-1.0.0"), &[], &a, Some(&e.signer)).unwrap();
+    let dest = e.dir.join("out");
+    let err = package::extract_checked(&a, &dest, &pkg).unwrap_err();
+    assert!(err.contains("not as signed"), "{err}");
+    assert!(!dest.exists(), "nothing may stay behind");
+    let _ = fs::remove_dir_all(&e.dir);
+}

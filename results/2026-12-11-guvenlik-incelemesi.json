@@ -104,49 +104,49 @@
    "area": "install",
    "severity": "medium",
    "finding": "Install only parses the manifest; validate/validate_set run at daemon start, a bad slot stops every plugin",
-   "status": "06e"
+   "status": "fixed 06e: install validates alone and against installed slots (install.rs check_against_installed); daemon skips bad slots (manifest::usable); tests package_attacks packages_the_daemon_would_refuse_are_not_installed, smoke a_broken_slot_does_not_stop_the_others"
   },
   {
    "id": "P4",
    "area": "sign",
    "severity": "medium",
    "finding": "Trusted keys are not scoped to plugin names or to the runtime",
-   "status": "06e"
+   "status": "06f"
   },
   {
    "id": "P5",
    "area": "selfupdate",
    "severity": "medium",
    "finding": "Runtime update applied while the daemon is down skips the trial",
-   "status": "06e"
+   "status": "06f"
   },
   {
    "id": "P6",
    "area": "package",
    "severity": "medium",
    "finding": "extract writes members before the final checksum comparison",
-   "status": "06e"
+   "status": "fixed 06e: each member hashed against signed sums before it is written; test package_attacks members_are_checked_before_they_are_written"
   },
   {
    "id": "P7",
    "area": "install",
    "severity": "low",
    "finding": "No lock between CLI install and daemon rollback",
-   "status": "06e"
+   "status": "fixed 06e: per-slot lock (.serveslot-lock; flock / share mode) for install, rollback, removal, recovery; test install.rs slot_changes_wait_for_the_lock"
   },
   {
    "id": "P8",
    "area": "package/sign/status",
    "severity": "low",
    "finding": "Temporary/output files follow symlinks",
-   "status": "06e"
+   "status": "fixed 06e: osutil create_temp_beside (random name, create_new) + rename for pack, keygen, status, sign_sums; test osutil replacing_a_file_follows_no_symlink"
   },
   {
    "id": "P9",
    "area": "status",
    "severity": "low",
    "finding": "A slow status client holds the main loop (~32 s per connection)",
-   "status": "06e"
+   "status": "fixed 06e: 1 s total per status client, at most 8 per turn; test status.rs a_slow_client_is_cut_off"
   },
   {
    "id": "X1",
@@ -188,7 +188,7 @@
    "area": "windows sandbox",
    "severity": "medium",
    "finding": "AppContainer ACL entries of dropped paths outlive manifest changes and uninstall",
-   "status": "06e"
+   "status": "06f"
   },
   {
    "id": "X7",

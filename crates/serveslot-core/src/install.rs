@@ -179,15 +179,7 @@ pub fn install_with(
     let (name, version) = (p.manifest.name.clone(), p.manifest.version.clone());
     check_component("name", &name)?;
     check_component("version", &version)?;
-    if !policy.allow_downgrade {
-        if let Some(cur) = read_link(&root.join(&name), CURRENT) {
-            if version_cmp(&version, &cur).is_lt() {
-                return Err(format!(
-                    "{name} {version} is older than the installed {cur}; refused (downgrade)"
-                ));
-            }
-        }
-    }
+    check_against_installed(root, &p.manifest)?;
     fs::create_dir_all(root).map_err(|e| err(root, e))?;
     let dir = root.join(&name);
     if !dir.exists() {
@@ -213,6 +205,18 @@ pub fn install_with(
                 "{} exists and is not an installed slot",
                 dir.display()
             ));
+        }
+    }
+    // Held to the end: no rollback or second install changes this slot
+    // meanwhile (faz-8/06e P7).
+    let _lock = lock_slot(&dir)?;
+    if !policy.allow_downgrade {
+        if let Some(cur) = read_link(&dir, CURRENT) {
+            if version_cmp(&version, &cur).is_lt() {
+                return Err(format!(
+                    "{name} {version} is older than the installed {cur}; refused (downgrade)"
+                ));
+            }
         }
     }
     recover_slot(&dir)?;
@@ -281,6 +285,54 @@ pub fn install_with(
     })
 }
 
+/// Refuses a manifest the daemon would not run (faz-8/06e P3): invalid on
+/// its own, or claiming a name, topic or device another installed slot
+/// already holds. The daemon checks again at start and skips what fails.
+fn check_against_installed(root: &Path, m: &crate::manifest::Manifest) -> Result<(), String> {
+    use crate::manifest::{self, Loaded};
+    let file = root
+        .join(&m.name)
+        .join(CURRENT)
+        .join(manifest::MANIFEST_FILE);
+    let errs = manifest::validate(&file, m);
+    let own = root.join(&m.name);
+    let own = fs::canonicalize(&own).unwrap_or(own);
+    let mut set: Vec<Loaded> = match manifest::discover(root) {
+        Ok(files) => files
+            .into_iter()
+            .filter(|f| !f.starts_with(&own))
+            .filter_map(|f| manifest::load(&f).ok())
+            .collect(),
+        Err(_) => Vec::new(), // no slots folder yet
+    };
+    // Last: a conflict is reported on the later claimant, the new one.
+    set.push(Loaded {
+        file: file.clone(),
+        manifest: m.clone(),
+    });
+    let (set_errs, _) = manifest::validate_set(&set);
+    let mine: Vec<String> = errs
+        .iter()
+        .chain(set_errs.iter().filter(|e| e.file == file))
+        .map(|e| e.to_string())
+        .collect();
+    if mine.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("{} {}: {}", m.name, m.version, mine.join("; ")))
+    }
+}
+
+/// Lock file of a slot folder: installs, rollbacks, recovery and removal
+/// of one slot run one at a time, whichever process does them.
+const LOCK: &str = ".serveslot-lock";
+/// How long a slot change waits for another to finish.
+const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+
+fn lock_slot(dir: &Path) -> Result<File, String> {
+    crate::osutil::lock(&dir.join(LOCK), LOCK_WAIT).map_err(|e| err(dir, e))
+}
+
 /// Cleans up one slot folder after a crash; see the module docs.
 fn recover_slot(dir: &Path) -> Result<(), String> {
     let mut changed = false;
@@ -343,6 +395,7 @@ pub fn recover(root: &Path) -> Result<(), String> {
     for e in entries {
         let p = e.map_err(|e| err(root, e))?.path();
         if p.join(MARKER).is_file() {
+            let _lock = lock_slot(&p)?;
             recover_slot(&p)?;
         }
     }
@@ -361,6 +414,7 @@ pub fn mark_removed(root: &Path, name: &str) -> Result<PathBuf, String> {
     if !slot.join(MARKER).is_file() {
         return Err(format!("{}: not an installed slot", slot.display()));
     }
+    let _lock = lock_slot(&slot)?;
     File::create(slot.join(REMOVED))
         .and_then(|f| f.sync_all())
         .map_err(|e| format!("{}: {e}", slot.display()))?;
@@ -370,9 +424,10 @@ pub fn mark_removed(root: &Path, name: &str) -> Result<PathBuf, String> {
 /// Deletes a slot marked removed, the mark last: a folder that cannot be
 /// deleted yet (a file still in use) stays marked and is tried again.
 pub fn delete_removed(slot: &Path) -> std::io::Result<()> {
+    let lock = crate::osutil::lock(&slot.join(LOCK), LOCK_WAIT)?;
     for e in fs::read_dir(slot)? {
         let e = e?;
-        if e.file_name() == REMOVED {
+        if e.file_name() == REMOVED || e.file_name() == LOCK {
             continue;
         }
         if e.file_type()?.is_dir() {
@@ -381,6 +436,8 @@ pub fn delete_removed(slot: &Path) -> std::io::Result<()> {
             fs::remove_file(e.path())?;
         }
     }
+    // Windows cannot remove a folder with an open file in it.
+    drop(lock);
     fs::remove_dir_all(slot)
 }
 
@@ -409,6 +466,7 @@ pub fn rollback(slot: &Path, version: &str) -> Result<(), String> {
             slot.display()
         ));
     }
+    let _lock = lock_slot(slot)?;
     swap_link(slot, PREVIOUS, version)?;
     swap_link(slot, CURRENT, version)?;
     prune(slot)
@@ -459,6 +517,31 @@ pub fn write_status(
 #[cfg(test)]
 mod tests {
     use super::{check_component, version_cmp};
+
+    /// faz-8/06e P7: a slot change waits for one in progress elsewhere
+    /// (another process holds the lock: here another open file).
+    #[test]
+    fn slot_changes_wait_for_the_lock() {
+        use std::time::{Duration, Instant};
+        let slot = std::env::temp_dir().join(format!("serveslot-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&slot);
+        std::fs::create_dir_all(slot.join("1.0.0")).unwrap();
+        std::fs::write(slot.join(super::MARKER), b"").unwrap();
+        let held = super::lock_slot(&slot).unwrap();
+        let t0 = Instant::now();
+        let s2 = slot.clone();
+        let other = std::thread::spawn(move || super::rollback(&s2, "1.0.0"));
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(!other.is_finished(), "rollback ran under a held lock");
+        drop(held);
+        other.join().unwrap().unwrap();
+        assert!(t0.elapsed() >= Duration::from_millis(300));
+        assert_eq!(
+            super::read_link(&slot, super::CURRENT).as_deref(),
+            Some("1.0.0")
+        );
+        let _ = std::fs::remove_dir_all(&slot);
+    }
 
     #[test]
     fn versions_cannot_take_slot_file_names() {

@@ -1,17 +1,19 @@
-# 06e — Kurulum, imza ve daemon: inceleme bulguları
+# 06e — Kurulum ve daemon: inceleme bulguları (P3, P6–P9)
 
-**Amaç:** 06b'nin kurulum/güncelleme/daemon bulguları (P3–P9, X6) kapanır.
+**Amaç:** 06b'nin kurulum/daemon bulgularından tasarım kararı gerektirmeyenler (P3, P6, P7, P8, P9) kapanır.
+P4, P5 ve X6 06f'ye ayrıldı (bir oturuma sığmadı; P4 tasarım kararı ister).
 
 **Önkoşul:** 06b.
 
-**Oku:** crates/serveslot-core/src/{install,package,sign,selfupdate}.rs, crates/serveslotd/src/{lib,status,package}.rs, platform/windows/sandbox.rs.
+**Oku:** crates/serveslot-core/src/{install,package,manifest,osutil}.rs, crates/serveslotd/src/{lib,status,package}.rs.
 
 **Yapılacaklar**
-- P3: kurulumda `validate` + kurulu kümeyle `validate_set`; başlangıçta tek bozuk slot tüm daemon'u durdurmaz.
-- P4: anahtar kapsamı (izinli ad kalıpları, çalışma zamanı rolü) ya da çalışma zamanı için ayrı güven klasörü — tasarım kararı DECISIONS'a.
-- P5: çalışma zamanı sürümü değiştiyse başlangıçta deneme sayılır. P6: üye özeti yazmadan önce denetlenir. P7: slot değişikliklerinde flock. P8: geçici dosyalar create_new + rename. P9: durum istemcisine toplam süre sınırı.
-- X6: Windows'ta SID başına verilen yollar kaydedilir, fark geri alınır.
+- P3: kurulumda `validate` + kurulu kümeyle `validate_set`; başlangıçta bozuk slot atlanır, diğerleri çalışır (`manifest::usable`).
+- P6: her üye yazılmadan önce imzalı özetle karşılaştırılır.
+- P7: slot değişikliklerinde (kurulum, geri alma, silme, kurtarma) slot başına kilit.
+- P8: geçici dosyalar rastgele ad + create_new + rename (`osutil::create_temp_beside`, `write_replace`).
+- P9: durum istemcisine toplam 1 sn, tur başına en fazla 8 istemci.
 
-**Bitti sayılır:** Her bulgu testli düzeltildi ya da SECURITY.md'de gerekçeli.
+**Bitti sayılır:** Her bulgu testli düzeltildi; SECURITY.md ve THREAT_MODEL (B7–B9) güncel.
 
-**Kapsam dışı:** Ücretli dış denetim.
+**Kapsam dışı:** P4, P5, X6 (06f); ücretli dış denetim.
