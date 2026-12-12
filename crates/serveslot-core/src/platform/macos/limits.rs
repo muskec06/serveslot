@@ -73,6 +73,9 @@ pub fn prepare(mode: &Mode, _name: &str, limits: &Limits) -> Result<Prepared, St
 }
 
 /// Plugins killed for their memory limit so far.
+/// Nothing beyond the group or Job kill on this platform.
+pub fn kill_all(_p: &Prepared) {}
+
 pub fn oom_kills(p: &Prepared) -> u64 {
     p.killed.load(Ordering::Relaxed)
 }

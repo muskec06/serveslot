@@ -13,7 +13,7 @@
    "area": "control/bus",
    "severity": "high",
    "finding": "Read-only memfd (ring, publisher's cursor views) reopened O_RDWR via /proc/self/fd (memfd mode 0777)",
-   "status": "fixed 06b: fchmod 0 after opening the ro fd; test in bus.rs (unprivileged); same-uid plugins (user session, RunAs::Same) can chmod back -> SECURITY limit, 06d"
+   "status": "fixed 06b for other uids; same-uid chmod-back documented 06d3 (impact bounded by B5: a second publisher, readers memory-safe)"
   },
   {
    "id": "K2",
@@ -27,7 +27,7 @@
    "area": "supervisor",
    "severity": "medium-high",
    "finding": "Plugin child leaves its process group (setsid): survives kill, keeps control socket and cursor page, blames the next instance",
-   "status": "06d3"
+   "status": "fixed 06d3: seccomp refuses setsid/setpgid/tkill; cgroup.kill on exit"
   },
   {
    "id": "K4",
@@ -167,14 +167,14 @@
    "area": "linux sandbox",
    "severity": "medium-high",
    "finding": "Without Landlock ABI 6 a plugin can signal the runtime (kill parent) and other same-uid plugins; no PID namespace",
-   "status": "06d3"
+   "status": "partly fixed 06d3: signals and pidfds to the runtime pid/pgid refused; same-uid signals before Landlock ABI 6 (incl. runtime thread ids) documented in SECURITY"
   },
   {
    "id": "X4",
    "area": "linux/macos",
    "severity": "medium",
    "finding": "setsid escape from stop and limits (same as K3)",
-   "status": "06d3"
+   "status": "fixed 06d3 on Linux (same as K3); macOS: documented (group counting)"
   },
   {
    "id": "X5",

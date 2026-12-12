@@ -87,3 +87,11 @@
 - Ölçüm: K1 yeniden üretildi (memfd 0777, /proc ile O_RDWR; fchmod 0 sonrası başka uid EACCES), x86 Xeon konteyner
 - Karar: D-093; kalan bulgular 06c/06d/06e adımlarına
 - Açık/sorun: aynı uid'li eklenti (kullanıcı oturumu, RunAs::Same) memfd modunu geri çevirebilir (06d); 2 yüksek sandbox bulgusu (X1 Unix soket, X2 kök yetenekler) açık
+
+### faz-8/06c-paylasimli-bellek-inceleme-duzeltmeleri — tamam (3f3b3a9)
+- Ne var: ring.rs/C/Python yayıncı sınırı `scan(seq)` (min(sonraki kayıt, en düşük imleç)+kapasite; `joins` yalnız ipucu), `EarlyWakes` (8 boş erken uyanma → 5 ms uyku), Python ARM çitleri, C 64-bit boyut + fstat; supervisor `stall_kills` (5 öldürmede Failed)
+- Sonraki adımın kullanacağı: testee `ringattack joins-frozen`; `freeze` artık gerçekten katılıyor
+- Çalıştır: `cargo test -p serveslot-core --test sdks` (10 saldırı + `stall_guard_gives_up_on_a_reader_that_always_stalls`)
+- Ölçüm: joins-frozen ve freeze'de 3 kurban 1500/1500 kayıpsız; freeze saldırganı "held back ... 5 times" ile Failed (x86 konteyner, results/2026-12-11-x86-paylasimli-bellek-duzeltmeleri.json)
+- Karar: D-094
+- Açık/sorun: ödünç dilim düşman yayıncıda değişebilir (S2) → belgelendi; CI linux/windows/audit yeşil, macOS 4 denemede runner alamadı (GitHub arm64 kapasitesi) → sonraki push doğrular

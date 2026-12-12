@@ -89,11 +89,6 @@ aarch64 (results/*-guvenlik*.json).
   controller; serveslotd warns at start.
 - A plugin's manifest is its author's: an administrator should read it
   (`serveslotd inspect <file.slot>`) before trusting the key that signed it.
-- Plugins running as the runtime's own user (a user session, or the
-  embedded host's default) could restore write access to a topic ring they
-  only read (chmod of the shared memory object, then reopen through
-  `/proc`); under a root serveslotd plugins run as `nobody` and cannot.
-  Hardening of same-user sandboxing is tracked in faz-8/06d3.
 - A record lent in place by a lossless subscriber (`try_recv_with`) lives
   in memory the publisher can write: a hostile publisher can change it
   while it is read. Copy before validating when the publisher is not
@@ -112,6 +107,21 @@ aarch64 (results/*-guvenlik*.json).
   hidden. Plugins with `needs.net` see these directories as before.
 - A declared path may not go through a symlink inside a folder the plugin
   can write: the plugin is refused at start (it could have planted it).
+- A plugin cannot leave its process group (`setsid`, `setpgid` refused),
+  so a stop reaches all of its processes; with cgroup v2 the runtime also
+  kills the plugin's cgroup on exit.
+- Before Landlock ABI 6 (Linux 6.12) a plugin can signal other processes
+  of its own uid: in a user session the user's programs and other
+  plugins, as the embedded host's default (`RunAs::Same`) the host's
+  user. Signals to the runtime's pid and process group are refused, but
+  `kill()` also accepts the id of any of its threads. Root serveslotd
+  runs plugins as `nobody` (no signal to root's processes); use Linux
+  6.12+ to scope signals for plugins sharing a uid.
+- A plugin of the runtime's uid (user session, `RunAs::Same`) can make a
+  topic ring it only reads writable again (chmod of the shared memory,
+  reopen through `/proc`). It then acts as a second publisher of that
+  topic: readers stay memory-safe (B5) but may get its records. Root
+  serveslotd is not affected (plugins run as `nobody`, rings are root's).
 - Kernel vulnerabilities are out of scope.
 
 ## macOS and Windows

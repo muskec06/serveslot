@@ -217,6 +217,8 @@ fn dangerous_syscalls_are_refused_ordinary_ones_work() {
             "fanotify",
             "pidfd_getfd",
             "process_madvise",
+            "setsid",
+            "kill_parent",
         ] {
             assert_eq!(field(l, k), EPERM, "{k}: {l}");
         }

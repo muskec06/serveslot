@@ -344,10 +344,15 @@ const CLONE_NS_FLAGS: u32 = (libc::CLONE_NEWNS
 /// dispatches on the arch value to one section per known ABI, each with that
 /// ABI's numbers. An unknown arch gets EPERM for every call: a deny list
 /// with another ABI's numbers would let its calls through.
-pub fn seccomp_filter(allow_net: bool) -> Vec<Insn> {
+/// `protect`: pids and process groups (as `kill` takes them: positive and
+/// negated) no signal may reach, the runtime's own (faz-8/06d3).
+pub fn seccomp_filter(allow_net: bool, protect: &[u32]) -> Vec<Insn> {
     let mut abis: Vec<&Abi> = ABIS.iter().collect();
     abis.sort_by_key(|a| a.name != NATIVE); // native first: one compare
-    let sections: Vec<Vec<Insn>> = abis.iter().map(|a| section(a, allow_net)).collect();
+    let sections: Vec<Vec<Insn>> = abis
+        .iter()
+        .map(|a| section(a, allow_net, protect))
+        .collect();
     let mut p = vec![stmt(LD_W_ABS, OFF_ARCH)];
     // Dispatch: 2 insns per ABI, then the unknown-arch return.
     let head = 1 + 2 * abis.len() + 1;
@@ -366,7 +371,7 @@ pub fn seccomp_filter(allow_net: bool) -> Vec<Insn> {
 }
 
 /// The checks for one ABI; ends with its own return.
-fn section(abi: &Abi, allow_net: bool) -> Vec<Insn> {
+fn section(abi: &Abi, allow_net: bool, protect: &[u32]) -> Vec<Insn> {
     let eperm = RET_ERRNO | libc::EPERM as u32;
     let enosys = RET_ERRNO | libc::ENOSYS as u32;
     let mut p = vec![stmt(LD_W_ABS, OFF_NR)];
@@ -387,6 +392,23 @@ fn section(abi: &Abi, allow_net: bool) -> Vec<Insn> {
     p.push(stmt(LD_W_ABS, OFF_ARG0));
     p.push(jump(JSET_K, CLONE_NS_FLAGS, 0, 1));
     p.push(stmt(RET_K, eperm));
+    // Signals (and pidfds) aimed at the runtime: its pid or group.
+    for &nr in abi.signal_pid {
+        let n = protect.len();
+        if n == 0 || n > 64 {
+            break;
+        }
+        p.push(stmt(LD_W_ABS, OFF_NR));
+        // Not this call: skip the arg load, the compares, JA and RET.
+        p.push(jump(JEQ_K, nr, 0, (n + 3) as u8));
+        p.push(stmt(LD_W_ABS, OFF_ARG0));
+        for (i, &pid) in protect.iter().enumerate() {
+            // A match jumps over the remaining compares and the JA.
+            p.push(jump(JEQ_K, pid, (n - i) as u8, 0));
+        }
+        p.push(stmt(JA, 1));
+        p.push(stmt(RET_K, eperm));
+    }
     // Device nodes (mknod S_IFCHR/S_IFBLK); FIFOs and sockets stay allowed
     // (faz-8/06d1 X2: a root plugin without capabilities fails anyway).
     for (nr, mode_arg) in [(abi.mknod, OFF_ARG1), (Some(abi.mknodat), OFF_ARG2)] {
@@ -446,7 +468,9 @@ impl Prepared {
             } else {
                 None
             },
-            filter: support.seccomp.then(|| seccomp_filter(rules.net)),
+            filter: support
+                .seccomp
+                .then(|| seccomp_filter(rules.net, &runtime_ids())),
         })
     }
 
@@ -489,6 +513,22 @@ impl Prepared {
     }
 }
 
+/// The runtime's pid and process group, positive and negated (`kill`'s
+/// group form), for [`seccomp_filter`]'s `protect`.
+pub fn runtime_ids() -> Vec<u32> {
+    let pid = rustix::process::getpid().as_raw_nonzero().get();
+    let pgid = rustix::process::getpgrp().as_raw_nonzero().get();
+    let mut ids = vec![
+        pid as u32,
+        pid.wrapping_neg() as u32,
+        pgid as u32,
+        pgid.wrapping_neg() as u32,
+    ];
+    ids.sort_unstable();
+    ids.dedup();
+    ids
+}
+
 /// Finds out what this kernel (or emulator) supports by applying a
 /// harmless sandbox in a throwaway child.
 #[allow(unsafe_code)]
@@ -508,7 +548,7 @@ pub fn probe() -> Support {
     };
     let seccomp = try_it(Prepared {
         ruleset: None,
-        filter: Some(seccomp_filter(true)),
+        filter: Some(seccomp_filter(true, &[])),
     });
     let landlock_abi = if abi > 0 {
         let rules = Rules {
@@ -551,7 +591,7 @@ mod tests {
     #[test]
     fn filter_jumps_stay_inside_the_program() {
         for net in [false, true] {
-            let p = seccomp_filter(net);
+            let p = seccomp_filter(net, &[4242]);
             for (i, insn) in p.iter().enumerate() {
                 if insn.code == JA {
                     assert!(i + 1 + (insn.k as usize) < p.len());
@@ -649,13 +689,55 @@ mod tests {
         assert_eq!(a.mknod, Some(libc::SYS_mknod as u32));
     }
 
+    /// faz-8/06d3: no leaving the process group; no signal or pidfd for
+    /// the runtime (pid 4242, group 4242), any other target allowed.
+    #[test]
+    fn group_escape_and_runtime_signals_are_refused() {
+        let eperm = RET_ERRNO | libc::EPERM as u32;
+        let protect = [4242u32, (-4242i32) as u32, 4000, (-4000i32) as u32];
+        let p = seccomp_filter(false, &protect);
+        for (name, setsid, setpgid, tkill) in [
+            ("x86_64", 112, 109, 200),
+            ("i386", 66, 57, 238),
+            ("aarch64", 157, 154, 130),
+            ("arm", 66, 57, 238),
+        ] {
+            let a = abi(name);
+            let at = a.audit_arch;
+            for nr in [setsid, setpgid, tkill] {
+                assert_eq!(run(&p, at, nr, 0), eperm, "{name} {nr}");
+            }
+            for &nr in a.signal_pid {
+                for &pid in &protect {
+                    assert_eq!(run(&p, at, nr, pid), eperm, "{name} {nr} {pid}");
+                }
+                assert_eq!(run(&p, at, nr, 4243), RET_ALLOW, "{name} {nr}");
+                assert_eq!(run(&p, at, nr, 0), RET_ALLOW, "{name} {nr} own group");
+            }
+        }
+        // Native numbers as libc has them.
+        let a = abi(NATIVE);
+        for nr in [libc::SYS_setsid, libc::SYS_setpgid, libc::SYS_tkill] {
+            assert!(a.denied.contains(&(nr as u32)));
+        }
+        for nr in [
+            libc::SYS_kill,
+            libc::SYS_tgkill,
+            libc::SYS_rt_sigqueueinfo,
+            libc::SYS_rt_tgsigqueueinfo,
+            libc::SYS_pidfd_open,
+        ] {
+            assert!(a.signal_pid.contains(&(nr as u32)), "{nr}");
+        }
+    }
+
     /// faz-8/06d1: device nodes and non-local sockets without `needs.net`.
     #[test]
     fn devices_and_foreign_sockets_are_refused() {
         let eperm = RET_ERRNO | libc::EPERM as u32;
         let (chr, blk, fifo, reg) = (0o020644, 0o060644, 0o010644, 0o100644);
         for net in [false, true] {
-            let p = seccomp_filter(net);
+            let p = seccomp_filter(net, &[4242]);
             for a in &ABIS {
                 let at = a.audit_arch;
                 assert_eq!(
@@ -693,7 +775,7 @@ mod tests {
     #[test]
     fn every_abi_is_filtered_with_its_own_numbers() {
         let eperm = RET_ERRNO | libc::EPERM as u32;
-        let p = seccomp_filter(false);
+        let p = seccomp_filter(false, &[]);
         // (abi, mount, getpid)
         for (name, mount, getpid) in [
             ("x86_64", 165, 39),
@@ -722,7 +804,7 @@ mod tests {
         // Unknown arch: everything refused.
         assert_eq!(run(&p, 0x1234, 39, 0), eperm);
         // With network allowed, inet sockets pass.
-        let open = seccomp_filter(true);
+        let open = seccomp_filter(true, &[]);
         let x = abi("x86_64");
         assert_eq!(
             run(&open, x.audit_arch, x.socket, libc::AF_INET as u32),

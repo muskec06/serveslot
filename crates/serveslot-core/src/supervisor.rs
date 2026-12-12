@@ -852,8 +852,10 @@ impl Supervisor {
         let slot = &mut self.slots[i];
         let pid = slot.pid.take().expect("running slot has a pid");
         forget_plugin(&cfg.state_dir.join(&slot.loaded.manifest.name));
-        // The plugin is its process group: clear out anything it left behind.
+        // The plugin is its process group: clear out anything it left behind,
+        // and with a cgroup also what left the group.
         pid.kill();
+        limits::kill_all(&slot.prepared);
         slot.dead_groups.push(pid);
         slot.last_exit = Some(exit);
         // A dead subscriber must not stall a lossless publisher; the next

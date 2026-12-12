@@ -57,6 +57,13 @@ Without cgroup v2 the limits fall back to `RLIMIT_DATA` (memory only);
 on macOS the runtime enforces `memory_mb` itself (see MANIFEST.md).
 `scripts/cgroup_v2_check.py` checks the cgroup v2 behaviour in a VM.
 
+What the Linux sandbox refuses even when declared (faz-8): leaving the
+process group (`setsid`, `setpgid`: a plugin and everything it starts stop
+together; `start_new_session=True` in Python fails), signals to the
+runtime, device nodes, raw sockets, and without `needs.net` every socket
+but Unix and netlink, plus `/run`, `/tmp` and `/var/tmp` (empty for the
+plugin; use the work folder, which `TMPDIR` points to).
+
 ## SDKs
 
 | Language | How | Example |

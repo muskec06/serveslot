@@ -182,6 +182,9 @@ fn drain(p: &Prepared) -> u64 {
 
 /// Memory-limit hits so far (the supervisor compares before and after an
 /// exit to report it as out of memory).
+/// Nothing beyond the group or Job kill on this platform.
+pub fn kill_all(_p: &Prepared) {}
+
 pub fn oom_kills(p: &Prepared) -> u64 {
     drain(p);
     p.killed.load(Ordering::Relaxed)

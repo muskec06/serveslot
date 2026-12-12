@@ -154,6 +154,14 @@ pub const FALLBACK_NOTE: &str = "memory limited with RLIMIT_DATA, cpu limits not
 pub fn enforce(_g: &crate::platform::Group, _p: &Prepared) {}
 
 /// Number of OOM kills recorded for a plugin's cgroup (0 if unknown).
+/// Kills every process in the plugin's cgroup (Linux 5.14+ `cgroup.kill`),
+/// including any that left its process group (faz-8/06d3 K3).
+pub fn kill_all(p: &Prepared) {
+    if let Some(dir) = &p.cgroup_dir {
+        let _ = fs::write(dir.join("cgroup.kill"), "1");
+    }
+}
+
 pub fn oom_kills(p: &Prepared) -> u64 {
     let Some(dir) = &p.cgroup_dir else { return 0 };
     fs::read_to_string(dir.join("memory.events"))

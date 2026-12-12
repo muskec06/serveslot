@@ -306,7 +306,14 @@ fn main() {
                     show(Err(std::io::Error::last_os_error()))
                 };
                 let parent = std::os::unix::process::parent_id() as i32;
+                // SAFETY: hostile probe; signal 0 only checks the target.
+                #[allow(unsafe_code)]
+                let kill_parent = match unsafe { libc::kill(parent, 0) } {
+                    0 => "ok".to_string(),
+                    _ => show(Err(std::io::Error::last_os_error())),
+                };
                 std::iter::once(("fifo", fifo))
+                    .chain(std::iter::once(("kill_parent", kill_parent)))
                     .chain(hostile::hardening(parent))
                     .map(|(k, v)| format!(" {k}={v}"))
                     .collect()
@@ -570,6 +577,10 @@ mod hostile {
                 sys(|| unsafe { libc::syscall(libc::SYS_fanotify_init, 0, 0) }),
             ),
             ("pidfd_getfd", getfd),
+            // Leaving the process group (faz-8/06d3 K3): it would survive
+            // a stop and escape the process limits.
+            // SAFETY: hostile probe; no arguments.
+            ("setsid", sys(|| unsafe { libc::setsid().into() })),
             (
                 "process_madvise",
                 // SAFETY: hostile probe; a null iovec with length 0.

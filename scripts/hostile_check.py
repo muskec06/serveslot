@@ -60,6 +60,8 @@ DENIED = {
     # faz-8/06d2: another program's Unix socket by path (/run is an empty
     # tmpfs for a plugin without needs.net).
     "unix_bus": {"err2"},
+    # faz-8/06d3: leaving the process group.
+    "setsid": {"err1"},
 }
 # Allowed by design, listed in SECURITY.md.
 LIMITS = {
