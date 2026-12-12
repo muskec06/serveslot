@@ -13,4 +13,6 @@
 
 **Bitti sayılır:** results/<tarih>-*-kopyasiz-taban.json; 02–06'nın hedefleri (ör. yerinde yol kopyalının en az N katı) sayıyla adım dosyalarına yazıldı.
 
+**Sonuç (2026-12-12):** EPYC 7763 / arm64 (CI, 4 vCPU): Rust yerinde/kopyalı verim 2,05–2,31× / 1,59–1,76×, CPU 0,32–0,49× / 0,45–0,64×; Rust yerinde/soket 3,76–7,54× / 3,53–4,40×; C kopyalı en yavaş kopyalı yol (1 MB 12,1–12,4 GB/sn). Hedefler 02–06'ya yazıldı (D-102).
+
 **Kapsam dışı:** API değişikliği.

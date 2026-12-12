@@ -11,6 +11,6 @@
 - Büyük kayıt kıyası (64 KB–4 MB) Unix soket, gRPC/go-plugin, Extism, Docker ile aynı makine ve yükte tekrarlanır.
 - README ve PROJECT yalnız ölçülen sayılarla güncellenir.
 
-**Bitti sayılır:** results/<tarih>-*-kopyasiz-zincir.json ve -kiyas.json; EPYC 7763'te lossless ≥0,95× soket ya da gerekçeli açık.
+**Bitti sayılır:** results/<tarih>-*-kopyasiz-zincir.json ve -kiyas.json; EPYC 7763'te lossless zincir ≥0,95× soket ya da gerekçeli açık; ≥1 MB kayıtta her SDK'nın kopyasız yolu Unix soketin ≥3 katı verimde (01: Rust kopyasız 3,8–7,5×).
 
 **Kapsam dışı:** Yeni rakip.

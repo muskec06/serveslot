@@ -12,6 +12,6 @@
 - `send_with`/`recv_with` bu türlerin üzerine kurulur (uyumluluk); belgeler ve örnek.
 - Testler: yerinde yazılan kayıt kopyalı okuyucuda aynı; üzerine yazılan ödünç `intact() == false`; ödünç sırasında düşen eklenti imleci tutmaz.
 
-**Bitti sayılır:** Testler yeşil; 01'in düzeneğinde Rust yerinde yol 01'de yazılan hedefi tutar.
+**Bitti sayılır:** Testler yeşil; `scripts/zero_copy_bench.py` ödünç yolu (`rust-loan`) 1 MB ve 4 MB'ta iki mimaride `rust-inplace`'in ≥0,95'i ve `rust-copy`'nin ≥1,5 katı verimde (01 tabanı: 1,67–2,31×, results/2026-12-12-*-kopyasiz-taban.json).
 
 **Kapsam dışı:** C/Python SDK.

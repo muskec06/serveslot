@@ -11,6 +11,6 @@
 - Linux, macOS ve Windows'ta aynı başlık; 64 bit boyut ve taşma denetimi (S6) korunur.
 - Saldırı takımı (sdks.rs `hostile_plugin_on_shared_memory`) C kurbanını ödünç yoluyla da koşar.
 
-**Bitti sayılır:** Üç platformda testler yeşil; C yerinde yol 01 hedefini tutar.
+**Bitti sayılır:** Üç platformda testler yeşil; `c-inplace` 1 MB ve 4 MB'ta iki mimaride `c-copy`'nin ≥1,5 katı verimde ve ≤0,6 katı CPU'da (01: c-copy 12,1–12,4 GB/sn 1 MB'ta; Rust kopyasız/kopyalı CPU oranı 0,32–0,47).
 
 **Kapsam dışı:** Python.
