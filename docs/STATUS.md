@@ -42,7 +42,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [06d1-seccomp-yetenekler](steps/faz-8/06d1-seccomp-yetenekler.md) | tamam | (935968c) |
 | [06d2-soket-surec-yol](steps/faz-8/06d2-soket-surec-yol.md) | tamam | (c6262d0) |
 | [06d3-surec-kacisi-memfd](steps/faz-8/06d3-surec-kacisi-memfd.md) | tamam | (7d6042e) |
-| [06e-kurulum-daemon-inceleme-duzeltmeleri](steps/faz-8/06e-kurulum-daemon-inceleme-duzeltmeleri.md) | tamam | (HASH) |
+| [06e-kurulum-daemon-inceleme-duzeltmeleri](steps/faz-8/06e-kurulum-daemon-inceleme-duzeltmeleri.md) | tamam | (3d9bf5e) |
 | [06f-anahtar-kapsami-guncelleme-acl](steps/faz-8/06f-anahtar-kapsami-guncelleme-acl.md) | bekliyor | |
 | [07-faz8-kapisi](steps/faz-8/07-faz8-kapisi.md) | bekliyor | |
 
@@ -55,7 +55,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-8/06e-kurulum-daemon-inceleme-duzeltmeleri — tamam (HASH)
+### faz-8/06e-kurulum-daemon-inceleme-duzeltmeleri — tamam (3d9bf5e)
 - Ne var: install.rs `check_against_installed`, `lock_slot` (P3, P7); manifest.rs `usable`; package.rs üye özeti yazmadan önce (P6), `extract_checked`; osutil.rs `lock`, `create_temp_beside`, `write_replace` (P8); status.rs `CLIENT_BUDGET`, `MAX_PER_TURN` (P9)
 - Sonraki adımın kullanacağı: `osutil::write_replace(path, bytes, mode)`, `install::lock_slot(dir)`
 - Çalıştır: `cargo test -p serveslot-core --test package_attacks` · `cargo test -p serveslotd a_slow_client`
