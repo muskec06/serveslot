@@ -4,9 +4,9 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-9/03 C SDK ödünç API'si.
-**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
-**Son rapor:** [2026-12-12 faz-8 faz sonu](reports/2026-12-12-faz-8-faz-sonu.md)
+**Sıradaki adım:** faz-9/04 Python SDK ödünç API'si.
+**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Son rapor:** [2026-12-12 faz-9 ara](reports/2026-12-12-faz-9-ara.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074), Faz 7 masaüstü akışı (kapı geçti 2026-12-10, D-082), Faz 8 güvenlik (kapı geçti 2026-12-12, D-100)
 
 ## Fazlar
@@ -31,7 +31,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [01-olcum-tabani](steps/faz-9/01-olcum-tabani.md) | tamam | (76ca313, 156eff7) |
 | [02-rust-odunc-api](steps/faz-9/02-rust-odunc-api.md) | tamam | (c706f40, f53d7a9) |
 | [02b-intel-1mb-yerinde](steps/faz-9/02b-intel-1mb-yerinde.md) | tamam | (6180ac0, e78119e) |
-| [03-c-odunc-api](steps/faz-9/03-c-odunc-api.md) | bekliyor | |
+| [03-c-odunc-api](steps/faz-9/03-c-odunc-api.md) | tamam | (f1f66d3, a4ca004, HASH) |
 | [04-python-odunc-api](steps/faz-9/04-python-odunc-api.md) | bekliyor | |
 | [05-gomulu-host-odunc](steps/faz-9/05-gomulu-host-odunc.md) | bekliyor | |
 | [06-zincir-ve-kiyas](steps/faz-9/06-zincir-ve-kiyas.md) | bekliyor | |
@@ -48,6 +48,14 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
+### faz-9/03-c-odunc-api — tamam (f1f66d3, a4ca004, HASH)
+- Ne var: serveslot_plugin.h `ssp_send_begin/commit/abort`, `ssp_recv_begin/end` (`ssp__next`, `ssp__intact`, `ssp__advance`, `ssp__await`); ssp_topic `lent`/`lent_len`/`lent_at`; counter.c `lend-pub`/`lend`; sdks.rs `c_borrow_api_writes_and_reads_in_place`, saldırı kurbanı `c-lend`; zc.c `inplace`, bench `c-inplace` (-O3, `SERVESLOT_ZC_CFLAGS`)
+- Sonraki adımın kullanacağı: aynı halka adımları Python'da (`begin`→ yuva, `end`→ damga kontrolü); bench oranları `c_inplace_vs_*`
+- Çalıştır: `cargo test -p serveslot-core --test sdks c_borrow` · `python3 scripts/zero_copy_bench.py --paths c-copy,c-inplace --repeat 3`
+- Ölçüm (CI, 3 tekrar): C ödünç/kopya EPYC 9V45 1,60× / CPU 0,54 (1 MB), 1,71× / 0,47 (4 MB); arm64 1,77× / 0,53, 1,69× / 0,51; Xeon 6975P 0,83× (1 MB, D-104) 2,57× (4 MB) (results/2026-12-12-*-c-odunc*.json); saldırı 10/10 beklenen (results/2026-12-12-x86-saldiri-c-odunc.jsonl)
+- Karar: D-105
+- Açık/sorun: Windows CI testleri yeşil (f1f66d3); C/soket 1 MB EPYC 2,81× (<3×, 06'da); Intel'de C v3 ölçülmedi
+
 ### faz-9/02b-intel-1mb-yerinde — tamam (6180ac0, e78119e)
 - Ne var: zero_copy_bench.py `--repeat` (vaka başına ortanca koşu, `runs_mb_per_s`), `--paths`; zero_copy.rs `SERVESLOT_ZC_PATHS`; linux.yml zero-copy 3 tekrar + x86-64-v3 adımı (`kopyasiz-x86-v3.json`); PLUGINS.md yerinde okuma notu
 - Sonraki adımın kullanacağı: `python3 scripts/zero_copy_bench.py --repeat 3 --paths rust-copy,c-inplace`
@@ -63,11 +71,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm (CI): loan/inplace 0,98–1,14×; loan/copy arm64 1,61× (1 MB), 1,82× (4 MB); Xeon 6975P-C 2,66× (4 MB) ama 0,80× (1 MB, inplace de 0,76×) (results/2026-12-12-{x86-xeon6975p,arm64}-odunc-api.json)
 - Karar: D-103
 - Açık/sorun: Intel 1 MB hedefi tutmadı (yerinde yolun kendisi; API değil) → 02b; CI x86 makinesi değişken (01 EPYC, 02 Xeon)
-
-### faz-9/01-olcum-tabani — tamam (76ca313, 156eff7)
-- Ne var: scripts/zero_copy_bench.py → crates/serveslot-core/tests/zero_copy.rs (`#[ignore]`, Linux); testee `zc` (pub/sub copy|inplace, sockpub/socksub); tests/bench/zc.c, zc.py; linux.yml `zero-copy` işi (x86, arm64)
-- Sonraki adımın kullanacağı: zero_copy.rs `cases` dizisine yeni yol (`rust-loan`, `c-inplace`, `python-inplace`) eklenir; `result()` JSON biçimi
-- Çalıştır: `python3 scripts/zero_copy_bench.py --out results/<tarih>-<mimari>-kopyasiz-taban.json`
-- Ölçüm: EPYC 7763 / arm64 CI: Rust yerinde/kopyalı 2,05–2,31× / 1,59–1,76× verim, CPU 0,32–0,49× / 0,45–0,64×; yerinde/soket 3,76–7,54× / 3,53–4,40× (results/2026-12-12-{x86-epyc7763,arm64}-kopyasiz-taban.json)
-- Karar: D-102 (hedefler 02–06'da)
-- Açık/sorun: tek koşu; CPU süreç ömrü boyunca 10 ms tıkla (başlangıç ve 1,5 sn bekleme dahil); 76ca313'te arm64 10 dk soak'ta iki kayıplı abone 31 ve 21 kayıt kaybetti (ilk kez), yeniden koşu yeşil → izlenecek
