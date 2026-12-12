@@ -28,7 +28,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 | Adım | Durum | Commit |
 | --- | --- | --- |
-| [01-olcum-tabani](steps/faz-9/01-olcum-tabani.md) | tamam | (76ca313, HASH) |
+| [01-olcum-tabani](steps/faz-9/01-olcum-tabani.md) | tamam | (76ca313, 156eff7) |
 | [02-rust-odunc-api](steps/faz-9/02-rust-odunc-api.md) | bekliyor | |
 | [03-c-odunc-api](steps/faz-9/03-c-odunc-api.md) | bekliyor | |
 | [04-python-odunc-api](steps/faz-9/04-python-odunc-api.md) | bekliyor | |
@@ -45,7 +45,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-9/01-olcum-tabani — tamam (76ca313, HASH)
+### faz-9/01-olcum-tabani — tamam (76ca313, 156eff7)
 - Ne var: scripts/zero_copy_bench.py → crates/serveslot-core/tests/zero_copy.rs (`#[ignore]`, Linux); testee `zc` (pub/sub copy|inplace, sockpub/socksub); tests/bench/zc.c, zc.py; linux.yml `zero-copy` işi (x86, arm64)
 - Sonraki adımın kullanacağı: zero_copy.rs `cases` dizisine yeni yol (`rust-loan`, `c-inplace`, `python-inplace`) eklenir; `result()` JSON biçimi
 - Çalıştır: `python3 scripts/zero_copy_bench.py --out results/<tarih>-<mimari>-kopyasiz-taban.json`
