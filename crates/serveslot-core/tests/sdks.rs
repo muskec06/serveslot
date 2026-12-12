@@ -295,6 +295,36 @@ fn lossless_c_and_python_publish_to_each_other() {
     }
 }
 
+/// faz-9/03: the C SDK's borrow API on both ends, lossless and lossy:
+/// written in place by one C plugin, read in place by another and copied
+/// by Python, every record in order.
+#[test]
+fn c_borrow_api_writes_and_reads_in_place() {
+    for (extra, interval) in [(LOSSLESS, "0"), ("", "500")] {
+        let d = tmp(&format!("c-lend-{}", extra.is_empty()));
+        let Some((c, py)) = stage(&d) else {
+            eprintln!("SKIP: cc or python3 (3.9+) missing");
+            return;
+        };
+        let n = N.to_string();
+        let plugins = vec![
+            plugin_with(
+                &d,
+                "pub",
+                &c,
+                &["lend-pub", "nums", interval],
+                "publish",
+                extra,
+            ),
+            plugin_with(&d, "c-lend", &c, &["lend", "nums", &n], "subscribe", extra),
+            plugin_with(&d, "py-sub", &py, &["sub", "nums", &n], "subscribe", extra),
+        ];
+        for l in summaries(&d, plugins, &["c-lend", "py-sub"]) {
+            check(&l);
+        }
+    }
+}
+
 /// One attack of a hostile plugin on a topic shared with an honest Rust
 /// publisher and Rust, C and Python subscribers (faz-8/03a,
 /// docs/THREAT_MODEL.md B5/B6). Returns what happened within `secs`:
@@ -312,6 +342,8 @@ fn attack(c: &Path, py: &Path, mode: &str, lossless: bool, secs: u64) -> String 
     let hostile_pub = mode == "garbage-ring";
     let mut plugins = vec![
         plugin_with(&d, "c-sub", c, &["sub", "nums", &n], "subscribe", extra),
+        // faz-9/03: the C reader that borrows records in place.
+        plugin_with(&d, "c-lend", c, &["lend", "nums", &n], "subscribe", extra),
         plugin_with(&d, "py-sub", py, &["sub", "nums", &n], "subscribe", extra),
         plugin_with(
             &d,
@@ -362,10 +394,10 @@ fn attack(c: &Path, py: &Path, mode: &str, lossless: bool, secs: u64) -> String 
             .lines()
             .any(|l| l.starts_with("summary "))
     };
-    let victims = ["c-sub", "py-sub", "rs-sub"];
+    let victims = ["c-sub", "c-lend", "py-sub", "rs-sub"];
     // Restarts counted until a victim finished: a lossless reader that
     // stops reading afterwards is restarted by the stall guard, rightly.
-    let mut restarts_at_finish = [None; 3];
+    let mut restarts_at_finish = [None; 4];
     let restarts = |sup: &Supervisor, name: &str| {
         sup.status()
             .into_iter()
@@ -430,6 +462,8 @@ fn attack(c: &Path, py: &Path, mode: &str, lossless: bool, secs: u64) -> String 
 /// in $SERVESLOT_ATTACK_OUT if set.
 #[test]
 fn hostile_plugin_on_shared_memory() {
+    /// C (copying and borrowing), Python and Rust readers.
+    const VICTIMS: usize = 4;
     let d = tmp("attacks");
     let Some((c, py)) = stage(&d) else {
         eprintln!("SKIP: cc or python3 (3.9+) missing");
@@ -464,19 +498,19 @@ fn hostile_plugin_on_shared_memory() {
         if expect >= 1 {
             assert_eq!(
                 line.matches("\"finished\": true").count(),
-                3,
+                VICTIMS,
                 "stalled: {line}"
             );
             assert_eq!(
                 line.matches("\"restarts\": 0").count(),
-                3,
+                VICTIMS,
                 "crashed: {line}"
             );
         }
         if expect == 2 {
             let clean =
                 line.matches("gaps=0 lost=0").count() + line.matches("gaps 0 lost 0").count();
-            assert_eq!(clean, 3, "records lost: {line}");
+            assert_eq!(clean, VICTIMS, "records lost: {line}");
         }
         lines.push(line);
     }

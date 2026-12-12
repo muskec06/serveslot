@@ -10,6 +10,7 @@ consumer sums every u64 word; Python moves the record only):
   rust-inplace  Publisher::send_with / Subscriber::recv_with (no copy)
   rust-loan     Publisher::loan / Subscriber::borrow_timeout (no copy, faz-9/02)
   c-copy        ssp_send / ssp_recv
+  c-inplace     ssp_send_begin+commit / ssp_recv_begin+end (no copy, faz-9/03)
   python-copy   send / recv (bytes)
   socket-rust   u32 length + record over a Unix stream socket (Rust)
 All runtime paths use a lossless topic (capacity 8): nothing is lost, the
@@ -95,12 +96,15 @@ def main():
             "loan_vs_socket_throughput": ratio(tput("rust-loan"), tput("socket-rust")),
             "copy_vs_socket_throughput": ratio(tput("rust-copy"), tput("socket-rust")),
             "inplace_vs_socket_throughput": ratio(tput("rust-inplace"), tput("socket-rust")),
+            "c_inplace_vs_copy_throughput": ratio(tput("c-inplace"), tput("c-copy")),
+            "c_inplace_vs_copy_cpu": ratio(cpu("c-inplace"), cpu("c-copy")),
+            "c_inplace_vs_socket_throughput": ratio(tput("c-inplace"), tput("socket-rust")),
             "c_copy_vs_socket_throughput": ratio(tput("c-copy"), tput("socket-rust")),
             "python_copy_vs_socket_throughput": ratio(tput("python-copy"), tput("socket-rust")),
         }
     out = {
         "check": "zero-copy-baseline",
-        "step": "faz-9/02b",
+        "step": "faz-9/03",
         "date": datetime.date.today().isoformat(),
         "machine": {"arch": platform.machine(), "cpu": cpu_model(), "cpus": os.cpu_count(),
                     "kernel": platform.release(), "python": platform.python_version()},

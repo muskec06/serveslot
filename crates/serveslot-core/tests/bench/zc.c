@@ -1,8 +1,11 @@
-/* Zero-copy baseline (faz-9/01), C SDK side: `zc pub|sub <size> <n>` on
+/* Zero-copy baseline (faz-9/01, 03), C SDK side: `zc pub|sub <size> <n>
+ * [copy|inplace]` on
  * topic "z". Same work as the Rust testee's `zc`: the producer fills the
  * whole record (byte = sequence number, u64 sequence first), the consumer
  * sums its u64 words. Prints
- * `zc <role> copy size=<n> n=<n> secs=<wall> cpu_ms=<cpu> sum=<x>`. */
+ * `zc <role> <mode> size=<n> n=<n> secs=<wall> cpu_ms=<cpu> sum=<x>`.
+ * copy: ssp_send / ssp_recv; inplace: ssp_send_begin+commit /
+ * ssp_recv_begin+end. */
 #define _GNU_SOURCE
 #define SERVESLOT_IMPLEMENTATION
 #include "serveslot_plugin.h"
@@ -40,7 +43,9 @@ static uint64_t consume(const unsigned char *b, size_t len) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 4) { fprintf(stderr, "usage: zc pub|sub <size> <n>\n"); return 2; }
+    if (argc != 4 && argc != 5) { fprintf(stderr, "usage: zc pub|sub <size> <n> [copy|inplace]\n"); return 2; }
+    const char *mode = argc == 5 ? argv[4] : "copy";
+    int inplace = strcmp(mode, "inplace") == 0;
     setvbuf(stdout, NULL, _IONBF, 0);
     size_t size = (size_t)atol(argv[2]);
     long n = atol(argv[3]);
@@ -54,22 +59,38 @@ int main(int argc, char **argv) {
         usleep(1500000); /* readers join first */
         double t0 = now();
         for (long i = 0; i < n; i++) {
+            if (inplace) {
+                void *p;
+                if (ssp_send_begin(&t, size, &p, -1) != 0) { perror("ssp_send_begin"); return 1; }
+                fill(p, size, (uint64_t)i);
+                ssp_send_commit(&t);
+                continue;
+            }
             fill(buf, size, (uint64_t)i);
             if (ssp_send(&t, buf, size) != 0) { perror("ssp_send"); return 1; }
         }
-        printf("zc pub copy size=%zu n=%ld secs=%.6f cpu_ms=%ld sum=0\n", size, n, now() - t0, cpu_ms());
+        printf("zc pub %s size=%zu n=%ld secs=%.6f cpu_ms=%ld sum=0\n", mode, size, n, now() - t0, cpu_ms());
     } else {
         if (ssp_subscribe(&c, "z", &t) != 0) { perror("ssp_subscribe"); return 1; }
         printf("ready zc sub\n");
         uint64_t sum = 0;
         double t0 = 0;
         for (long i = 0; i < n; i++) {
+            if (inplace) {
+                const void *p;
+                size_t len;
+                if (ssp_recv_begin(&t, &p, &len, -1) != 0) { perror("ssp_recv_begin"); return 1; }
+                if (i == 0) t0 = now();
+                sum += consume(p, len);
+                ssp_recv_end(&t);
+                continue;
+            }
             int len = ssp_recv(&t, buf, size, -1);
             if (len < 0) { perror("ssp_recv"); return 1; }
             if (i == 0) t0 = now();
             sum += consume(buf, (size_t)len);
         }
-        printf("zc sub copy size=%zu n=%ld secs=%.6f cpu_ms=%ld sum=%" PRIu64 "\n", size, n, now() - t0,
+        printf("zc sub %s size=%zu n=%ld secs=%.6f cpu_ms=%ld sum=%" PRIu64 "\n", mode, size, n, now() - t0,
                cpu_ms(), sum);
         ssp_close(&t); /* a lossless reader stops holding back the publisher */
     }

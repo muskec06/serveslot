@@ -114,9 +114,10 @@ aarch64 (results/*-guvenlik*.json).
 - A plugin's manifest is its author's: an administrator should read it
   (`serveslotd inspect <file.slot>`) before trusting the key that signed it.
 - A record lent in place (`try_recv_with` on a lossless subscriber,
-  `Subscriber::borrow` on any) lives in memory the publisher can write: a
-  hostile publisher can change it while it is read; `Borrowed::intact()`
-  catches an honest overwrite, not a hostile one. Copy before validating when the publisher is not
+  `Subscriber::borrow` on any, C `ssp_recv_begin`) lives in memory the
+  publisher can write: a hostile publisher can change it while it is
+  read; `Borrowed::intact()` catches an honest overwrite, not a hostile one (in C, the return value
+  of `ssp_recv_end`). Copy before validating when the publisher is not
   trusted. The stall guard gives up on a lossless reader after five kills
   and leaves it failed.
 - A plugin that stays root (root runtime with `RunAs::Same`, the embedded

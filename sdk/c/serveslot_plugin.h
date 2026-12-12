@@ -78,6 +78,11 @@ typedef struct {
      * read-only, a subscriber with a cursor only its own, writable. */
     unsigned char *cursors[SSP_MAX_CURSORS];
     uint32_t ncursors;
+    /* The slot lent by ssp_send_begin / ssp_recv_begin (NULL if none), its
+     * record length and sequence number (publisher) or stamp (subscriber). */
+    unsigned char *lent;
+    size_t lent_len;
+    uint64_t lent_at;
 #ifdef _WIN32
     void *notify_event;  /* wakes waiters on the notify word */
     void *release_event; /* wakes a lossless publisher waiting for room */
@@ -99,6 +104,28 @@ int ssp_send_timeout(ssp_topic *t, const void *data, size_t len, int timeout_ms)
  * waits up to timeout_ms (-1 = forever); returns -1 with errno EAGAIN on
  * timeout. */
 int ssp_recv(ssp_topic *t, void *buf, size_t cap, int timeout_ms);
+/* Zero-copy publishing: lends the next ring slot for a record of len <=
+ * record_size bytes; *ptr points at len writable bytes holding stale data
+ * of an older record. Waits like ssp_send_timeout on a lossless topic.
+ * Publish with ssp_send_commit, or give up with ssp_send_abort (nothing is
+ * published; the slot's old record counts as overwritten). One loan per
+ * topic at a time; returns 0, or -1 with errno EMSGSIZE, EAGAIN (timeout)
+ * or EBUSY (a loan is open). */
+int ssp_send_begin(ssp_topic *t, size_t len, void **ptr, int timeout_ms);
+/* Publishes the lent record; 0, or -1 with errno EINVAL if none is lent. */
+int ssp_send_commit(ssp_topic *t);
+void ssp_send_abort(ssp_topic *t);
+/* Zero-copy reading: lends the next record in place (*ptr, *len), waiting
+ * up to timeout_ms (-1 = forever); -1 with errno EAGAIN on timeout, EBUSY
+ * if a record is already lent. The record stays lent until ssp_recv_end;
+ * on a lossless topic the publisher cannot overwrite it until then, on a
+ * lossy one it can. The bytes are shared memory a hostile publisher can
+ * write at any time: copy what you validate before relying on it. */
+int ssp_recv_begin(ssp_topic *t, const void **ptr, size_t *len, int timeout_ms);
+/* Moves past the lent record: 1 if it was intact, 0 if the publisher
+ * overwrote it while lent (counted in lost), -1 with errno EINVAL if none
+ * is lent. */
+int ssp_recv_end(ssp_topic *t);
 /* TCP connection to a peer listed under needs.connect; returns the fd. */
 ssp_handle ssp_connect(ssp_client *c, const char *addr);
 void ssp_close(ssp_topic *t);
@@ -649,24 +676,47 @@ static unsigned char *ssp__slot(ssp_topic *t, uint64_t seq) {
 int ssp_send(ssp_topic *t, const void *data, size_t len) { return ssp_send_timeout(t, data, len, -1); }
 
 int ssp_send_timeout(ssp_topic *t, const void *data, size_t len, int timeout_ms) {
+    void *p;
+    if (ssp_send_begin(t, len, &p, timeout_ms) != 0) return -1;
+    memcpy(p, data, len);
+    return ssp_send_commit(t);
+}
+
+int ssp_send_begin(ssp_topic *t, size_t len, void **ptr, int timeout_ms) {
+    if (t->lent) { errno = EBUSY; return -1; }
     if (len > t->record_size) { errno = EMSGSIZE; return -1; }
     uint64_t seq = __atomic_load_n(SSP__WSEQ(t), __ATOMIC_RELAXED);
     if (t->lossless && ssp__wait_room(t, seq, timeout_ms) != 0) return -1;
     unsigned char *s = ssp__slot(t, seq);
     __atomic_store_n((uint64_t *)s, 2 * seq + 1, __ATOMIC_RELAXED);
     __atomic_thread_fence(__ATOMIC_RELEASE);
-    uint32_t l = (uint32_t)len;
+    t->lent = s;
+    t->lent_len = len;
+    t->lent_at = seq;
+    *ptr = s + 16;
+    return 0;
+}
+
+int ssp_send_commit(ssp_topic *t) {
+    unsigned char *s = t->lent;
+    if (!s) { errno = EINVAL; return -1; }
+    uint64_t seq = t->lent_at;
+    uint32_t l = (uint32_t)t->lent_len;
     memcpy(s + 8, &l, 4);
-    memcpy(s + 16, data, len);
     __atomic_store_n((uint64_t *)s, 2 * seq + 2, __ATOMIC_RELEASE);
     __atomic_store_n(SSP__WSEQ(t), seq + 1, __ATOMIC_SEQ_CST);
     __atomic_fetch_add(SSP__NOTIFY(t), 1, __ATOMIC_SEQ_CST);
+    t->lent = NULL;
     if (__atomic_load_n(SSP__WAITERS(t), __ATOMIC_SEQ_CST) > 0)
         ssp__wake(t);
     return 0;
 }
 
-static int ssp__try(ssp_topic *t, void *buf, size_t cap) {
+void ssp_send_abort(ssp_topic *t) { t->lent = NULL; }
+
+/* Finds the next complete record (skipping and counting overwritten ones):
+ * its slot, length and expected stamp; -1 if nothing new. */
+static int ssp__next(ssp_topic *t, unsigned char **slot, uint32_t *len, uint64_t *expect) {
     for (;;) {
         uint64_t w = __atomic_load_n(SSP__WSEQ(t), __ATOMIC_ACQUIRE);
         if (t->next >= w) return -1;
@@ -675,33 +725,86 @@ static int ssp__try(ssp_topic *t, void *buf, size_t cap) {
             t->next = w - t->capacity;
         }
         unsigned char *s = ssp__slot(t, t->next);
-        uint64_t expect = 2 * t->next + 2;
-        if (__atomic_load_n((uint64_t *)s, __ATOMIC_ACQUIRE) != expect) {
+        uint64_t e = 2 * t->next + 2;
+        if (__atomic_load_n((uint64_t *)s, __ATOMIC_ACQUIRE) != e) {
             t->lost++; t->next++; ssp__moved(t); continue;
         }
-        uint32_t len;
-        memcpy(&len, s + 8, 4);
-        if (len > t->record_size) len = t->record_size;
-        memcpy(buf, s + 16, len < cap ? len : cap);
-        __atomic_thread_fence(__ATOMIC_ACQUIRE);
-        if (__atomic_load_n((uint64_t *)s, __ATOMIC_RELAXED) != expect) {
-            t->lost++; t->next++; ssp__moved(t); continue;
-        }
-        t->next++;
-        ssp__moved(t);
-        return (int)len;
+        uint32_t l;
+        memcpy(&l, s + 8, 4);
+        if (l > t->record_size) l = t->record_size;
+        *slot = s; *len = l; *expect = e;
+        return 0;
     }
+}
+
+/* Whether slot s still holds the record stamped expect. */
+static int ssp__intact(unsigned char *s, uint64_t expect) {
+    __atomic_thread_fence(__ATOMIC_ACQUIRE);
+    return __atomic_load_n((uint64_t *)s, __ATOMIC_RELAXED) == expect;
+}
+
+/* Moves past the current record, counting it lost unless intact. */
+static void ssp__advance(ssp_topic *t, int intact) {
+    if (!intact) t->lost++;
+    t->next++;
+    ssp__moved(t);
+}
+
+static int ssp__try(ssp_topic *t, void *buf, size_t cap) {
+    for (;;) {
+        unsigned char *s; uint32_t len; uint64_t expect;
+        if (ssp__next(t, &s, &len, &expect) != 0) return -1;
+        memcpy(buf, s + 16, len < cap ? len : cap);
+        int ok = ssp__intact(s, expect);
+        ssp__advance(t, ok);
+        if (ok) return (int)len;
+    }
+}
+
+/* ssp_recv_begin's attempt: lends the next record, if any. */
+static int ssp__try_lend(ssp_topic *t, void *unused, size_t cap) {
+    (void)unused; (void)cap;
+    unsigned char *s; uint32_t len; uint64_t expect;
+    if (ssp__next(t, &s, &len, &expect) != 0) return -1;
+    t->lent = s; t->lent_len = len; t->lent_at = expect;
+    return 0;
 }
 
 #define SSP__SLICE_MIN_NS 5000000u
 #define SSP__SLICE_MAX_NS 4000000000u
 
+static int ssp__await(ssp_topic *t, int (*attempt)(ssp_topic *, void *, size_t),
+                      void *buf, size_t cap, int timeout_ms);
+
 int ssp_recv(ssp_topic *t, void *buf, size_t cap, int timeout_ms) {
+    return ssp__await(t, ssp__try, buf, cap, timeout_ms);
+}
+
+int ssp_recv_begin(ssp_topic *t, const void **ptr, size_t *len, int timeout_ms) {
+    if (t->lent) { errno = EBUSY; return -1; }
+    if (ssp__await(t, ssp__try_lend, NULL, 0, timeout_ms) < 0) return -1;
+    *ptr = t->lent + 16;
+    *len = t->lent_len;
+    return 0;
+}
+
+int ssp_recv_end(ssp_topic *t) {
+    if (!t->lent) { errno = EINVAL; return -1; }
+    int ok = ssp__intact(t->lent, t->lent_at);
+    t->lent = NULL;
+    ssp__advance(t, ok);
+    return ok;
+}
+
+/* Calls attempt until it returns >= 0, sleeping on the notify word in
+ * between, for at most timeout_ms (-1 = forever). */
+static int ssp__await(ssp_topic *t, int (*attempt)(ssp_topic *, void *, size_t),
+                      void *buf, size_t cap, int timeout_ms) {
     uint64_t end = ssp__now_ns() + (timeout_ms >= 0 ? (uint64_t)timeout_ms * 1000000u : 0);
     unsigned early = 0;
     for (;;) {
         uint32_t seen = __atomic_load_n(SSP__NOTIFY(t), __ATOMIC_SEQ_CST);
-        int n = ssp__try(t, buf, cap);
+        int n = attempt(t, buf, cap);
         if (n >= 0) return n;
         uint64_t left = 3600ull * 1000000000ull;
         if (timeout_ms >= 0) {
@@ -760,6 +863,7 @@ void ssp_close(ssp_topic *t) {
         ssp__wake_on(SSP__RELEASE(t), SSP__RELEASE_EV(t));
         t->cursor = SSP__NO_CURSOR;
     }
+    t->lent = NULL;
     for (uint32_t i = 0; i < t->ncursors; i++) ssp__unmap(t->cursors[i], SSP__CURSOR_PAGE);
     t->ncursors = 0;
     if (t->ring) ssp__unmap(t->ring, t->ring_len);

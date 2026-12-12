@@ -43,14 +43,18 @@ from the newest record on. By default a slow subscriber loses old records
 (counted as `lost`) rather than slowing the publisher. With `lossless =
 true`, the publisher instead waits for the slowest subscriber. Such a
 subscriber reads records in place, without a copy: Rust
-`Subscriber::recv_with(|bytes| ..)`; the C and Python SDKs copy it out.
+`Subscriber::recv_with(|bytes| ..)`; the Python SDK copies it out.
 In Rust both ends can also work on the ring slot directly:
 `Publisher::loan(len)` lends the next slot (write it, then `commit()`;
 dropping the loan publishes nothing) and `Subscriber::borrow()` /
 `borrow_timeout(t)` lend the next record until the borrow is dropped. On a
 lossy topic the publisher may overwrite a borrowed record:
 `Borrowed::intact()` says whether it did, and an overwritten record counts
-as lost. Reading in place pays off most when the reading loop keeps
+as lost. In C the same is `ssp_send_begin(t, len, &ptr, timeout_ms)` then
+`ssp_send_commit(t)` (or `ssp_send_abort(t)`), and `ssp_recv_begin(t, &ptr,
+&len, timeout_ms)` then `ssp_recv_end(t)`, which returns 1 if the record
+was intact (see `examples/sdk/c/counter.c`, modes `lend-pub` and `lend`).
+Reading in place pays off most when the reading loop keeps
 many loads in flight: a record that still sits in the writer core's cache
 (up to about the L2 size, 1-2 MB) is fetched line by line from that core.
 On an Intel Xeon with 2 MB L2 a plain byte/word loop built for baseline
@@ -84,7 +88,7 @@ plugin; use the work folder, which `TMPDIR` points to).
 | Language | How | Example |
 | --- | --- | --- |
 | Rust | `serveslot-sdk` crate (`Client::from_env()?.publisher(..)` / `.subscriber(..)`) | `crates/serveslot-stage` |
-| C | single header `sdk/c/serveslot_plugin.h` (`ssp_init`, `ssp_publish`, `ssp_subscribe`, `ssp_send`, `ssp_recv`) | `examples/polyglot/relay.c` |
+| C | single header `sdk/c/serveslot_plugin.h` (`ssp_init`, `ssp_publish`, `ssp_subscribe`, `ssp_send`, `ssp_recv`; in place: `ssp_send_begin`/`_commit`, `ssp_recv_begin`/`_end`) | `examples/polyglot/relay.c` |
 | Python | single file `sdk/python/serveslot_plugin.py`, standard library only | `examples/polyglot/relay.py` |
 
 The C and Python SDKs are single files in `sdk/` and speak protocol 4:
