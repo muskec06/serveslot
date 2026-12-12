@@ -318,9 +318,10 @@ jobs:
         env:
           RUSTFLAGS: -C target-cpu=x86-64-v3
           CARGO_TARGET_DIR: target-v3
+          SERVESLOT_ZC_CFLAGS: -march=x86-64-v3
         run: |
           . "$HOME/.cargo/env" 2>/dev/null || true
-          python3 scripts/zero_copy_bench.py --repeat 3 --paths rust-copy,rust-inplace,rust-loan --out kopyasiz-${{ matrix.tag }}-v3.json
+          python3 scripts/zero_copy_bench.py --repeat 3 --paths rust-copy,rust-inplace,rust-loan,c-copy,c-inplace --out kopyasiz-${{ matrix.tag }}-v3.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

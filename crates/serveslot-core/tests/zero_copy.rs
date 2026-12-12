@@ -192,7 +192,10 @@ fn zero_copy_baseline() {
     let cc = d.join("zc-c");
     // -O3: the Rust paths are release builds (opt-level 3); faz-9/01-02b
     // measured the C paths at -O2.
+    // Extra C flags, e.g. `-march=x86-64-v3` next to an x86-64-v3 Rust build.
+    let cflags = std::env::var("SERVESLOT_ZC_CFLAGS").unwrap_or_default();
     let built = Command::new("cc")
+        .args(cflags.split_whitespace())
         .args(["-O3", "-Wall", "-Wextra", "-Werror", "-std=c11", "-I"])
         .arg(Path::new(ROOT).join("sdk/c"))
         .arg("-o")
