@@ -149,4 +149,4 @@
 | [06d3-surec-kacisi-memfd](steps/faz-8/06d3-surec-kacisi-memfd.md) | tamam | (7d6042e) |
 | [06e-kurulum-daemon-inceleme-duzeltmeleri](steps/faz-8/06e-kurulum-daemon-inceleme-duzeltmeleri.md) | tamam | (3d9bf5e) |
 | [06f-anahtar-kapsami-guncelleme-acl](steps/faz-8/06f-anahtar-kapsami-guncelleme-acl.md) | tamam | (37c0337) |
-| [07-faz8-kapisi](steps/faz-8/07-faz8-kapisi.md) | tamam | (77f04e4, HASH) |
+| [07-faz8-kapisi](steps/faz-8/07-faz8-kapisi.md) | tamam | (77f04e4, e67023e) |

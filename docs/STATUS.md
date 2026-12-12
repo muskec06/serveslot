@@ -36,7 +36,7 @@ Kullanıcı kararı bekleniyor (Faz 8 raporu "Sıradaki").
 
 ## Devir notları (son 3)
 
-### faz-8/07-faz8-kapisi — tamam (77f04e4, HASH)
+### faz-8/07-faz8-kapisi — tamam (77f04e4, e67023e)
 - Ne var: scripts/gate_faz8.py (6 ölçüt, Faz 7 kapısını çağırır), scripts/collect_evidence.py (commit'in CI artefaktları → gate adları, ci-runs.json); CI saldırı çıktısı `saldiri-*.json` (Linux x86/arm64 hostile işi, macOS, Windows)
 - Sonraki adımın kullanacağı: `python3 scripts/collect_evidence.py --sha <commit> --dir <klasör>` → `gate_faz8.py --evidence <klasör>`
 - Çalıştır: `python3 scripts/gate_faz8.py --evidence <klasör> --out results/<tarih>-gate-faz8.json`
