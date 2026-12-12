@@ -94,6 +94,31 @@ impl Mapping {
         lend(slice, f)
     }
 
+    /// `len` bytes at `off` as a shared slice, without copying. Same trust
+    /// boundary as [`read_with`](Self::read_with): another process may write
+    /// these bytes, so callers re-validate them (slot stamp) and treat the
+    /// contents as untrusted input.
+    pub fn bytes(&self, off: usize, len: usize) -> &[u8] {
+        self.check(off, len, 1);
+        // SAFETY: in bounds and mapped for the lifetime of `&self`. Writes by
+        // other processes can change byte values seen through the slice but
+        // cannot make an access leave the mapping.
+        unsafe { std::slice::from_raw_parts(self.ptr.add(off), len) }
+    }
+
+    /// `len` bytes at `off` as a mutable slice (writable mappings only).
+    /// Taking `&mut self` keeps two such slices from coexisting in this
+    /// process; the ring protocol (odd stamp, single publisher) keeps other
+    /// writers away from the slot.
+    pub fn bytes_mut(&mut self, off: usize, len: usize) -> &mut [u8] {
+        assert!(self.writable, "write to read-only mapping");
+        self.check(off, len, 1);
+        // SAFETY: in bounds and mapped PROT_WRITE for the lifetime of
+        // `&mut self`, which also rules out another slice into the mapping
+        // from this process for as long as this one lives.
+        unsafe { std::slice::from_raw_parts_mut(self.ptr.add(off), len) }
+    }
+
     /// Copies `src` into the mapping (writable mappings only).
     pub fn write(&self, off: usize, src: &[u8]) {
         assert!(self.writable, "write to read-only mapping");

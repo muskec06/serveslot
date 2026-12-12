@@ -44,6 +44,13 @@ from the newest record on. By default a slow subscriber loses old records
 true`, the publisher instead waits for the slowest subscriber. Such a
 subscriber reads records in place, without a copy: Rust
 `Subscriber::recv_with(|bytes| ..)`; the C and Python SDKs copy it out.
+In Rust both ends can also work on the ring slot directly:
+`Publisher::loan(len)` lends the next slot (write it, then `commit()`;
+dropping the loan publishes nothing) and `Subscriber::borrow()` /
+`borrow_timeout(t)` lend the next record until the borrow is dropped. On a
+lossy topic the publisher may overwrite a borrowed record:
+`Borrowed::intact()` says whether it did, and an overwritten record counts
+as lost.
 A plugin built with an SDK that speaks protocol 3 reads it lossy. A
 subscriber that exits or crashes, or closes the topic (`ssp_close`,
 `Topic.close()`), stops holding back the publisher. A subscriber installed while serveslotd

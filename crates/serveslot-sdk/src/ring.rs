@@ -365,6 +365,19 @@ impl Publisher {
     /// (no intermediate buffer). On a lossless topic this waits until the
     /// slowest subscriber has released the slot.
     pub fn send_with(&mut self, len: usize, fill: impl FnOnce(&mut [u8])) -> io::Result<u64> {
+        let mut loan = self.loan(len)?;
+        fill_in_place(&mut loan, fill);
+        Ok(loan.commit())
+    }
+
+    /// Lends the next slot of the ring for a record of `len` bytes, to be
+    /// written in place and published with [`Loan::commit`]. Dropping the
+    /// loan publishes nothing (the slot's previous record counts as
+    /// overwritten). The slot holds stale bytes of an older record, not
+    /// zeros. On a lossless topic this first waits until the slowest
+    /// subscriber has released the slot, failing like [`send`](Self::send)
+    /// after the send timeout.
+    pub fn loan(&mut self, len: usize) -> io::Result<Loan<'_>> {
         if len > self.record_size() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -375,23 +388,84 @@ impl Publisher {
         if self.s.info.lossless {
             self.wait_room(seq)?;
         }
-        let s = &self.s;
-        let off = s.slot(seq);
-        let stamp = s.ring.u64_at(off + SLOT_OFF_STAMP);
+        let off = self.s.slot(seq);
         // Sequence numbers live in shared memory another plugin may corrupt:
         // wrapping arithmetic, never an overflow panic.
-        stamp.store(seq.wrapping_mul(2).wrapping_add(1), Ordering::Relaxed);
+        self.s
+            .ring
+            .u64_at(off + SLOT_OFF_STAMP)
+            .store(seq.wrapping_mul(2).wrapping_add(1), Ordering::Relaxed);
         fence(Ordering::Release);
+        Ok(Loan {
+            p: self,
+            seq,
+            off,
+            len,
+        })
+    }
+}
+
+/// Calls `fill` with the loan's bytes as a function argument: see
+/// [`lend`] for why the boundary matters.
+#[inline(never)]
+fn fill_in_place(loan: &mut [u8], fill: impl FnOnce(&mut [u8])) {
+    fill(loan)
+}
+
+/// Calls `f` with `slice` as a function argument. A slice argument carries
+/// `noalias` / `readonly` facts the optimiser loses when the closure is
+/// inlined next to the slice's construction from shared memory; without
+/// this boundary a byte loop over a lent record ran clearly slower than
+/// the same loop over a private copy (Serveslot faz-1/03 measurement).
+#[inline(never)]
+fn lend<R>(slice: &[u8], f: impl FnOnce(&[u8]) -> R) -> R {
+    f(slice)
+}
+
+/// A slot of the ring lent to the publisher, written in place through
+/// `DerefMut<Target = [u8]>` and published by [`commit`](Self::commit).
+/// Its length is the `len` given to [`Publisher::loan`].
+pub struct Loan<'a> {
+    p: &'a mut Publisher,
+    seq: u64,
+    off: usize,
+    len: usize,
+}
+
+impl Loan<'_> {
+    /// The sequence number the record gets when committed.
+    pub fn seq(&self) -> u64 {
+        self.seq
+    }
+
+    /// Publishes the record; returns its sequence number.
+    pub fn commit(self) -> u64 {
+        let s = &self.p.s;
+        let seq = self.seq;
         s.ring
-            .write(off + SLOT_OFF_LEN, &(len as u32).to_le_bytes());
-        s.ring.write_with(off + SLOT_HEADER, len, fill);
-        stamp.store(seq.wrapping_mul(2).wrapping_add(2), Ordering::Release);
+            .write(self.off + SLOT_OFF_LEN, &(self.len as u32).to_le_bytes());
+        s.ring
+            .u64_at(self.off + SLOT_OFF_STAMP)
+            .store(seq.wrapping_mul(2).wrapping_add(2), Ordering::Release);
         s.write_seq().store(seq.wrapping_add(1), Ordering::SeqCst);
         s.notify().fetch_add(1, Ordering::SeqCst);
         if s.waiters().load(Ordering::SeqCst) > 0 {
             platform::wake_all(s.notify());
         }
-        Ok(seq)
+        seq
+    }
+}
+
+impl std::ops::Deref for Loan<'_> {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] {
+        self.p.s.ring.bytes(self.off + SLOT_HEADER, self.len)
+    }
+}
+
+impl std::ops::DerefMut for Loan<'_> {
+    fn deref_mut(&mut self) -> &mut [u8] {
+        self.p.s.ring.bytes_mut(self.off + SLOT_HEADER, self.len)
     }
 }
 
@@ -610,10 +684,29 @@ impl Subscriber {
         }
     }
 
+    /// Lends the next record in place, without a copy; `None` if nothing
+    /// new. The subscriber stays on the record until the borrow is
+    /// dropped: on a lossless topic its slot is not released before then,
+    /// so the publisher cannot overwrite it; on a lossy topic it can, and
+    /// [`Borrowed::intact`] says whether it did. Either way the bytes live
+    /// in shared memory a hostile publisher can write at any time: copy
+    /// what you validate before relying on it.
+    pub fn borrow(&mut self) -> Option<Borrowed<'_>> {
+        let slot = self.next_slot()?;
+        Some(Borrowed { sub: self, slot })
+    }
+
+    /// Blocking [`borrow`](Self::borrow) that gives up after `timeout`.
+    pub fn borrow_timeout(&mut self, timeout: Duration) -> Option<Borrowed<'_>> {
+        let slot = self.wait_for(timeout, Self::next_slot)?;
+        Some(Borrowed { sub: self, slot })
+    }
+
     /// Hands the next record to `f`; `None` if nothing new. On a lossless
-    /// subscriber the record is lent in place, without a copy, and its slot
-    /// is released when `f` returns; otherwise it is copied into an internal
-    /// buffer first (a lossy slot may be overwritten while being read).
+    /// subscriber the record is lent in place, without a copy (a
+    /// [`borrow`](Self::borrow) released when `f` returns); otherwise it is
+    /// copied into an internal buffer first, so `f` only sees a record that
+    /// was not overwritten while being read.
     /// A lent slice stays in shared memory that the publisher can write:
     /// an honest one never does while it is lent, but a hostile one can
     /// change it under `f`, so copy what you validate before relying on it.
@@ -623,20 +716,14 @@ impl Subscriber {
     }
 
     fn attempt_with<R, F: FnOnce(&[u8]) -> R>(&mut self, f: &mut Option<F>) -> Option<R> {
+        if self.cursor.is_some() {
+            let b = self.borrow()?;
+            // Only a misbehaving publisher rewrites a lent slot: the call
+            // happens anyway, and dropping the borrow counts it as lost.
+            return Some(lend(&b, f.take()?));
+        }
         loop {
             let slot = self.next_slot()?;
-            if self.cursor.is_some() {
-                let call = f.take()?;
-                let r = self
-                    .s
-                    .ring
-                    .read_with(slot.off + SLOT_HEADER, slot.len, call);
-                // Only a misbehaving publisher rewrites a lent slot: the call
-                // has happened, so count the record as lost but return.
-                let torn = !self.still_valid(&slot);
-                self.advance(u64::from(torn));
-                return Some(r);
-            }
             if self.scratch.len() < self.record_size() {
                 self.scratch.resize(self.record_size(), 0);
             }
@@ -721,6 +808,42 @@ impl Subscriber {
             }
             self.s.waiters().fetch_sub(1, Ordering::SeqCst);
         }
+    }
+}
+
+/// A record lent in place by [`Subscriber::borrow`], read through
+/// `Deref<Target = [u8]>`. Dropping it moves the subscriber past the
+/// record (and, on a lossless topic, releases the slot to the publisher);
+/// a record found overwritten at that point counts as lost.
+pub struct Borrowed<'a> {
+    sub: &'a mut Subscriber,
+    slot: Slot,
+}
+
+impl Borrowed<'_> {
+    /// Whether the slot still holds this record: `false` once the
+    /// publisher has started overwriting it (a lossy topic that wrapped
+    /// around, or a misbehaving publisher). Check it after reading; bytes
+    /// read before a `true` answer were the record's.
+    pub fn intact(&self) -> bool {
+        self.sub.still_valid(&self.slot)
+    }
+}
+
+impl std::ops::Deref for Borrowed<'_> {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] {
+        self.sub
+            .s
+            .ring
+            .bytes(self.slot.off + SLOT_HEADER, self.slot.len)
+    }
+}
+
+impl Drop for Borrowed<'_> {
+    fn drop(&mut self) {
+        let torn = !self.intact();
+        self.sub.advance(u64::from(torn));
     }
 }
 
@@ -1046,5 +1169,111 @@ pub(crate) mod tests {
         p.send(b"abc").unwrap();
         assert_eq!(subs[0].try_recv_with(|b| b.to_vec()), Some(b"abc".to_vec()));
         assert_eq!(subs[0].try_recv_with(|b| b.len()), None);
+    }
+
+    #[test]
+    fn a_loaned_record_reads_back_through_the_copying_reader() {
+        let (mut p, mut subs) = pair(8, 1);
+        let mut loan = p.loan(5).unwrap();
+        assert_eq!(loan.len(), 5);
+        loan.copy_from_slice(b"hello");
+        // Not visible before commit.
+        assert_eq!(subs[0].pending(), 0);
+        assert_eq!(loan.commit(), 0);
+        let mut buf = [0u8; 16];
+        assert_eq!(subs[0].try_recv(&mut buf), Some(5));
+        assert_eq!(&buf[..5], b"hello");
+        // A dropped loan publishes nothing; the next one reuses its seq.
+        let _ = p.loan(3).unwrap();
+        assert_eq!(subs[0].try_recv(&mut buf), None);
+        let mut loan = p.loan(3).unwrap();
+        loan.copy_from_slice(b"abc");
+        assert_eq!(loan.seq(), 1);
+        loan.commit();
+        let b = subs[0].borrow().unwrap();
+        assert_eq!(&*b, b"abc");
+        assert!(b.intact());
+        drop(b);
+        assert!(subs[0].borrow().is_none());
+        assert_eq!(subs[0].lost(), 0);
+        assert!(p.loan(17).is_err());
+    }
+
+    #[test]
+    fn an_overwritten_borrow_is_not_intact() {
+        let (mut p, mut subs) = pair(2, 1);
+        p.send(b"first").unwrap();
+        let b = subs[0].borrow().unwrap();
+        assert_eq!(&*b, b"first");
+        assert!(b.intact());
+        drop(b);
+        p.send(b"second").unwrap();
+        let s = &mut subs[0];
+        let b = s.borrow().unwrap();
+        // The lossy publisher wraps around onto the lent slot.
+        p.send(b"x").unwrap();
+        p.send(b"y").unwrap();
+        assert!(!b.intact());
+        drop(b);
+        assert_eq!(s.lost(), 1);
+        let mut buf = [0u8; 16];
+        assert_eq!(s.try_recv(&mut buf), Some(1));
+        assert_eq!(&buf[..1], b"x");
+    }
+
+    #[test]
+    fn a_lossless_borrow_holds_its_slot_until_dropped() {
+        let (mut p, mut subs, _sig, _pages) = lossless(2, 1);
+        p.set_send_timeout(Some(Duration::from_millis(20)));
+        p.send(b"a").unwrap();
+        p.send(b"b").unwrap();
+        let b = subs[0].borrow().unwrap();
+        assert_eq!(&*b, b"a");
+        assert_eq!(
+            p.loan(1).err().map(|e| e.kind()),
+            Some(io::ErrorKind::TimedOut)
+        );
+        drop(b);
+        p.loan(1).unwrap().commit();
+        assert_eq!(subs[0].lost(), 0);
+    }
+
+    #[test]
+    fn a_plugin_dying_mid_borrow_does_not_hold_the_cursor() {
+        let (mut p, mut subs, sig, pages) = lossless(2, 1);
+        p.set_send_timeout(Some(Duration::from_millis(20)));
+        p.send(b"a").unwrap();
+        p.send(b"b").unwrap();
+        let mut s = subs.pop().unwrap();
+        // Death mid-borrow: no destructor runs, neither the borrow's nor
+        // the subscriber's.
+        std::mem::forget(s.borrow().unwrap());
+        std::mem::forget(s);
+        assert!(p.send(b"c").is_err());
+        // The runtime frees the cursor of the dead plugin.
+        release_cursor(&sig, SIGNAL_LEN_LOSSLESS as u64, &pages[0]).unwrap();
+        p.send(b"c").unwrap();
+        p.send(b"d").unwrap();
+    }
+
+    #[test]
+    fn blocking_borrow_wakes_across_threads() {
+        let (mut p, mut subs, _sig, _pages) = lossless(4, 1);
+        let mut s = subs.pop().unwrap();
+        let h = std::thread::spawn(move || {
+            let mut sum = 0u64;
+            for _ in 0..1000 {
+                let b = s.borrow_timeout(Duration::from_secs(5)).expect("woken");
+                sum += u64::from_le_bytes(b[..8].try_into().unwrap());
+            }
+            (sum, s.lost())
+        });
+        p.set_send_timeout(Some(Duration::from_secs(5)));
+        for i in 0u64..1000 {
+            let mut l = p.loan(8).unwrap();
+            l.copy_from_slice(&i.to_le_bytes());
+            l.commit();
+        }
+        assert_eq!(h.join().unwrap(), (999 * 1000 / 2, 0));
     }
 }

@@ -1111,6 +1111,7 @@ mod hostile_desktop {
 /// u64 words), so the paths differ only in how the bytes move. Both sides
 /// print `zc <role> <mode> size=<n> n=<n> secs=<wall> cpu_ms=<cpu> sum=<x>`.
 mod zc {
+    #[cfg(unix)]
     use std::io::{Read, Write};
     use std::time::{Duration, Instant};
 
@@ -1171,6 +1172,10 @@ mod zc {
                     for seq in 0..n {
                         if mode == "inplace" {
                             p.send_with(size, |b| fill(b, seq)).unwrap();
+                        } else if mode == "loan" {
+                            let mut l = p.loan(size).unwrap();
+                            fill(&mut l, seq);
+                            l.commit();
                         } else {
                             fill(&mut buf, seq);
                             p.send(&buf).unwrap();
@@ -1185,6 +1190,9 @@ mod zc {
                     for _ in 0..n {
                         let got = if mode == "inplace" {
                             s.recv_with(consume)
+                        } else if mode == "loan" {
+                            let b = s.borrow_timeout(Duration::from_secs(3600)).unwrap();
+                            consume(&b)
                         } else {
                             let len = s.recv(&mut buf);
                             consume(&buf[..len])

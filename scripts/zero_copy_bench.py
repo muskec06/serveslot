@@ -8,6 +8,7 @@ Paths (same work on every Rust/C path: the producer fills every byte, the
 consumer sums every u64 word; Python moves the record only):
   rust-copy     Publisher::send / Subscriber::recv (copies in and out)
   rust-inplace  Publisher::send_with / Subscriber::recv_with (no copy)
+  rust-loan     Publisher::loan / Subscriber::borrow_timeout (no copy, faz-9/02)
   c-copy        ssp_send / ssp_recv
   python-copy   send / recv (bytes)
   socket-rust   u32 length + record over a Unix stream socket (Rust)
@@ -66,6 +67,10 @@ def main():
         ratios[str(size)] = {
             "inplace_vs_copy_throughput": round(tput("rust-inplace") / tput("rust-copy"), 3) if tput("rust-copy") else None,
             "inplace_vs_copy_cpu": round(cpu("rust-inplace") / cpu("rust-copy"), 3) if cpu("rust-copy") else None,
+            "loan_vs_copy_throughput": round(tput("rust-loan") / tput("rust-copy"), 3) if tput("rust-copy") and tput("rust-loan") else None,
+            "loan_vs_inplace_throughput": round(tput("rust-loan") / tput("rust-inplace"), 3) if tput("rust-inplace") and tput("rust-loan") else None,
+            "loan_vs_copy_cpu": round(cpu("rust-loan") / cpu("rust-copy"), 3) if cpu("rust-copy") and cpu("rust-loan") else None,
+            "loan_vs_socket_throughput": round(tput("rust-loan") / tput("socket-rust"), 3) if tput("socket-rust") and tput("rust-loan") else None,
             "copy_vs_socket_throughput": round(tput("rust-copy") / tput("socket-rust"), 3) if tput("socket-rust") else None,
             "inplace_vs_socket_throughput": round(tput("rust-inplace") / tput("socket-rust"), 3) if tput("socket-rust") else None,
             "c_copy_vs_socket_throughput": round(tput("c-copy") / tput("socket-rust"), 3) if tput("socket-rust") else None,
@@ -73,7 +78,7 @@ def main():
         }
     out = {
         "check": "zero-copy-baseline",
-        "step": "faz-9/01",
+        "step": "faz-9/02",
         "date": datetime.date.today().isoformat(),
         "machine": {"arch": platform.machine(), "cpu": cpu_model(), "cpus": os.cpu_count(),
                     "kernel": platform.release(), "python": platform.python_version()},
