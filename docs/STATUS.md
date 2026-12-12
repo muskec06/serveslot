@@ -30,7 +30,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | --- | --- | --- |
 | [01-olcum-tabani](steps/faz-9/01-olcum-tabani.md) | tamam | (76ca313, 156eff7) |
 | [02-rust-odunc-api](steps/faz-9/02-rust-odunc-api.md) | tamam | (c706f40, f53d7a9) |
-| [02b-intel-1mb-yerinde](steps/faz-9/02b-intel-1mb-yerinde.md) | tamam | (6180ac0, HASH) |
+| [02b-intel-1mb-yerinde](steps/faz-9/02b-intel-1mb-yerinde.md) | tamam | (6180ac0, e78119e) |
 | [03-c-odunc-api](steps/faz-9/03-c-odunc-api.md) | bekliyor | |
 | [04-python-odunc-api](steps/faz-9/04-python-odunc-api.md) | bekliyor | |
 | [05-gomulu-host-odunc](steps/faz-9/05-gomulu-host-odunc.md) | bekliyor | |
@@ -48,7 +48,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-9/02b-intel-1mb-yerinde — tamam (6180ac0, HASH)
+### faz-9/02b-intel-1mb-yerinde — tamam (6180ac0, e78119e)
 - Ne var: zero_copy_bench.py `--repeat` (vaka başına ortanca koşu, `runs_mb_per_s`), `--paths`; zero_copy.rs `SERVESLOT_ZC_PATHS`; linux.yml zero-copy 3 tekrar + x86-64-v3 adımı (`kopyasiz-x86-v3.json`); PLUGINS.md yerinde okuma notu
 - Sonraki adımın kullanacağı: `python3 scripts/zero_copy_bench.py --repeat 3 --paths rust-copy,c-inplace`
 - Çalıştır: `python3 scripts/zero_copy_bench.py --sizes 1048576 --paths rust-copy,rust-loan --repeat 5`
