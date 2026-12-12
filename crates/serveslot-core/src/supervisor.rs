@@ -1107,6 +1107,12 @@ fn launch_plugin(env: &SpawnEnv<'_>, slot: &Slot, l: Launch<'_>) -> io::Result<G
             .isolation
             .user_ns
             .then(crate::platform::child::UserNs::current),
+        #[cfg(target_os = "linux")]
+        hide: if env.isolation.dev_hidden && env.cfg.sandbox && m.needs.net == Net::None {
+            crate::platform::child::Hidden::new(hidden_dirs(&slot.loaded, l.work)?)
+        } else {
+            Default::default()
+        },
         sandbox: l.sandbox,
     };
     child_setup.install(&mut cmd);
@@ -1177,10 +1183,106 @@ fn sandbox_for(
     Prepared::build(support, &sandbox_rules(&slot.loaded, work)?)
 }
 
+/// Directories whose Unix sockets a plugin without `needs.net` must not
+/// reach by path (faz-8/06d2 X1); each gets an empty tmpfs.
+#[cfg(target_os = "linux")]
+const HIDDEN_DIRS: [&str; 3] = ["/run", "/tmp", "/var/tmp"];
+
+/// What to hide from a plugin and which of its paths to keep there: its
+/// folder, executable, work folder and declared paths. A directory that is
+/// a symlink (e.g. `/var/run`), or that a declared path contains, stays.
+#[cfg(target_os = "linux")]
+fn hidden_dirs(loaded: &Loaded, work: &Path) -> io::Result<Vec<crate::platform::child::HiddenDir>> {
+    use crate::platform::child::{HiddenDir, Keep};
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+    let c = |p: &Path| {
+        CString::new(p.as_os_str().as_bytes())
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))
+    };
+    let m = &loaded.manifest;
+    let mut keep: Vec<PathBuf> = vec![
+        std::path::absolute(loaded.dir())?,
+        std::path::absolute(loaded.exec_path())?,
+        std::path::absolute(work)?,
+    ];
+    keep.extend(m.needs.read.iter().chain(&m.needs.write).map(PathBuf::from));
+    let mut out = Vec::new();
+    for root in HIDDEN_DIRS.map(Path::new) {
+        let is_dir = fs::symlink_metadata(root)
+            .map(|md| md.is_dir())
+            .unwrap_or(false);
+        if !is_dir || keep.iter().any(|k| root.starts_with(k)) {
+            continue;
+        }
+        let mut kept = Vec::new();
+        for k in keep.iter().filter(|k| k.starts_with(root)) {
+            let Ok(md) = fs::metadata(k) else { continue };
+            let parents = k
+                .ancestors()
+                .skip(1)
+                .take_while(|a| *a != root)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .map(c)
+                .collect::<io::Result<Vec<_>>>()?;
+            kept.push(Keep {
+                path: c(k)?,
+                parents,
+                is_dir: md.is_dir(),
+            });
+        }
+        // Outer paths first: an inner one is then mounted on top.
+        kept.sort_by_key(|k| k.path.as_bytes().len());
+        out.push(HiddenDir {
+            root: c(root)?,
+            keep: kept,
+        });
+    }
+    Ok(out)
+}
+
+/// Refuses a declared path that goes through a symlink inside a folder the
+/// plugin may write (faz-8/06d2 X5): the plugin could have planted it to
+/// widen its own sandbox at the next start. Symlinks the plugin cannot
+/// create (e.g. `/home` -> `/var/home`) are followed as before.
+fn check_planted_symlinks(declared: &[PathBuf], writable: &[PathBuf]) -> io::Result<()> {
+    for p in declared {
+        for a in p.ancestors() {
+            let planted = writable
+                .iter()
+                .any(|w| a.starts_with(w) && a != w.as_path());
+            if planted && fs::symlink_metadata(a).is_ok_and(|md| md.file_type().is_symlink()) {
+                return Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    format!(
+                        "declared path {} goes through {}, a symlink in a folder the plugin \
+                         may write; declare the real path",
+                        p.display(),
+                        a.display()
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// The paths and rights a plugin's sandbox grants.
 fn sandbox_rules(loaded: &Loaded, work: &Path) -> io::Result<crate::sandbox::Rules> {
     use crate::sandbox::{Rules, DEV_RW, SYSTEM_READ};
     let m = &loaded.manifest;
+    let declared: Vec<PathBuf> = m
+        .needs
+        .read
+        .iter()
+        .chain(&m.needs.write)
+        .map(PathBuf::from)
+        .collect();
+    let mut writable: Vec<PathBuf> = m.needs.write.iter().map(PathBuf::from).collect();
+    writable.push(work.to_path_buf());
+    check_planted_symlinks(&declared, &writable)?;
     let exec = std::path::absolute(loaded.exec_path())?;
     let mut read: Vec<PathBuf> = SYSTEM_READ.iter().map(PathBuf::from).collect();
     read.push(std::path::absolute(loaded.dir())?);
@@ -1248,4 +1350,30 @@ pub fn is_root() -> bool {
 #[cfg(windows)]
 pub fn is_root() -> bool {
     false
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    /// faz-8/06d2 X5: a symlink planted in a writable folder cannot widen
+    /// the declared paths; one outside them (set up by the admin) can.
+    #[test]
+    fn planted_symlinks_are_refused() {
+        let d = std::env::temp_dir().join(format!("serveslot-x5-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        let (w, admin) = (d.join("data"), d.join("admin"));
+        fs::create_dir_all(&w).unwrap();
+        fs::create_dir_all(&admin).unwrap();
+        std::os::unix::fs::symlink("/etc", w.join("etc")).unwrap();
+        std::os::unix::fs::symlink(&w, admin.join("data-link")).unwrap();
+        let writable = vec![w.clone()];
+        let e = check_planted_symlinks(&[w.join("etc")], &writable).unwrap_err();
+        assert!(e.to_string().contains("symlink"), "{e}");
+        let e = check_planted_symlinks(&[w.join("etc/passwd")], &writable).unwrap_err();
+        assert!(e.to_string().contains("symlink"), "{e}");
+        check_planted_symlinks(&[w.clone(), w.join("plain")], &writable).unwrap();
+        check_planted_symlinks(&[admin.join("data-link/x")], &writable).unwrap();
+        let _ = fs::remove_dir_all(&d);
+    }
 }

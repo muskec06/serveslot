@@ -119,8 +119,11 @@ fn files_outside_declared_paths_are_refused() {
     if !sup.isolation().sandbox.files() {
         eprintln!("SKIP refusal checks: file sandbox unavailable");
     } else {
-        assert_eq!(field(closed, "read"), FILE_DENIED, "{closed}");
-        assert_eq!(field(closed, "write"), FILE_DENIED, "{closed}");
+        // Linux: under a hidden /tmp (faz-8/06d2) the file is not there
+        // at all for the plugin (ENOENT).
+        let refused = [FILE_DENIED, "err2"];
+        assert!(refused.contains(&field(closed, "read")), "{closed}");
+        assert!(refused.contains(&field(closed, "write")), "{closed}");
     }
     sup.shutdown();
 }
@@ -150,6 +153,41 @@ fn network_needs_to_be_declared() {
         assert_ne!(field(off, "udp"), "ok", "{off}");
         #[cfg(unix)]
         assert_eq!(field(off, "udp"), EPERM, "{off}");
+    }
+    sup.shutdown();
+}
+
+/// faz-8/06d2 X1: without `needs.net` other programs' Unix sockets (the
+/// user bus, resolved, X11) are out of reach by path; `/run`, `/tmp` and
+/// `/var/tmp` are empty for the plugin apart from its own folders.
+#[cfg(target_os = "linux")]
+#[test]
+fn unix_sockets_by_path_need_net() {
+    // Outside every plugin folder, in a hidden directory.
+    let sock_dir = PathBuf::from(format!("/tmp/serveslot-x1-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&sock_dir);
+    fs::create_dir_all(&sock_dir).unwrap();
+    let sock = sock_dir.join("bus");
+    let _listener = std::os::unix::net::UnixListener::bind(&sock).unwrap();
+    let d = tmp("unix");
+    let s = sock.to_str().unwrap();
+    let plugins = vec![
+        plugin(&d, "offline", &["unix-probe", s], ""),
+        plugin(
+            &d,
+            "online",
+            &["unix-probe", s],
+            "[needs]\nnet = \"open\"\n",
+        ),
+    ];
+    let (mut sup, lines) = probe(&d, plugins);
+    let _ = fs::remove_dir_all(&sock_dir);
+    let (off, on) = (&lines[0], &lines[1]);
+    assert_eq!(field(on, "unix_path"), "ok", "{on}");
+    if sup.isolation().dev_hidden && sup.isolation().sandbox.files() {
+        assert_eq!(field(off, "unix_path"), "err2", "{off}");
+    } else {
+        eprintln!("SKIP: no mount namespace, sockets stay reachable");
     }
     sup.shutdown();
 }

@@ -75,24 +75,29 @@ pub struct ChildSetup {
     pub new_netns: bool,
     /// Enter an unprivileged user namespace first (non-root runtime).
     pub userns: Option<UserNs>,
+    /// Directories covered with an empty tmpfs in the plugin's mount
+    /// namespace, with the paths under them it keeps (needs `hide_dev`).
+    pub hide: Hidden,
     pub sandbox: super::sandbox::Prepared,
 }
 
 impl ChildSetup {
     #[allow(unsafe_code)]
     pub fn install(self, cmd: &mut Command) {
+        let mut setup = self;
         // SAFETY: the closure runs between fork and exec, where only
         // async-signal-safe operations are allowed. It performs raw syscalls
         // only (setsid, unshare, mount, open_tree, move_mount, mkdir, symlink,
-        // prctl, getppid, fcntl, open, write, close, setrlimit, set*id) on
-        // data prepared before the fork (C string literals, integers); it
-        // does not allocate or take locks.
+        // prctl, getppid, fcntl, open, write, close, close_range, setrlimit,
+        // set*id, capset) on data prepared before the fork (C strings,
+        // integers, `Hidden::trees` sized before the fork); it does not
+        // allocate or take locks.
         unsafe {
-            cmd.pre_exec(move || self.run());
+            cmd.pre_exec(move || setup.run());
         }
     }
 
-    fn run(&self) -> io::Result<()> {
+    fn run(&mut self) -> io::Result<()> {
         use rustix::process::{Resource, Rlimit};
         rustix::process::setsid()?;
         // Raising the score needs no privilege; ignore a missing /proc.
@@ -138,8 +143,14 @@ impl ChildSetup {
                 },
             )?;
         }
+        // Fds an embedding application opened without O_CLOEXEC after the
+        // runtime's start-up sweep (or in another thread during the fork)
+        // must not reach the plugin (faz-8/06d2 X9). Stdio is in place
+        // already; the control fd is made inheritable below.
+        close_range_cloexec();
         if self.hide_dev {
             private_dev()?;
+            self.hide.apply()?;
         }
         if self.new_netns {
             // SAFETY: single-threaded child, as for the mount namespace.
@@ -204,6 +215,113 @@ fn drop_root_capabilities() -> io::Result<()> {
         },
     )?;
     Ok(())
+}
+
+/// Marks every fd above stderr close-on-exec (Linux 5.11+; older kernels
+/// rely on the runtime's start-up sweep).
+#[allow(unsafe_code)]
+fn close_range_cloexec() {
+    const CLOSE_RANGE_CLOEXEC: libc::c_uint = 1 << 2;
+    // SAFETY: close_range with integer arguments only.
+    unsafe {
+        libc::syscall(libc::SYS_close_range, 3u32, u32::MAX, CLOSE_RANGE_CLOEXEC);
+    }
+}
+
+/// One path kept visible under a hidden directory.
+#[derive(Debug)]
+pub struct Keep {
+    pub path: CString,
+    /// Directories to create on the tmpfs first (outermost first).
+    pub parents: Vec<CString>,
+    pub is_dir: bool,
+}
+
+/// One directory covered with an empty tmpfs.
+#[derive(Debug)]
+pub struct HiddenDir {
+    pub root: CString,
+    pub keep: Vec<Keep>,
+}
+
+/// Directories hidden from a plugin without `needs.net` (faz-8/06d2 X1):
+/// the Unix sockets of other programs (`/run/user/<uid>/bus`, the system
+/// bus, resolved, nscd, X11) live there, and connecting to a socket by
+/// path is not covered by Landlock. The plugin's own folders and the
+/// paths its manifest declares are bind-mounted back.
+#[derive(Debug, Default)]
+pub struct Hidden {
+    pub dirs: Vec<HiddenDir>,
+    /// One slot per kept path, filled between fork and exec (allocated
+    /// before the fork).
+    pub trees: Vec<Option<std::os::fd::OwnedFd>>,
+}
+
+impl Hidden {
+    /// Sizes `trees` for every kept path; call before the fork.
+    pub fn new(dirs: Vec<HiddenDir>) -> Self {
+        let n = dirs.iter().map(|d| d.keep.len()).max().unwrap_or(0);
+        let mut trees = Vec::with_capacity(n);
+        trees.resize_with(n, || None);
+        Self { dirs, trees }
+    }
+
+    /// In the child, inside its own mount namespace. Allocation-free.
+    fn apply(&mut self) -> io::Result<()> {
+        use rustix::fs::{Mode, OFlags, CWD};
+        use rustix::mount::*;
+        for dir in &self.dirs {
+            for (slot, k) in self.trees.iter_mut().zip(&dir.keep) {
+                *slot = match open_tree(
+                    CWD,
+                    k.path.as_c_str(),
+                    OpenTreeFlags::OPEN_TREE_CLONE
+                        | OpenTreeFlags::OPEN_TREE_CLOEXEC
+                        | OpenTreeFlags::AT_RECURSIVE,
+                ) {
+                    Ok(t) => Some(t),
+                    Err(rustix::io::Errno::NOENT) => None,
+                    Err(e) => return Err(e.into()),
+                };
+            }
+            mount(
+                c"tmpfs",
+                dir.root.as_c_str(),
+                c"tmpfs",
+                MountFlags::NOSUID | MountFlags::NODEV | MountFlags::NOEXEC,
+                c"mode=755,size=64k",
+            )?;
+            for (slot, k) in self.trees.iter_mut().zip(&dir.keep) {
+                let Some(tree) = slot.take() else { continue };
+                for p in &k.parents {
+                    match rustix::fs::mkdir(p.as_c_str(), Mode::from_raw_mode(0o755)) {
+                        Ok(()) | Err(rustix::io::Errno::EXIST) => {}
+                        Err(e) => return Err(e.into()),
+                    }
+                }
+                if k.is_dir {
+                    match rustix::fs::mkdir(k.path.as_c_str(), Mode::from_raw_mode(0o755)) {
+                        Ok(()) | Err(rustix::io::Errno::EXIST) => {}
+                        Err(e) => return Err(e.into()),
+                    }
+                } else {
+                    drop(rustix::fs::open(
+                        k.path.as_c_str(),
+                        OFlags::CREATE | OFlags::WRONLY | OFlags::CLOEXEC,
+                        Mode::from_raw_mode(0o644),
+                    )?);
+                }
+                move_mount(
+                    &tree,
+                    c"",
+                    CWD,
+                    k.path.as_c_str(),
+                    MoveMountFlags::MOVE_MOUNT_F_EMPTY_PATH,
+                )?;
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Device nodes every program may expect; everything else in /dev is gone.

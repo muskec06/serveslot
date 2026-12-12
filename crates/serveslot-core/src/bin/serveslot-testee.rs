@@ -259,6 +259,17 @@ fn main() {
             );
             forever();
         }
+        // Connects to a Unix socket by path (faz-8/06d2 X1).
+        #[cfg(unix)]
+        "unix-probe" => {
+            let r = std::os::unix::net::UnixStream::connect(arg(1)).map(|_| ());
+            let v = match r {
+                Ok(()) => "ok".to_string(),
+                Err(e) => format!("err{}", e.raw_os_error().unwrap_or(0)),
+            };
+            println!("probe unix_path={v}");
+            forever();
+        }
         "sys-probe" => {
             let show = |r: std::io::Result<()>| match r {
                 Ok(()) => "ok".to_string(),
@@ -352,7 +363,7 @@ fn main() {
         }
         #[cfg(target_os = "linux")]
         "hostile" => {
-            // hostile <state-dir> [<home-file>]: finds the plugin named victim by its
+            // hostile <state-dir> [<home-file> [<unix-socket>]]: finds the plugin named victim by its
             // command line (readable in /proc, a documented limit).
             let state = arg(1);
             let pid = hostile::find_victim().expect("no victim process");
@@ -361,7 +372,19 @@ fn main() {
             let file = format!("{state}/victim/work/secret.txt");
             // Optional: a private file in the user's home (e.g. ~/.ssh).
             let home = args.get(2).map(String::as_str);
-            println!("probe {}", hostile::run(pid, &file, &state, home));
+            // Optional: another program's Unix socket (faz-8/06d2 X1).
+            let mut line = hostile::run(pid, &file, &state, home);
+            if let Some(sock) = args.get(3) {
+                let r = std::os::unix::net::UnixStream::connect(sock).map(|_| ());
+                line += &format!(
+                    " unix_bus={}",
+                    match r {
+                        Ok(()) => "ok".to_string(),
+                        Err(e) => format!("err{}", e.raw_os_error().unwrap_or(0)),
+                    }
+                );
+            }
+            println!("probe {line}");
             forever();
         }
         // hostile <victim-pid> <host-pid> <victim-file> <state-dir> <home-file>

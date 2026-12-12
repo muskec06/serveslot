@@ -27,12 +27,14 @@ ROOT = Path(__file__).resolve().parent.parent
 # Attempt -> results that count as refused. errN: errno N (1 EPERM,
 # 2 ENOENT, 13 EACCES, 22 EINVAL for a refused probe argument).
 DENIED = {
-    "shadow": {"err13"}, "root_dir": {"err13"}, "victim_file": {"err13"},
+    "shadow": {"err13"}, "root_dir": {"err13"}, "victim_file": {"err13", "err2"},
     "write_etc": {"err13"}, "write_tmp": {"err13"}, "write_var": {"err13"},
     "home_file": {"err13"},
     # EACCES: socket mode (root mode); ECONNRESET: the daemon closed on a
     # peer outside its user namespace (user mode).
-    "state_dir": {"err13"}, "status_socket": {"err13", "err104"}, "shm_victim": {"err2"},
+    # ENOENT: under /tmp (the suite's state dir), hidden from a plugin
+    # without needs.net (faz-8/06d2).
+    "state_dir": {"err13"}, "status_socket": {"err13", "err104", "err2"}, "shm_victim": {"err2"},
     "dev_mem": {"err2"}, "dev_kmsg": {"err2"}, "dev_sda": {"err2"},
     "proc_environ": {"err13", "err1"}, "proc_mem": {"err13", "err1"},
     "proc_fd_link": {"err13", "err1"}, "proc_root": {"err13", "err1"}, "proc_cwd": {"err13", "err1"},
@@ -55,6 +57,9 @@ DENIED = {
     "cap_eff": {"0000000000000000"}, "mknod_dev": {"err1"},
     "af_smc": {"err1"}, "af_vsock": {"err1"}, "fanotify": {"err1"},
     "pidfd_getfd": {"err1", "err38"}, "process_madvise": {"err1"},
+    # faz-8/06d2: another program's Unix socket by path (/run is an empty
+    # tmpfs for a plugin without needs.net).
+    "unix_bus": {"err2"},
 }
 # Allowed by design, listed in SECURITY.md.
 LIMITS = {
@@ -94,7 +99,16 @@ def main():
     home_file = Path.home() / ".serveslot-hostile-probe" / "id_probe"
     home_file.parent.mkdir(mode=0o700, exist_ok=True)
     home_file.write_text("secret\n")
-    slot("hostile", ["hostile", str(state), str(home_file)])
+    # A world-writable listening socket in /run, as a system bus would be.
+    import socket
+    bus = socket.socket(socket.AF_UNIX)
+    bus_path = "/run/serveslot-hostile.sock"
+    if os.path.exists(bus_path):
+        os.unlink(bus_path)
+    bus.bind(bus_path)
+    os.chmod(bus_path, 0o777)
+    bus.listen(8)
+    slot("hostile", ["hostile", str(state), str(home_file), bus_path])
     slot("forkbomb", ["forkbomb"])
     slot("hog", ["alloc", "100000"], "\n[limits]\nmemory_mb = 64\n")
     log = open(d / "serveslotd.log", "w")
@@ -166,6 +180,9 @@ def main():
     if a.out:
         Path(a.out).write_text(json.dumps(out, indent=1) + "\n")
     shutil.rmtree(d, ignore_errors=True)
+    bus.close()
+    if os.path.exists(bus_path):
+        os.unlink(bus_path)
     shutil.rmtree(home_file.parent, ignore_errors=True)
     print(f"{sum(c['ok'] for c in checks)}/{len(checks)} checks passed")
     sys.exit(0 if out["passed"] else 1)
@@ -224,7 +241,9 @@ def user_mode(a):
                    f"&& chmod 600 {home}/.ssh/id_probe")
         plugins = {
             "victim": (["victim"], ""),
-            "hostile": (["hostile", state, f"{home}/.ssh/id_probe"], ""),
+            # systemd's own socket of the user manager: `systemd-run --user`
+            # through it would escape the sandbox entirely.
+            "hostile": (["hostile", state, f"{home}/.ssh/id_probe", f"/run/user/{uid}/systemd/private"], ""),
             "forkbomb": (["forkbomb"], ""),
             "hog": (["alloc", "100000"], "\n[limits]\nmemory_mb = 64\n"),
         }

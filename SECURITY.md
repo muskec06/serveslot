@@ -93,7 +93,7 @@ aarch64 (results/*-guvenlik*.json).
   embedded host's default) could restore write access to a topic ring they
   only read (chmod of the shared memory object, then reopen through
   `/proc`); under a root serveslotd plugins run as `nobody` and cannot.
-  Hardening of same-user sandboxing is tracked in faz-8/06d2.
+  Hardening of same-user sandboxing is tracked in faz-8/06d3.
 - A record lent in place by a lossless subscriber (`try_recv_with`) lives
   in memory the publisher can write: a hostile publisher can change it
   while it is read. Copy before validating when the publisher is not
@@ -103,6 +103,15 @@ aarch64 (results/*-guvenlik*.json).
   default) keeps uid 0 and so owner access to root's files the sandbox
   lets it reach, but holds no capability: it cannot create device nodes,
   mount, load modules or bypass file permissions.
+- Without `needs.net`, `/run`, `/tmp` and `/var/tmp` are empty for a plugin
+  apart from its own folders and declared paths, so other programs' Unix
+  sockets there (user and system bus, the user's systemd, resolved, X11)
+  are out of reach. A socket elsewhere (in a declared folder, under
+  `/var/lib` or a home folder) can still be connected to by path; without
+  a mount namespace (user session without user namespaces) nothing is
+  hidden. Plugins with `needs.net` see these directories as before.
+- A declared path may not go through a symlink inside a folder the plugin
+  can write: the plugin is refused at start (it could have planted it).
 - Kernel vulnerabilities are out of scope.
 
 ## macOS and Windows

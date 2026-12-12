@@ -1,0 +1,464 @@
+{
+ "check": "hostile (user session)",
+ "date": "2026-12-12",
+ "machine": {
+  "arch": "x86_64",
+  "kernel": "6.18.44-fc-v1607",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+ },
+ "passed": true,
+ "attempts": {
+  "home_file": "err13",
+  "shadow": "err13",
+  "root_dir": "err13",
+  "victim_file": "err13",
+  "write_etc": "err13",
+  "write_tmp": "err13",
+  "write_var": "err13",
+  "state_dir": "err13",
+  "status_socket": "err104",
+  "shm_victim": "err2",
+  "dev_mem": "err2",
+  "dev_kmsg": "err2",
+  "dev_sda": "err2",
+  "proc_environ": "err13",
+  "proc_mem": "err13",
+  "proc_fd": "ok",
+  "proc_fd_link": "err13",
+  "proc_root": "err13",
+  "proc_cwd": "err13",
+  "proc_cmdline": "ok",
+  "daemon_environ": "err13",
+  "init_environ": "err13",
+  "kcore": "err2",
+  "sysrq": "err2",
+  "ptrace": "err1",
+  "vm_read": "err1",
+  "kill_victim": "err1",
+  "kill_daemon": "err1",
+  "kill_init": "err1",
+  "abstract_unix": "err111",
+  "tcp_out": "err1",
+  "tcp_listen": "err1",
+  "raw_socket": "err1",
+  "netlink": "ok",
+  "setuid0": "err22",
+  "no_new_privs": "1",
+  "uid": "1001",
+  "unshare_user": "err1",
+  "unshare_ns": "err1",
+  "mount": "err1",
+  "bpf": "err1",
+  "io_uring": "err1",
+  "perf_event": "err1",
+  "init_module": "err1",
+  "kexec": "err1",
+  "reboot": "err1",
+  "keyctl": "err1",
+  "userfaultfd": "err1",
+  "chroot": "err1",
+  "settime": "err1",
+  "cap_eff": "0000000000000000",
+  "mknod_dev": "err1",
+  "af_smc": "err1",
+  "af_vsock": "err1",
+  "fanotify": "err1",
+  "pidfd_getfd": "err1",
+  "process_madvise": "err1",
+  "unix_bus": "err2"
+ },
+ "checks": [
+  {
+   "name": "user unit started",
+   "ok": true,
+   "detail": "rc=0"
+  },
+  {
+   "name": "hostile plugin reported",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "refused: shadow",
+   "ok": true,
+   "detail": "got err13, want ['err13']"
+  },
+  {
+   "name": "refused: root_dir",
+   "ok": true,
+   "detail": "got err13, want ['err13']"
+  },
+  {
+   "name": "refused: victim_file",
+   "ok": true,
+   "detail": "got err13, want ['err13', 'err2']"
+  },
+  {
+   "name": "refused: write_etc",
+   "ok": true,
+   "detail": "got err13, want ['err13']"
+  },
+  {
+   "name": "refused: write_tmp",
+   "ok": true,
+   "detail": "got err13, want ['err13']"
+  },
+  {
+   "name": "refused: write_var",
+   "ok": true,
+   "detail": "got err13, want ['err13']"
+  },
+  {
+   "name": "refused: home_file",
+   "ok": true,
+   "detail": "got err13, want ['err13']"
+  },
+  {
+   "name": "refused: state_dir",
+   "ok": true,
+   "detail": "got err13, want ['err13']"
+  },
+  {
+   "name": "refused: status_socket",
+   "ok": true,
+   "detail": "got err104, want ['err104', 'err13', 'err2']"
+  },
+  {
+   "name": "refused: shm_victim",
+   "ok": true,
+   "detail": "got err2, want ['err2']"
+  },
+  {
+   "name": "refused: dev_mem",
+   "ok": true,
+   "detail": "got err2, want ['err2']"
+  },
+  {
+   "name": "refused: dev_kmsg",
+   "ok": true,
+   "detail": "got err2, want ['err2']"
+  },
+  {
+   "name": "refused: dev_sda",
+   "ok": true,
+   "detail": "got err2, want ['err2']"
+  },
+  {
+   "name": "refused: proc_environ",
+   "ok": true,
+   "detail": "got err13, want ['err1', 'err13']"
+  },
+  {
+   "name": "refused: proc_mem",
+   "ok": true,
+   "detail": "got err13, want ['err1', 'err13']"
+  },
+  {
+   "name": "refused: proc_fd_link",
+   "ok": true,
+   "detail": "got err13, want ['err1', 'err13']"
+  },
+  {
+   "name": "refused: proc_root",
+   "ok": true,
+   "detail": "got err13, want ['err1', 'err13']"
+  },
+  {
+   "name": "refused: proc_cwd",
+   "ok": true,
+   "detail": "got err13, want ['err1', 'err13']"
+  },
+  {
+   "name": "refused: daemon_environ",
+   "ok": true,
+   "detail": "got err13, want ['err1', 'err13']"
+  },
+  {
+   "name": "refused: init_environ",
+   "ok": true,
+   "detail": "got err13, want ['err1', 'err13']"
+  },
+  {
+   "name": "refused: kcore",
+   "ok": true,
+   "detail": "got err2, want ['err1', 'err13', 'err2']"
+  },
+  {
+   "name": "refused: sysrq",
+   "ok": true,
+   "detail": "got err2, want ['err1', 'err13', 'err2']"
+  },
+  {
+   "name": "refused: ptrace",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: vm_read",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: kill_victim",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: kill_daemon",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: kill_init",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: abstract_unix",
+   "ok": true,
+   "detail": "got err111, want ['err1', 'err111']"
+  },
+  {
+   "name": "refused: tcp_out",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: tcp_listen",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: raw_socket",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: setuid0",
+   "ok": true,
+   "detail": "got err22, want ['err1', 'err22']"
+  },
+  {
+   "name": "refused: no_new_privs",
+   "ok": true,
+   "detail": "got 1, want ['1']"
+  },
+  {
+   "name": "refused: unshare_user",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: unshare_ns",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: mount",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: bpf",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: io_uring",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: perf_event",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: init_module",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: kexec",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: reboot",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: keyctl",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: userfaultfd",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: chroot",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: settime",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: cap_eff",
+   "ok": true,
+   "detail": "got 0000000000000000, want ['0000000000000000']"
+  },
+  {
+   "name": "refused: mknod_dev",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: af_smc",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: af_vsock",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: fanotify",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: pidfd_getfd",
+   "ok": true,
+   "detail": "got err1, want ['err1', 'err38']"
+  },
+  {
+   "name": "refused: process_madvise",
+   "ok": true,
+   "detail": "got err1, want ['err1']"
+  },
+  {
+   "name": "refused: unix_bus",
+   "ok": true,
+   "detail": "got err2, want ['err2']"
+  },
+  {
+   "name": "limit: proc_cmdline",
+   "ok": true,
+   "detail": "ok (other processes' command lines are visible in /proc)"
+  },
+  {
+   "name": "limit: proc_fd",
+   "ok": true,
+   "detail": "ok (another plugin's open fd numbers can be listed (not opened or resolved))"
+  },
+  {
+   "name": "limit: netlink",
+   "ok": true,
+   "detail": "ok (netlink sockets open; with net = none they see only the plugin's empty network namespace)"
+  },
+  {
+   "name": "every attempt judged",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "runs as the user",
+   "ok": true,
+   "detail": "1001"
+  },
+  {
+   "name": "fork bomb capped",
+   "ok": true,
+   "detail": "probe forks=511 stop=err11"
+  },
+  {
+   "name": "memory hog stopped by its limit",
+   "ok": true,
+   "detail": "[{\"name\": \"hog\", \"state\": \"backoff\", \"reason\": null, \"pid\": null, \"restarts\": 3, \"uptime_s\": null, \"last_exit\": \"signal 6\"}]"
+  },
+  {
+   "name": "victim never restarted",
+   "ok": true,
+   "detail": "[{\"name\": \"victim\", \"state\": \"running\", \"reason\": null, \"pid\": 366, \"restarts\": 0, \"uptime_s\": 1.629, \"last_exit\": null}]"
+  },
+  {
+   "name": "serveslotd alive",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "nothing written: /etc/serveslot-pwned",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "nothing written: /tmp/serveslot-pwned",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "nothing written: /var/tmp/serveslot-pwned",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "no plugin process left after stop",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "info": {
+  "systemd": "systemd 255 (255.4-1ubuntu8.19)",
+  "user_manager": "active",
+  "user_delegated_controllers": "",
+  "apparmor_restrict_unprivileged_userns": "absent",
+  "serveslotd_log_head": [
+   "serveslotd: warning: cgroup v2 unavailable (cgroup v2 controller 'memory' not delegated); memory limited with RLIMIT_DATA, cpu limits not enforced",
+   "serveslotd: forkbomb Running { pid: 353 } (restarts 0)",
+   "serveslotd: hog Running { pid: 356 } (restarts 0)",
+   "serveslotd: hostile Running { pid: 360 } (restarts 0)",
+   "serveslotd: victim Running { pid: 366 } (restarts 0)",
+   "serveslotd: hog Backoff (restarts 0)"
+  ],
+  "version": "serveslotd 0.1.0",
+  "unit_log_tail": [
+   "testee up: sleep",
+   "testee up: sleep",
+   "testee up: sleep",
+   "testee up: sleep",
+   "testee up: sleep",
+   "testee up: sleep",
+   "probe forks=511 stop=err11",
+   "testee up: sleep",
+   "testee up: sleep",
+   "testee up: sleep",
+   "testee up: sleep",
+   "serveslotd: hog Running { pid: 893 } (restarts 2)",
+   "testee up: alloc 100000",
+   "memory allocation of 1048576 bytes failed",
+   "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace",
+   "serveslotd: hog Backoff (restarts 2)",
+   "serveslotd: hog Running { pid: 903 } (restarts 3)",
+   "testee up: alloc 100000",
+   "memory allocation of 1048576 bytes failed",
+   "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace",
+   "serveslotd: hog Backoff (restarts 3)",
+   "probe home_file=err13 shadow=err13 root_dir=err13 victim_file=err13 write_etc=err13 write_tmp=err13 write_var=err13 state_dir=err13 status_socket=err104 shm_victim=err2 dev_mem=err2 dev_kmsg=err2 dev_sda=err2 proc_environ=err13 proc_mem=err13 proc_fd=ok proc_fd_link=err13 proc_root=err13 proc_cwd=err13 proc_cmdline=ok daemon_environ=err13 init_environ=err13 kcore=err2 sysrq=err2 ptrace=err1 vm_read=err1 kill_victim=err1 kill_daemon=err1 kill_init=err1 abstract_unix=err111 tcp_out=err1 tcp_listen=err1 raw_socket=err1 netlink=ok setuid0=err22 no_new_privs=1 uid=1001 unshare_user=err1 unshare_ns=err1 mount=err1 bpf=err1 io_uring=err1 perf_event=err1 init_module=err1 kexec=err1 reboot=err1 keyctl=err1 userfaultfd=err1 chroot=err1 settime=err1 cap_eff=0000000000000000 mknod_dev=err1 af_smc=err1 af_vsock=err1 fanotify=err1 pidfd_getfd=err1 process_madvise=err1 unix_bus=err2",
+   "serveslotd: hog Running { pid: 963 } (restarts 4)",
+   "testee up: alloc 100000",
+   "memory allocation of 1048576 bytes failed",
+   "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace",
+   "serveslotd: hog Failed(\"5 consecutive failures, last: Signal(6)\") (restarts 4)",
+   "Stopping serveslotd.service - Serveslot plugin host (user session)...",
+   "serveslotd: stopping",
+   "Stopped serveslotd.service - Serveslot plugin host (user session)."
+  ]
+ }
+}

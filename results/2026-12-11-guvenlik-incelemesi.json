@@ -27,7 +27,7 @@
    "area": "supervisor",
    "severity": "medium-high",
    "finding": "Plugin child leaves its process group (setsid): survives kill, keeps control socket and cursor page, blames the next instance",
-   "status": "06d2"
+   "status": "06d3"
   },
   {
    "id": "K4",
@@ -153,7 +153,7 @@
    "area": "linux sandbox",
    "severity": "high",
    "finding": "Unix sockets by path are not restricted: user bus (systemd-run), resolved/nscd without needs.net",
-   "status": "06d2"
+   "status": "fixed 06d2: without needs.net /run, /tmp, /var/tmp are an empty tmpfs (plugin paths bound back); sockets elsewhere remain a SECURITY limit"
   },
   {
    "id": "X2",
@@ -167,21 +167,21 @@
    "area": "linux sandbox",
    "severity": "medium-high",
    "finding": "Without Landlock ABI 6 a plugin can signal the runtime (kill parent) and other same-uid plugins; no PID namespace",
-   "status": "06d2"
+   "status": "06d3"
   },
   {
    "id": "X4",
    "area": "linux/macos",
    "severity": "medium",
    "finding": "setsid escape from stop and limits (same as K3)",
-   "status": "06d2"
+   "status": "06d3"
   },
   {
    "id": "X5",
    "area": "sandbox all",
    "severity": "medium",
    "finding": "Declared paths follow symlinks when rules are built (redirect after restart)",
-   "status": "06d2"
+   "status": "fixed 06d2 (Linux, macOS, Windows: check in supervisor): a declared path through a symlink inside a plugin-writable folder refuses the start"
   },
   {
    "id": "X6",
@@ -209,7 +209,7 @@
    "area": "linux sandbox",
    "severity": "low",
    "finding": "pidfd_getfd, kcmp, process_madvise not denied; inherited-fd CLOEXEC race in embedded host",
-   "status": "partly fixed 06d1: pidfd_getfd, process_madvise refused; kcmp kept (Mesa); inherited-fd CLOEXEC race -> 06d2"
+   "status": "fixed 06d1+06d2: pidfd_getfd, process_madvise refused; close_range(3.., CLOEXEC) in the child; kcmp kept (Mesa)"
   }
  ]
 }
