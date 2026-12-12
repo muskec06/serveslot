@@ -204,6 +204,12 @@ fn zero_copy_baseline() {
         .split(',')
         .map(|s| s.trim().parse().unwrap())
         .collect();
+    // Optional comma-separated subset of path names (all by default).
+    let only = std::env::var("SERVESLOT_ZC_PATHS").ok();
+    let wanted = |path: &str| {
+        only.as_deref()
+            .is_none_or(|o| o.split(',').any(|p| p == path))
+    };
     let mut out = Vec::new();
     for &size in &sizes {
         let n = records(size);
@@ -215,16 +221,21 @@ fn zero_copy_baseline() {
             ("python-copy", "zc.py", "copy"),
         ];
         for (path, exec, mode) in cases {
+            if !wanted(path) {
+                continue;
+            }
             let cd = d.join(format!("{path}-{size}"));
             let (p, s) = runtime_case(&cd, exec, mode, size, n);
             let r = result(path, size, n, &p, &s);
             eprintln!("{r}");
             out.push(r);
         }
-        let (p, s) = socket_case(&d, size, n);
-        let r = result("socket-rust", size, n, &p, &s);
-        eprintln!("{r}");
-        out.push(r);
+        if wanted("socket-rust") {
+            let (p, s) = socket_case(&d, size, n);
+            let r = result("socket-rust", size, n, &p, &s);
+            eprintln!("{r}");
+            out.push(r);
+        }
     }
     if let Ok(f) = std::env::var("SERVESLOT_ZC_OUT") {
         fs::write(f, out.join("\n") + "\n").unwrap();

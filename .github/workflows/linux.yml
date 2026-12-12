@@ -294,7 +294,7 @@ jobs:
             guvenlik-*.json
             saldiri-*.json
   zero-copy:
-    # faz-9/01: cost of moving 64 KB-4 MB records through each SDK against a
+    # faz-9/01-02b: cost of moving 64 KB-4 MB records through each SDK against a
     # Unix socket (scripts/zero_copy_bench.py).
     strategy:
       fail-fast: false
@@ -310,7 +310,17 @@ jobs:
         run: |
           command -v cargo || { curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; }
           . "$HOME/.cargo/env" 2>/dev/null || true
-          python3 scripts/zero_copy_bench.py --out kopyasiz-${{ matrix.tag }}.json
+          python3 scripts/zero_copy_bench.py --repeat 3 --out kopyasiz-${{ matrix.tag }}.json
+      - name: Zero-copy with a vectorising reader (x86-64-v3)
+        # faz-9/02b: a record still in the writer core's L2 is read faster
+        # by a reader loop with more loads in flight; same code, AVX2 build.
+        if: matrix.arch == 'x86_64'
+        env:
+          RUSTFLAGS: -C target-cpu=x86-64-v3
+          CARGO_TARGET_DIR: target-v3
+        run: |
+          . "$HOME/.cargo/env" 2>/dev/null || true
+          python3 scripts/zero_copy_bench.py --repeat 3 --paths rust-copy,rust-inplace,rust-loan --out kopyasiz-${{ matrix.tag }}-v3.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -15,7 +15,7 @@ consumer sums every u64 word; Python moves the record only):
 All runtime paths use a lossless topic (capacity 8): nothing is lost, the
 slower side sets the pace.
 
-  python3 scripts/zero_copy_bench.py [--bytes 2147483648] [--out results/<date>-<arch>-kopyasiz-taban.json]
+  python3 scripts/zero_copy_bench.py [--bytes 2147483648] [--sizes 65536,1048576] [--paths rust-copy,rust-loan] [--repeat 3] [--out results/<date>-<arch>-kopyasiz-taban.json]
 """
 
 import argparse
@@ -41,15 +41,13 @@ def cpu_model():
     return platform.processor() or None
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--bytes", type=int, default=2 << 30, help="bytes moved per case")
-    ap.add_argument("--sizes", default="65536,1048576,4194304")
-    ap.add_argument("--out", type=Path)
-    a = ap.parse_args()
+def run_once(a):
+    """One run of the cargo test; returns its cases."""
     with tempfile.NamedTemporaryFile(suffix=".jsonl", delete=False) as f:
         lines_file = f.name
     env = dict(os.environ, SERVESLOT_ZC_OUT=lines_file, SERVESLOT_ZC_BYTES=str(a.bytes), SERVESLOT_ZC_SIZES=a.sizes)
+    if a.paths:
+        env["SERVESLOT_ZC_PATHS"] = a.paths
     r = subprocess.run(["cargo", "test", "--release", "--locked", "-p", "serveslot-core", "--test", "zero_copy",
                         "--", "--ignored", "--nocapture"], cwd=ROOT, env=env, capture_output=True, text=True)
     if r.returncode != 0:
@@ -57,6 +55,28 @@ def main():
         sys.exit(1)
     cases = [json.loads(x) for x in Path(lines_file).read_text().splitlines() if x.strip()]
     os.unlink(lines_file)
+    return cases
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--bytes", type=int, default=2 << 30, help="bytes moved per case")
+    ap.add_argument("--sizes", default="65536,1048576,4194304")
+    ap.add_argument("--paths", help="comma-separated subset of paths (default: all)")
+    ap.add_argument("--repeat", type=int, default=1,
+                    help="run every case this many times; each case reports its median run")
+    ap.add_argument("--out", type=Path)
+    a = ap.parse_args()
+    runs = {}
+    for _ in range(a.repeat):
+        for c in run_once(a):
+            runs.setdefault((c["size"], c["path"]), []).append(c)
+    cases = []
+    for key in sorted(runs, key=lambda k: (k[0], list(runs).index(k))):
+        all_runs = sorted(runs[key], key=lambda c: c["mb_per_s"])
+        c = dict(all_runs[(len(all_runs) - 1) // 2])  # median (lower middle)
+        c["runs_mb_per_s"] = [r["mb_per_s"] for r in runs[key]]
+        cases.append(c)
     ratios = {}
     for size in sorted({c["size"] for c in cases}):
         by = {c["path"]: c for c in cases if c["size"] == size}
@@ -64,25 +84,28 @@ def main():
             return (by.get(p) or {}).get("cpu_us_per_record", {}).get("total")
         def tput(p):
             return (by.get(p) or {}).get("mb_per_s")
+        def ratio(x, y):
+            return round(x / y, 3) if x and y else None
         ratios[str(size)] = {
-            "inplace_vs_copy_throughput": round(tput("rust-inplace") / tput("rust-copy"), 3) if tput("rust-copy") else None,
-            "inplace_vs_copy_cpu": round(cpu("rust-inplace") / cpu("rust-copy"), 3) if cpu("rust-copy") else None,
-            "loan_vs_copy_throughput": round(tput("rust-loan") / tput("rust-copy"), 3) if tput("rust-copy") and tput("rust-loan") else None,
-            "loan_vs_inplace_throughput": round(tput("rust-loan") / tput("rust-inplace"), 3) if tput("rust-inplace") and tput("rust-loan") else None,
-            "loan_vs_copy_cpu": round(cpu("rust-loan") / cpu("rust-copy"), 3) if cpu("rust-copy") and cpu("rust-loan") else None,
-            "loan_vs_socket_throughput": round(tput("rust-loan") / tput("socket-rust"), 3) if tput("socket-rust") and tput("rust-loan") else None,
-            "copy_vs_socket_throughput": round(tput("rust-copy") / tput("socket-rust"), 3) if tput("socket-rust") else None,
-            "inplace_vs_socket_throughput": round(tput("rust-inplace") / tput("socket-rust"), 3) if tput("socket-rust") else None,
-            "c_copy_vs_socket_throughput": round(tput("c-copy") / tput("socket-rust"), 3) if tput("socket-rust") else None,
-            "python_copy_vs_socket_throughput": round(tput("python-copy") / tput("socket-rust"), 3) if tput("socket-rust") else None,
+            "inplace_vs_copy_throughput": ratio(tput("rust-inplace"), tput("rust-copy")),
+            "inplace_vs_copy_cpu": ratio(cpu("rust-inplace"), cpu("rust-copy")),
+            "loan_vs_copy_throughput": ratio(tput("rust-loan"), tput("rust-copy")),
+            "loan_vs_inplace_throughput": ratio(tput("rust-loan"), tput("rust-inplace")),
+            "loan_vs_copy_cpu": ratio(cpu("rust-loan"), cpu("rust-copy")),
+            "loan_vs_socket_throughput": ratio(tput("rust-loan"), tput("socket-rust")),
+            "copy_vs_socket_throughput": ratio(tput("rust-copy"), tput("socket-rust")),
+            "inplace_vs_socket_throughput": ratio(tput("rust-inplace"), tput("socket-rust")),
+            "c_copy_vs_socket_throughput": ratio(tput("c-copy"), tput("socket-rust")),
+            "python_copy_vs_socket_throughput": ratio(tput("python-copy"), tput("socket-rust")),
         }
     out = {
         "check": "zero-copy-baseline",
-        "step": "faz-9/02",
+        "step": "faz-9/02b",
         "date": datetime.date.today().isoformat(),
         "machine": {"arch": platform.machine(), "cpu": cpu_model(), "cpus": os.cpu_count(),
                     "kernel": platform.release(), "python": platform.python_version()},
         "bytes_per_case": a.bytes,
+        "repeat": a.repeat,
         "note": "CPU is user+system of each whole process (10 ms clock ticks, includes start and a 1.5 s idle wait); "
                 "Python paths move the record only, Rust/C paths fill and read every byte",
         "ratios": ratios,
