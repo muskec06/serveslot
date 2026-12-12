@@ -1,0 +1,19 @@
+{
+ "check": "key-scope-runtime-trial-windows-acl",
+ "step": "faz-8/06f",
+ "date": "2026-12-12",
+ "machine": {
+  "arch": "x86_64",
+  "kernel": "6.18.44-fc-v1607",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz"
+ },
+ "tests": {
+  "P4 trusted keys are scoped; runtime and release sums need exact serveslotd (sign.rs trusted_keys_are_scoped)": "ok",
+  "P4 runtime update with a scoped release key (serveslotd tests runtime_update.rs)": "ok",
+  "P4 release sums with a runtime-scoped key (serveslotd tests release_sums.rs)": "ok",
+  "P5 runtime installed while down is on trial and rolled back (selfupdate.rs a_version_installed_while_down_is_on_trial)": "ok",
+  "X6 dropped grants found, ledger round-trip (windows sandbox.rs dropped_grants_are_found)": "Windows CI only; compiled here with cargo check --target x86_64-pc-windows-msvc",
+  "X6 ledger follows a manifest change on a real AppContainer (windows sandbox.rs the_ledger_follows_the_rules)": "Windows CI only"
+ },
+ "check_sh": "OK"
+}

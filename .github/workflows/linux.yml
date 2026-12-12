@@ -66,7 +66,7 @@ jobs:
         run: |
           . "$HOME/.cargo/env"
           cargo build --release --locked -p serveslotd -p serveslot
-          mkdir -p /tmp/k && ./target/release/serveslotd keygen /tmp/k/ci --comment "CI throwaway"
+          mkdir -p /tmp/k && ./target/release/serveslotd keygen /tmp/k/ci --comment "CI throwaway" --allow serveslotd
           bash scripts/package_linux.sh --no-build --out dist --sign /tmp/k/ci.key
           ./target/release/serveslotd verify-sums dist/SHA256SUMS-linux-${{ matrix.arch }} --trust /tmp/k
       - uses: actions/upload-artifact@v4

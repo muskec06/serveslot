@@ -1300,6 +1300,9 @@ fn sandbox_rules(loaded: &Loaded, work: &Path) -> io::Result<crate::sandbox::Rul
         read,
         write,
         net: m.needs.net != Net::None,
+        // Beside the work folder, out of the plugin's reach (X6).
+        #[cfg(windows)]
+        ledger: work.parent().map(|p| p.join(crate::sandbox::GRANTS_FILE)),
     })
 }
 

@@ -58,6 +58,18 @@ interleave. Temporary files are created with fresh random names
 followed. The status socket gives each client one second in total and
 handles at most eight per turn, so a slow client cannot hold the daemon.
 
+A trusted key may be limited to some plugin names with an `allow` line
+in its `.pub` file (docs/PACKAGE.md). The runtime's own package and
+release checksums need a key with the exact entry `serveslotd`: a key
+without an `allow` line, or with `*`, cannot replace the runtime. A
+runtime version installed while serveslotd was stopped starts on trial,
+like one installed while it ran, and goes back to the previous version
+if it fails during the trial; the last version that passed is kept in
+`good` beside `current`. On Windows each plugin's granted paths are
+recorded beside its work folder (`sandbox-grants`); a path the manifest
+drops, or gives less access, loses its entry at the next start, and
+uninstalling removes every recorded entry.
+
 ### Slots folder
 
 The slots folder (`/var/lib/serveslot/slots`, or `--root`) and the trust

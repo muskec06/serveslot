@@ -34,7 +34,7 @@ fn signed_checksums_catch_changed_files_and_untrusted_keys() {
         format!("{}  a.deb\n{}  b.rpm\n", h(b"deb"), h(b"rpm")),
     )
     .unwrap();
-    assert!(run(&d, &["keygen", "trust/rel"]).0);
+    assert!(run(&d, &["keygen", "trust/rel", "--allow", "serveslotd"]).0);
     assert!(run(&d, &["keygen", "other/x"]).0);
     let (ok, out) = run(&d, &["sign-sums", "SHA256SUMS", "--sign", "trust/rel.key"]);
     assert!(ok, "{out}");

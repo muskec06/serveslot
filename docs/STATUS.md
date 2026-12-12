@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-8/06f anahtar kapsamı, çalışma zamanı denemesi, Windows ACL.
-**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-8/07 Faz 8 kapısı.
+**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-12 faz-8 ara 3](reports/2026-12-12-faz-8-ara-3.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074), Faz 7 masaüstü akışı (kapı geçti 2026-12-10, D-082)
 
@@ -43,7 +43,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [06d2-soket-surec-yol](steps/faz-8/06d2-soket-surec-yol.md) | tamam | (c6262d0) |
 | [06d3-surec-kacisi-memfd](steps/faz-8/06d3-surec-kacisi-memfd.md) | tamam | (7d6042e) |
 | [06e-kurulum-daemon-inceleme-duzeltmeleri](steps/faz-8/06e-kurulum-daemon-inceleme-duzeltmeleri.md) | tamam | (3d9bf5e) |
-| [06f-anahtar-kapsami-guncelleme-acl](steps/faz-8/06f-anahtar-kapsami-guncelleme-acl.md) | bekliyor | |
+| [06f-anahtar-kapsami-guncelleme-acl](steps/faz-8/06f-anahtar-kapsami-guncelleme-acl.md) | tamam | (HASH) |
 | [07-faz8-kapisi](steps/faz-8/07-faz8-kapisi.md) | bekliyor | |
 
 ## Kullanıcıdan beklenen
@@ -54,6 +54,14 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Windows bekleme yoklamasını 4000'e çıkarmak 1000'den iyi değil; 2 ms dilimi kısaltmak gereksiz: zaman aşımı ~0 (results/2026-12-07-x86-win-64k-spin.json)
 
 ## Devir notları (son 3)
+
+### faz-8/06f-anahtar-kapsami-guncelleme-acl — tamam (HASH)
+- Ne var: sign.rs `Scoped`, `parse_trusted`, `Trust::Scoped`, `keygen_allowing`, `verify(.., name)`; selfupdate.rs `good` dosyası (`read_good`/`write_good`); windows/sandbox.rs `GRANTS_FILE`, `wanted`, `stale`, `revoke_if_allowed`; serveslotd `keygen --allow`
+- Sonraki adımın kullanacağı: `sign::verify(sums, sig, trust, name)`, `sign::RUNTIME`
+- Çalıştır: `cargo test -p serveslot-core --lib trusted_keys_are_scoped` · `cargo test -p serveslot-core --lib a_version_installed`
+- Ölçüm: yok (doğruluk testleri; x86 Xeon konteyner, results/2026-12-12-x86-anahtar-kapsami.json)
+- Karar: D-099 (anahtar kapsamı; kapsamsız anahtar çalışma zamanını imzalayamaz)
+- Açık/sorun: X6 Windows testleri yalnız CI'da çalışır (yerelde `cargo check --target x86_64-pc-windows-msvc`); inceleme 29/29 kapalı veya belgeli
 
 ### faz-8/06e-kurulum-daemon-inceleme-duzeltmeleri — tamam (3d9bf5e)
 - Ne var: install.rs `check_against_installed`, `lock_slot` (P3, P7); manifest.rs `usable`; package.rs üye özeti yazmadan önce (P6), `extract_checked`; osutil.rs `lock`, `create_temp_beside`, `write_replace` (P8); status.rs `CLIENT_BUDGET`, `MAX_PER_TURN` (P9)
@@ -70,11 +78,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm: hostile_check kök 70/70, kullanıcı 70/70 (x86 Xeon konteyner, results/2026-12-12-x86-guvenlik-06d3*.json)
 - Karar: D-097 (X3 kalanı ve K1 aynı uid belgeli sınır)
 - Açık/sorun: Landlock ABI < 6'da aynı uid'li süreçlere sinyal (thread id ile çalışma zamanı dahil) ve aynı uid'de ro halkanın yazılabilir açılması → SECURITY sınırı
-
-### faz-8/06d2-soket-surec-yol — tamam (c6262d0)
-- Ne var: child.rs `Hidden`/`HiddenDir`/`Keep` (net yoksa /run /tmp /var/tmp boş tmpfs, eklenti yolları open_tree+move_mount ile geri), `close_range_cloexec`; supervisor.rs `hidden_dirs`, `check_planted_symlinks`; testee `unix-probe`, hostile `unix_bus`; 06d2 → 06d2/06d3
-- Sonraki adımın kullanacağı: `ChildSetup::run(&mut self)` (pre_exec FnMut), `Hidden::new` (fork öncesi ayrılan dilim)
-- Çalıştır: `cargo test -p serveslot-core --test sandbox unix_sockets` · `sudo python3 scripts/hostile_check.py [--user] --bin target/release`
-- Ölçüm: hostile_check kök 69/69 ve kullanıcı 69/69, unix_bus err2 (x86 Xeon konteyner, results/2026-12-12-x86-guvenlik-06d2*.json)
-- Karar: D-096
-- Açık/sorun: gizli dizin dışındaki soketler (ev, /var/lib) yol ile hâlâ erişilebilir → SECURITY sınırı

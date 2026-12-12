@@ -11,8 +11,12 @@
 //! The ACL entries stay on the paths while the plugin is installed (they
 //! merge with an existing entry of the same SID, so restarts do not grow
 //! the ACL); granting a large folder tree takes as long as Windows needs to
-//! propagate the entry. When a plugin is removed, [`forget`] takes its
-//! entries off the paths and deletes its AppContainer profile (faz-3/07d). When no
+//! propagate the entry. Every path given to the SID is recorded in a file
+//! beside the work folder ([`GRANTS_FILE`], which the plugin cannot write):
+//! a path the manifest no longer names, or names with less access, loses
+//! the SID's entry at the next start (faz-8/06f X6). When a plugin is
+//! removed, [`forget`] takes its entries off the recorded and the current
+//! paths and deletes its AppContainer profile (faz-3/07d). When no
 //! AppContainer can be created, [`Support::missing`] says so and `strict`
 //! plugins do not start.
 
@@ -96,6 +100,65 @@ pub struct Rules {
     pub read: Vec<PathBuf>,
     pub write: Vec<PathBuf>,
     pub net: bool,
+    /// Where the paths given to the SID are recorded ([`GRANTS_FILE`]);
+    /// `None`: not recorded.
+    pub ledger: Option<PathBuf>,
+}
+
+/// Name of the file, beside a plugin's work folder, that lists the paths
+/// its SID was given: one `<access hex> <path>` per line.
+pub const GRANTS_FILE: &str = "sandbox-grants";
+
+type Grant = (u32, PathBuf);
+
+/// The entries `rules` asks for; a path both read and written gets full
+/// access once.
+fn wanted(rules: &Rules) -> Vec<Grant> {
+    let mut v: Vec<Grant> = Vec::new();
+    for p in &rules.read {
+        if !rules.write.contains(p) && !v.iter().any(|(_, q)| q == p) {
+            v.push((FILE_GENERIC_READ | FILE_GENERIC_EXECUTE, p.clone()));
+        }
+    }
+    for p in &rules.write {
+        if !v.iter().any(|(_, q)| q == p) {
+            v.push((FILE_ALL_ACCESS, p.clone()));
+        }
+    }
+    v
+}
+
+/// Recorded entries whose path is gone from `want` or whose access
+/// changed: their SID entry must be removed (granting only adds rights).
+fn stale(old: &[Grant], want: &[Grant]) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = Vec::new();
+    for g in old {
+        if !want.contains(g) && !out.contains(&g.1) {
+            out.push(g.1.clone());
+        }
+    }
+    out
+}
+
+fn read_grants(file: &Path) -> Vec<Grant> {
+    let text = std::fs::read_to_string(file).unwrap_or_default();
+    text.lines()
+        .filter_map(|l| {
+            let (a, p) = l.split_once(' ')?;
+            Some((u32::from_str_radix(a, 16).ok()?, PathBuf::from(p)))
+        })
+        .collect()
+}
+
+fn write_grants(file: &Path, grants: &[Grant]) -> io::Result<()> {
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let mut text = String::new();
+    for (a, p) in grants {
+        text += &format!("{a:x} {}\n", p.display());
+    }
+    crate::osutil::write_replace(file, text.as_bytes(), 0o644)
 }
 
 /// System locations every program may read: on Windows they already allow
@@ -173,11 +236,23 @@ impl Prepared {
             return Ok(Self::default());
         }
         let sid = profile(&profile_name(&rules.name))?;
-        for p in &rules.read {
-            grant_if_allowed(p, &sid, FILE_GENERIC_READ | FILE_GENERIC_EXECUTE)?;
+        let want = wanted(rules);
+        let old = rules.ledger.as_deref().map(read_grants).unwrap_or_default();
+        if let Some(f) = &rules.ledger {
+            // Recorded before granting: a crash midway leaves no entry
+            // that the next start or `forget` does not know of.
+            let mut all = old.clone();
+            all.extend(want.iter().filter(|g| !old.contains(g)).cloned());
+            write_grants(f, &all)?;
         }
-        for p in &rules.write {
-            grant_if_allowed(p, &sid, FILE_ALL_ACCESS)?;
+        for p in stale(&old, &want) {
+            revoke_if_allowed(&p, &sid)?;
+        }
+        for (access, p) in &want {
+            grant_if_allowed(p, &sid, *access)?;
+        }
+        if let Some(f) = &rules.ledger {
+            write_grants(f, &want)?;
         }
         let mut capabilities = Vec::new();
         if rules.net {
@@ -306,10 +381,17 @@ pub fn container_sid(rules_name: &str) -> io::Result<String> {
 pub fn forget(rules: &Rules) -> io::Result<()> {
     let name = profile_name(&rules.name);
     let sid = derive(&name)?;
-    for p in rules.read.iter().chain(&rules.write) {
-        match set_entry(p, &sid, 0, REVOKE_ACCESS) {
-            Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {}
-            r => r?,
+    let recorded = rules.ledger.as_deref().map(read_grants).unwrap_or_default();
+    let mut paths: Vec<&PathBuf> = recorded.iter().map(|(_, p)| p).collect();
+    paths.extend(rules.read.iter().chain(&rules.write));
+    paths.dedup();
+    for p in paths {
+        revoke_if_allowed(p, &sid)?;
+    }
+    if let Some(f) = &rules.ledger {
+        match std::fs::remove_file(f) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+            _ => {}
         }
     }
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -343,6 +425,15 @@ fn hresult_from_win32(e: u32) -> i32 {
 /// lacks access fails on that path, visibly in its log.
 fn grant_if_allowed(path: &Path, sid: &Sid, access: u32) -> io::Result<()> {
     match grant(path, sid, access) {
+        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => Ok(()),
+        r => r,
+    }
+}
+
+/// Removes every entry of `sid` from `path`, skipping paths whose ACL we
+/// may not change (we could not have added one there either).
+fn revoke_if_allowed(path: &Path, sid: &Sid) -> io::Result<()> {
+    match set_entry(path, sid, 0, REVOKE_ACCESS) {
         Err(e) if e.kind() == io::ErrorKind::PermissionDenied => Ok(()),
         r => r,
     }
@@ -451,6 +542,63 @@ mod tests {
         assert_ne!(a, b);
         let long = profile_name(&format!("{}:x", "p".repeat(200)));
         assert!(long.len() <= 64, "{long}");
+    }
+
+    /// faz-8/06f X6: a dropped path or lowered access is revoked; the
+    /// ledger round-trips.
+    #[test]
+    fn dropped_grants_are_found() {
+        let (r, w) = (FILE_GENERIC_READ | FILE_GENERIC_EXECUTE, FILE_ALL_ACCESS);
+        let rules = |read: &[&str], write: &[&str]| Rules {
+            read: read.iter().map(PathBuf::from).collect(),
+            write: write.iter().map(PathBuf::from).collect(),
+            ..Rules::default()
+        };
+        let old = wanted(&rules(&[r"C:\a", r"C:\b d"], &[r"C:\w", r"C:\a"]));
+        assert_eq!(old.len(), 3, "{old:?}");
+        assert!(old.contains(&(w, PathBuf::from(r"C:\a"))));
+        let new = wanted(&rules(&[r"C:\w"], &[]));
+        let mut gone = stale(&old, &new);
+        gone.sort();
+        let want: Vec<PathBuf> = [r"C:\a", r"C:\b d", r"C:\w"].map(PathBuf::from).into();
+        assert_eq!(gone, want, "w lost write access, a and b are gone");
+        assert!(stale(&new, &new).is_empty());
+        assert_eq!(new, vec![(r, PathBuf::from(r"C:\w"))]);
+
+        let f = std::env::temp_dir()
+            .join(format!("serveslot-x6-{}", std::process::id()))
+            .join(GRANTS_FILE);
+        write_grants(&f, &old).unwrap();
+        assert_eq!(read_grants(&f), old);
+        let _ = std::fs::remove_dir_all(f.parent().unwrap());
+    }
+
+    /// The ledger follows a manifest change on a real AppContainer.
+    #[test]
+    fn the_ledger_follows_the_rules() {
+        if !probe().appcontainer {
+            return;
+        }
+        let d = std::env::temp_dir().join(format!("serveslot-x6l-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (a, b) = (d.join("a"), d.join("b"));
+        std::fs::create_dir_all(&a).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+        let ledger = d.join(GRANTS_FILE);
+        let mut rules = Rules {
+            name: format!("x6:{}", d.display()),
+            write: vec![a.clone(), b.clone()],
+            ledger: Some(ledger.clone()),
+            ..Rules::default()
+        };
+        Prepared::build(probe(), &rules).unwrap();
+        assert_eq!(read_grants(&ledger).len(), 2);
+        rules.write = vec![a.clone()];
+        Prepared::build(probe(), &rules).unwrap();
+        assert_eq!(read_grants(&ledger), vec![(FILE_ALL_ACCESS, a.clone())]);
+        forget(&rules).unwrap();
+        assert!(!ledger.exists());
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

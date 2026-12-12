@@ -173,7 +173,14 @@ fn runtime_updates_in_place_and_rolls_back_a_crashing_version() {
     }
     fs::set_permissions(&d, fs::Permissions::from_mode(0o755)).unwrap();
     fs::set_permissions(&out, fs::Permissions::from_mode(0o777)).unwrap();
-    let (ok, text) = cli(&["keygen", d.join("release").to_str().unwrap()]);
+    let (ok, text) = cli(&[
+        "keygen",
+        d.join("release").to_str().unwrap(),
+        "--allow",
+        "serveslotd",
+        "--allow",
+        "*",
+    ]);
     assert!(ok, "{text}");
     fs::copy(d.join("release.pub"), d.join("trusted/release.pub")).unwrap();
 

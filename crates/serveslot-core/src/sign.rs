@@ -9,6 +9,15 @@
 //! `serveslot-public-key-v1 <public key hex> [comment]`. Trusted public keys
 //! are the `*.pub` files of a folder (default /etc/serveslot/trusted).
 //!
+//! A trusted key file may scope the key (faz-8/06f P4, D-099) with a line
+//! `allow <pattern>...`: a pattern is a plugin name or a prefix ending in
+//! `*` (`acme-*`; `*` alone is every plugin). The runtime's own package
+//! (`serveslotd`) is matched only by the exact name `serveslotd`, never by
+//! a wildcard, and so is the release SHA256SUMS signature: a plugin
+//! vendor's key cannot replace the runtime. Without an `allow` line a key
+//! may sign any plugin but not the runtime. Lines starting with `#` are
+//! comments.
+//!
 //! The same keys sign package repository indexes (the `serveslot` tool),
 //! under their own domain string, so an index signature is never a valid
 //! package signature and the other way round. A third domain signs the
@@ -115,6 +124,18 @@ impl Signer {
 
 /// Writes `<base>.key` (mode 600, never overwritten) and `<base>.pub`.
 pub fn keygen(base: &Path, comment: &str) -> Result<(PathBuf, PathBuf), String> {
+    keygen_allowing(base, comment, &[])
+}
+
+/// [`keygen`] with an `allow` line in the public key file (none if empty).
+pub fn keygen_allowing(
+    base: &Path,
+    comment: &str,
+    allow: &[String],
+) -> Result<(PathBuf, PathBuf), String> {
+    for p in allow {
+        check_pattern(p)?;
+    }
     let mut seed = [0u8; Seed::BYTES];
     crate::osutil::random(&mut seed).map_err(|e| format!("random seed: {e}"))?;
     let kp = KeyPair::from_seed(Seed::new(seed));
@@ -128,7 +149,16 @@ pub fn keygen(base: &Path, comment: &str) -> Result<(PathBuf, PathBuf), String> 
     let comment = comment.replace('\n', " ");
     crate::osutil::write_replace(
         &public,
-        format!("{PUBLIC_TAG} {} {comment}\n", hex(&kp.pk[..])).as_bytes(),
+        format!(
+            "{PUBLIC_TAG} {} {comment}\n{}",
+            hex(&kp.pk[..]),
+            if allow.is_empty() {
+                String::new()
+            } else {
+                format!("allow {}\n", allow.join(" "))
+            }
+        )
+        .as_bytes(),
         0o644,
     )
     .map_err(|e| format!("{}: {e}", public.display()))?;
@@ -152,10 +182,86 @@ pub fn parse_public(text: &str) -> Option<PublicKey> {
         .and_then(|b| PublicKey::from_slice(&b).ok())
 }
 
+/// The name of the runtime's own package; only an exact `allow` entry
+/// matches it.
+pub const RUNTIME: &str = "serveslotd";
+
+/// A pattern of an `allow` line: a name, a prefix ending in `*`, or `*`.
+fn check_pattern(p: &str) -> Result<(), String> {
+    let stem = p.strip_suffix('*').unwrap_or(p);
+    let ok = (!stem.is_empty() || p == "*")
+        && stem
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b));
+    if ok {
+        Ok(())
+    } else {
+        Err(format!(
+            "bad allow pattern {p:?} (a name, a prefix ending in *, or *)"
+        ))
+    }
+}
+
+/// A key from a trust folder with what it may sign.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Scoped {
+    pub key: PublicKey,
+    /// Patterns of the `allow` line; `None` without one (every plugin,
+    /// not the runtime).
+    pub allow: Option<Vec<String>>,
+}
+
+impl Scoped {
+    /// Whether this key may sign the package named `name`.
+    pub fn allows(&self, name: &str) -> bool {
+        let Some(pats) = &self.allow else {
+            return name != RUNTIME;
+        };
+        pats.iter().any(|p| {
+            p == name
+                || (name != RUNTIME
+                    && p.strip_suffix('*')
+                        .is_some_and(|stem| name.starts_with(stem)))
+        })
+    }
+}
+
+/// Parses a trusted key file: the key line, then optional `allow` and
+/// comment lines; anything else is an error.
+pub fn parse_trusted(text: &str) -> Result<Scoped, String> {
+    let mut lines = text.lines().filter(|l| {
+        let t = l.trim();
+        !t.is_empty() && !t.starts_with('#')
+    });
+    let key = lines
+        .next()
+        .and_then(parse_public)
+        .ok_or("not an serveslot public key")?;
+    let mut allow: Option<Vec<String>> = None;
+    for l in lines {
+        let mut w = l.split_whitespace();
+        if w.next() != Some("allow") {
+            return Err(format!("unknown line {l:?} (only `allow <pattern>...`)"));
+        }
+        let pats: Vec<String> = w.map(str::to_string).collect();
+        if pats.is_empty() {
+            return Err("empty allow line".into());
+        }
+        for p in &pats {
+            check_pattern(p)?;
+        }
+        allow.get_or_insert_with(Vec::new).extend(pats);
+    }
+    Ok(Scoped { key, allow })
+}
+
 /// Which signatures an unpack accepts.
 pub enum Trust {
-    /// A valid signature by one of these keys is required.
+    /// A valid signature by one of these keys is required; each may sign
+    /// anything (keys given by a program, e.g. an embedding host).
     Keys(Vec<PublicKey>),
+    /// Keys of a trust folder, each limited by its `allow` line.
+    Scoped(Vec<Scoped>),
     /// Signatures are not checked (explicit opt-out, e.g. development).
     AllowUnsigned,
 }
@@ -169,13 +275,33 @@ impl Trust {
         for e in entries {
             let p = e.map_err(|e| e.to_string())?.path();
             if p.extension().is_some_and(|x| x == "pub") {
-                keys.push(load_public(&p)?);
+                let text = fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+                keys.push(parse_trusted(&text).map_err(|e| format!("{}: {e}", p.display()))?);
             }
         }
         if keys.is_empty() {
             return Err(format!("no trusted keys (*.pub) in {}", dir.display()));
         }
-        Ok(Trust::Keys(keys))
+        Ok(Trust::Scoped(keys))
+    }
+
+    /// Whether `key` may sign the package named `name` (`None`: unsigned
+    /// is allowed, nothing to check).
+    fn allows(&self, key: &PublicKey, name: &str) -> Option<bool> {
+        match self {
+            Trust::AllowUnsigned => None,
+            Trust::Keys(k) => Some(k.contains(key)),
+            Trust::Scoped(k) => Some(k.iter().any(|s| s.key == *key && s.allows(name))),
+        }
+    }
+
+    /// Whether `key` is in this trust at all, whatever its scope.
+    fn knows(&self, key: &PublicKey) -> bool {
+        match self {
+            Trust::AllowUnsigned => false,
+            Trust::Keys(k) => k.contains(key),
+            Trust::Scoped(k) => k.iter().any(|s| s.key == *key),
+        }
     }
 }
 
@@ -217,32 +343,40 @@ fn check_lines_in(msg: &[u8], text: &str) -> Result<Vec<Line>, String> {
     Ok(out)
 }
 
-/// Verifies a package's signature against `trust`; returns who signed it
-/// (key id), or a note that nothing was checked.
-pub fn verify(sums: &str, signature: Option<&str>, trust: &Trust) -> Result<String, String> {
-    let keys = match trust {
-        Trust::AllowUnsigned => return Ok("not checked (unsigned allowed)".into()),
-        Trust::Keys(k) => k,
-    };
+/// Verifies the signature of the package named `name` against `trust`;
+/// returns who signed it (key id), or a note that nothing was checked. A
+/// trusted key whose `allow` line does not cover `name` does not count.
+pub fn verify(
+    sums: &str,
+    signature: Option<&str>,
+    trust: &Trust,
+    name: &str,
+) -> Result<String, String> {
+    if matches!(trust, Trust::AllowUnsigned) {
+        return Ok("not checked (unsigned allowed)".into());
+    }
     let text = signature.ok_or("package is not signed")?;
     let lines = check_lines(sums, text)?;
     lines
         .iter()
-        .find(|l| l.valid && keys.contains(&l.key))
+        .find(|l| l.valid && trust.allows(&l.key, name) == Some(true))
         .map(|l| key_id(&l.key))
         .ok_or_else(|| {
             let seen: Vec<String> = lines
                 .iter()
                 .map(|l| {
-                    format!(
-                        "{}{}",
-                        key_id(&l.key),
-                        if l.valid { "" } else { " (invalid)" }
-                    )
+                    let note = if !l.valid {
+                        " (invalid)"
+                    } else if trust.knows(&l.key) {
+                        " (trusted, but not for this name)"
+                    } else {
+                        ""
+                    };
+                    format!("{}{note}", key_id(&l.key))
                 })
                 .collect();
             format!(
-                "no valid signature by a trusted key (signed by: {})",
+                "no valid signature by a key trusted for {name:?} (signed by: {})",
                 seen.join(", ")
             )
         })
@@ -252,29 +386,33 @@ pub fn verify(sums: &str, signature: Option<&str>, trust: &Trust) -> Result<Stri
 /// returns the signer's key id. Unsigned indexes are refused even with
 /// [`Trust::AllowUnsigned`]: the index is what makes plain HTTP safe.
 pub fn verify_index(text: &str, signature: &str, trust: &Trust) -> Result<String, String> {
-    let Trust::Keys(keys) = trust else {
+    if matches!(trust, Trust::AllowUnsigned) {
         return Err("a repository index needs trusted keys".into());
-    };
+    }
     let lines = check_lines_in(&message_in(INDEX_DOMAIN, text), signature)?;
     lines
         .iter()
-        .find(|l| l.valid && keys.contains(&l.key))
+        .find(|l| l.valid && trust.knows(&l.key))
         .map(|l| key_id(&l.key))
         .ok_or_else(|| "index signature is not valid for any trusted key".into())
 }
 
 /// Verifies a release SHA256SUMS signature (`SHA256SUMS*.sig`) against
-/// `trust`; returns the signer's key id. Unsigned is never accepted.
+/// `trust`; returns the signer's key id. Unsigned is never accepted. The
+/// key must be trusted for the runtime ([`RUNTIME`]): a release is the
+/// runtime's own files.
 pub fn verify_release(sums: &str, signature: &str, trust: &Trust) -> Result<String, String> {
-    let Trust::Keys(keys) = trust else {
+    if matches!(trust, Trust::AllowUnsigned) {
         return Err("release checksums need trusted keys".into());
-    };
+    }
     let lines = check_lines_in(&message_in(RELEASE_DOMAIN, sums), signature)?;
     lines
         .iter()
-        .find(|l| l.valid && keys.contains(&l.key))
+        .find(|l| l.valid && trust.allows(&l.key, RUNTIME) == Some(true))
         .map(|l| key_id(&l.key))
-        .ok_or_else(|| "checksum signature is not valid for any trusted key".into())
+        .ok_or_else(|| {
+            format!("checksum signature is not valid for any key trusted for {RUNTIME:?} (`allow {RUNTIME}`)")
+        })
 }
 
 #[cfg(test)]
@@ -307,22 +445,22 @@ mod tests {
         let sig = s.sign(sums);
         let trust = Trust::from_dir(&d).unwrap();
         assert_eq!(
-            verify(sums, Some(&sig), &trust).unwrap(),
+            verify(sums, Some(&sig), &trust, "p").unwrap(),
             key_id(&s.public())
         );
         // Other content, unsigned, untrusted signer, garbage.
-        assert!(verify("abd  slot.toml\n", Some(&sig), &trust).is_err());
-        assert!(verify(sums, None, &trust).is_err());
+        assert!(verify("abd  slot.toml\n", Some(&sig), &trust, "p").is_err());
+        assert!(verify(sums, None, &trust, "p").is_err());
         fs::create_dir_all(d.join("other")).unwrap();
         let (k2, _) = keygen(&d.join("other").join("x"), "").unwrap();
         let other = Signer::load(&k2).unwrap().sign(sums);
-        let e = verify(sums, Some(&other), &trust).unwrap_err();
+        let e = verify(sums, Some(&other), &trust, "p").unwrap_err();
         assert!(e.contains("trusted"), "{e}");
         // Two signers: one trusted is enough.
-        assert!(verify(sums, Some(&format!("{other}{sig}")), &trust).is_ok());
-        assert!(verify(sums, Some("ed25519 zz zz\n"), &trust).is_err());
-        assert!(verify(sums, Some(""), &trust).is_err());
-        assert!(verify(sums, None, &Trust::AllowUnsigned).is_ok());
+        assert!(verify(sums, Some(&format!("{other}{sig}")), &trust, "p").is_ok());
+        assert!(verify(sums, Some("ed25519 zz zz\n"), &trust, "p").is_err());
+        assert!(verify(sums, Some(""), &trust, "p").is_err());
+        assert!(verify(sums, None, &Trust::AllowUnsigned, "p").is_ok());
         let _ = fs::remove_dir_all(&d);
     }
 
@@ -355,7 +493,7 @@ mod tests {
         // A package signature over the same text is not an index signature,
         // and an index signature is not a package signature.
         assert!(verify_index(text, &signer.sign(text), &trust).is_err());
-        assert!(verify(text, Some(&isig), &trust).is_err());
+        assert!(verify(text, Some(&isig), &trust, "p").is_err());
         assert!(verify_index(text, &isig, &Trust::AllowUnsigned).is_err());
         let _ = fs::remove_dir_all(&dir);
     }
@@ -374,9 +512,56 @@ mod tests {
         assert!(verify_release("01  serveslot_0.1.0_amd64.deb\n", &rsig, &trust).is_err());
         assert!(verify_release(sums, &signer.sign(sums), &trust).is_err());
         assert!(verify_release(sums, &signer.sign_index(sums), &trust).is_err());
-        assert!(verify(sums, Some(&rsig), &trust).is_err());
+        assert!(verify(sums, Some(&rsig), &trust, "p").is_err());
         assert!(verify_index(sums, &rsig, &trust).is_err());
         assert!(verify_release(sums, &rsig, &Trust::AllowUnsigned).is_err());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// faz-8/06f P4: a key's `allow` line limits which packages it signs;
+    /// the runtime needs an exact `serveslotd` entry.
+    #[test]
+    fn trusted_keys_are_scoped() {
+        let d = tmp("scope");
+        let vendor = keygen_allowing(&d.join("vendor"), "acme", &["acme-*".into()]).unwrap();
+        let plain = keygen(&d.join("plain"), "").unwrap();
+        let rel = keygen_allowing(&d.join("rel"), "", &["serveslotd".into(), "*".into()]).unwrap();
+        let trust = Trust::from_dir(&d).unwrap();
+        let sums = "abc  slot.toml\n";
+        let sig = |k: &PathBuf| Signer::load(k).unwrap().sign(sums);
+        let ok = |k: &PathBuf, name: &str| verify(sums, Some(&sig(k)), &trust, name).is_ok();
+        assert!(ok(&vendor.0, "acme-cam"));
+        assert!(!ok(&vendor.0, "other"));
+        assert!(!ok(&vendor.0, RUNTIME));
+        assert!(ok(&plain.0, "other"));
+        assert!(!ok(&plain.0, RUNTIME), "an unscoped key signed the runtime");
+        assert!(ok(&rel.0, RUNTIME) && ok(&rel.0, "other"));
+        let e = verify(sums, Some(&sig(&vendor.0)), &trust, "other").unwrap_err();
+        assert!(e.contains("not for this name"), "{e}");
+        // Release sums need the runtime scope too.
+        let rs = |k: &PathBuf| Signer::load(k).unwrap().sign_release(sums);
+        assert!(verify_release(sums, &rs(&rel.0), &trust).is_ok());
+        assert!(verify_release(sums, &rs(&plain.0), &trust).is_err());
+        // `*` and prefixes never match the runtime.
+        let star = Scoped {
+            key: Signer::load(&plain.0).unwrap().public(),
+            allow: Some(vec!["*".into(), "serveslot*".into()]),
+        };
+        assert!(star.allows("x") && !star.allows(RUNTIME));
+        // Malformed scope lines are errors, not ignored.
+        let pk = fs::read_to_string(&plain.1).unwrap();
+        for bad in [
+            "allow\n",
+            "allow ../x\n",
+            "allow A*\n",
+            "deny x\n",
+            "allow **\n",
+        ] {
+            assert!(parse_trusted(&format!("{pk}{bad}")).is_err(), "{bad:?}");
+        }
+        let c = parse_trusted(&format!("# note\n{pk}allow a b-*\n\n# end\n")).unwrap();
+        assert_eq!(c.allow, Some(vec!["a".into(), "b-*".into()]));
+        assert!(keygen_allowing(&d.join("bad"), "", &["a/b".into()]).is_err());
+        let _ = fs::remove_dir_all(&d);
     }
 }

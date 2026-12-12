@@ -63,7 +63,7 @@ def ex(*cmd, check=True):
 def packages(bins, tmp):
     """Key pair and two signed versions of plugin "pkg" (2 crashes at start)."""
     sd = str(bins / "serveslotd")
-    run(sd, "keygen", str(tmp / "release"))
+    run(sd, "keygen", str(tmp / "release"), "--allow", "serveslotd", "--allow", "*")
     out = []
     for version, args in (("1", '["ticker", "300"]'), ("2", '["crash", "100"]')):
         d = tmp / f"pkg-{version}"

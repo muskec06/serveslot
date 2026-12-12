@@ -7,7 +7,7 @@ trusted. Verify a download with:
 
 To set up signing (done once by the project owner):
 
-    serveslotd keygen serveslot-release --comment "Serveslot release key"
+    serveslotd keygen serveslot-release --comment "Serveslot release key" --allow serveslotd --allow '*'
     gh secret set SERVESLOT_RELEASE_KEY < serveslot-release.key   # keep the .key offline afterwards
     cp serveslot-release.pub packaging/release-keys/
 

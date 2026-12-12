@@ -111,14 +111,14 @@
    "area": "sign",
    "severity": "medium",
    "finding": "Trusted keys are not scoped to plugin names or to the runtime",
-   "status": "06f"
+   "status": "fixed 06f (D-099): `allow` line scopes a trusted key to plugin names; runtime package and release sums need exact `serveslotd`; no allow line = every plugin, not the runtime; test sign.rs trusted_keys_are_scoped"
   },
   {
    "id": "P5",
    "area": "selfupdate",
    "severity": "medium",
    "finding": "Runtime update applied while the daemon is down skips the trial",
-   "status": "06f"
+   "status": "fixed 06f: runtime version that is not `good` and has a previous starts on trial at first start; `good` written when a trial ends; test selfupdate.rs a_version_installed_while_down_is_on_trial"
   },
   {
    "id": "P6",
@@ -188,7 +188,7 @@
    "area": "windows sandbox",
    "severity": "medium",
    "finding": "AppContainer ACL entries of dropped paths outlive manifest changes and uninstall",
-   "status": "06f"
+   "status": "fixed 06f: Windows grants recorded in sandbox-grants beside the work folder; dropped or lowered paths revoked at start, all recorded revoked on removal; tests windows sandbox.rs dropped_grants_are_found, the_ledger_follows_the_rules"
   },
   {
    "id": "X7",

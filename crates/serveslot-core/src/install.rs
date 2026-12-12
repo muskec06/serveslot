@@ -175,7 +175,7 @@ pub fn install_with(
     policy: Policy,
 ) -> Result<Installed, String> {
     let p = package::inspect(pkg)?;
-    let signer = sign::verify(&p.sums, p.signature.as_deref(), trust)?;
+    let signer = sign::verify(&p.sums, p.signature.as_deref(), trust, &p.manifest.name)?;
     let (name, version) = (p.manifest.name.clone(), p.manifest.version.clone());
     check_component("name", &name)?;
     check_component("version", &version)?;

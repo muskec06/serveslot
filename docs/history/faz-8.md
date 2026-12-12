@@ -103,3 +103,11 @@
 - Ölçüm: hostile_check kök kip 68/68 (x86 Xeon konteyner, results/2026-12-11-x86-guvenlik-06d1.json)
 - Karar: D-095
 - Açık/sorun: tablo üreteci (scripts/gen_seccomp_tables.py) repoda hiç yoktu; tablolar elle, yerel ABI libc'ye karşı testli
+
+### faz-8/06d2-soket-surec-yol — tamam (c6262d0)
+- Ne var: child.rs `Hidden`/`HiddenDir`/`Keep` (net yoksa /run /tmp /var/tmp boş tmpfs, eklenti yolları open_tree+move_mount ile geri), `close_range_cloexec`; supervisor.rs `hidden_dirs`, `check_planted_symlinks`; testee `unix-probe`, hostile `unix_bus`; 06d2 → 06d2/06d3
+- Sonraki adımın kullanacağı: `ChildSetup::run(&mut self)` (pre_exec FnMut), `Hidden::new` (fork öncesi ayrılan dilim)
+- Çalıştır: `cargo test -p serveslot-core --test sandbox unix_sockets` · `sudo python3 scripts/hostile_check.py [--user] --bin target/release`
+- Ölçüm: hostile_check kök 69/69 ve kullanıcı 69/69, unix_bus err2 (x86 Xeon konteyner, results/2026-12-12-x86-guvenlik-06d2*.json)
+- Karar: D-096
+- Açık/sorun: gizli dizin dışındaki soketler (ev, /var/lib) yol ile hâlâ erişilebilir → SECURITY sınırı

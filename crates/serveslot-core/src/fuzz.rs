@@ -33,7 +33,7 @@ pub fn manifest(data: &[u8]) {
 pub fn package(data: &[u8]) {
     if let Ok(p) = package::inspect_reader(data) {
         let trust = Trust::Keys(vec![Signer::from_seed(SEED).public()]);
-        let _ = sign::verify(&p.sums, p.signature.as_deref(), &trust);
+        let _ = sign::verify(&p.sums, p.signature.as_deref(), &trust, &p.manifest.name);
         let _ = package::describe(&p);
     }
 }
@@ -50,7 +50,7 @@ pub fn signature(data: &[u8]) {
     let sig = String::from_utf8_lossy(b);
     let trust = Trust::Keys(vec![Signer::from_seed(SEED).public()]);
     let _ = sign::check_lines(&sums, &sig);
-    let _ = sign::verify(&sums, Some(&sig), &trust);
+    let _ = sign::verify(&sums, Some(&sig), &trust, "p");
     let _ = sign::verify_release(&sums, &sig, &trust);
     let _ = sign::verify_index(&sums, &sig, &trust);
     let _ = sign::parse_public(&sig);

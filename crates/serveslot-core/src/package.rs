@@ -542,7 +542,12 @@ pub fn extract(
     trust: &Trust,
 ) -> Result<(Package, String, String), String> {
     let pkg = inspect(path)?;
-    let signer = sign::verify(&pkg.sums, pkg.signature.as_deref(), trust)?;
+    let signer = sign::verify(
+        &pkg.sums,
+        pkg.signature.as_deref(),
+        trust,
+        &pkg.manifest.name,
+    )?;
     let chosen = match arch {
         Some(a) if pkg.arches.iter().any(|x| x == a) => a.to_string(),
         Some(a) => return Err(format!("package has no {a} binary (has {:?})", pkg.arches)),

@@ -111,7 +111,7 @@ def pointer(slot_dir, name="current"):
 
 def packages(sd, stage, tmp):
     """Key pair and two signed versions of plugin "pkg" (2 crashes at start)."""
-    run(sd, "keygen", os.path.join(tmp, "release"))
+    run(sd, "keygen", os.path.join(tmp, "release"), "--allow", "serveslotd", "--allow", "*")
     out = []
     for version, args in (("1", '["ticker", "300"]'), ("2", '["crash", "100"]')):
         d = os.path.join(tmp, f"pkg-{version}")

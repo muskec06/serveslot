@@ -23,7 +23,7 @@ pub const DEFAULT_TRUST_DIR: &str = "/etc/serveslot/trusted";
 #[cfg(windows)]
 pub const DEFAULT_TRUST_DIR: &str = r"C:\ProgramData\Serveslot\trusted";
 
-pub const USAGE: &str = "       serveslotd keygen <name> [--comment <text>]   (writes <name>.key and <name>.pub)\n       serveslotd pack <plugin-folder> -o <file.slot> [--bin <executable>]... [--sign <name.key>]\n       serveslotd inspect <file.slot>\n       serveslotd unpack <file.slot> <new-folder> [--arch <arch>] [--trust <dir> | --allow-unsigned]\n       serveslotd install <file.slot> [--root <slots-folder>] [--trust <dir> | --allow-unsigned] [--allow-downgrade]\n       serveslotd uninstall <name> [--root <slots-folder>]   (a running serveslotd stops the plugin and deletes the slot)\n       serveslotd sign-sums <SHA256SUMS> --sign <name.key>   (writes <SHA256SUMS>.sig)\n       serveslotd verify-sums <SHA256SUMS> [--trust <dir>]   (checks <SHA256SUMS>.sig and the listed files present next to it)";
+pub const USAGE: &str = "       serveslotd keygen <name> [--comment <text>] [--allow <pattern>]...   (writes <name>.key and <name>.pub; --allow limits what the key signs: a plugin name, a prefix ending in *, * for every plugin, serveslotd for the runtime)\n       serveslotd pack <plugin-folder> -o <file.slot> [--bin <executable>]... [--sign <name.key>]\n       serveslotd inspect <file.slot>\n       serveslotd unpack <file.slot> <new-folder> [--arch <arch>] [--trust <dir> | --allow-unsigned]\n       serveslotd install <file.slot> [--root <slots-folder>] [--trust <dir> | --allow-unsigned] [--allow-downgrade]\n       serveslotd uninstall <name> [--root <slots-folder>]   (a running serveslotd stops the plugin and deletes the slot)\n       serveslotd sign-sums <SHA256SUMS> --sign <name.key>   (writes <SHA256SUMS>.sig)\n       serveslotd verify-sums <SHA256SUMS> [--trust <dir>]   (checks <SHA256SUMS>.sig and the listed files present next to it)";
 
 /// Runs one package command (`args[0]` is its name). `None`: bad usage;
 /// otherwise the text to print or the error.
@@ -33,6 +33,7 @@ pub fn command(args: &[String]) -> Option<Result<String, String>> {
     let (mut key, mut trust_dir, mut allow_unsigned, mut comment) = (None, None, false, None);
     let mut root: Option<PathBuf> = None;
     let mut allow_downgrade = false;
+    let mut allow = Vec::new();
     let mut it = args.get(1..)?.iter();
     while let Some(a) = it.next() {
         let mut value = || it.next().cloned();
@@ -45,6 +46,7 @@ pub fn command(args: &[String]) -> Option<Result<String, String>> {
             "--allow-unsigned" => allow_unsigned = true,
             "--allow-downgrade" => allow_downgrade = true,
             "--comment" => comment = Some(value()?),
+            "--allow" => allow.push(value()?),
             "--root" => root = Some(PathBuf::from(value()?)),
             s if s.starts_with('-') => return None,
             _ => pos.push(PathBuf::from(a)),
@@ -66,7 +68,7 @@ pub fn command(args: &[String]) -> Option<Result<String, String>> {
     };
     Some(match (args[0].as_str(), pos.as_slice(), out) {
         ("keygen", [base], None) => {
-            sign::keygen(base, comment.as_deref().unwrap_or("")).map(|(k, p)| {
+            sign::keygen_allowing(base, comment.as_deref().unwrap_or(""), &allow).map(|(k, p)| {
                 format!(
                     "secret key {} (keep private)\npublic key {} (copy to {DEFAULT_TRUST_DIR}/ on servers)",
                     k.display(),

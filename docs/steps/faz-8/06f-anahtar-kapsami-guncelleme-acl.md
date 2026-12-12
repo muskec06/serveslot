@@ -4,13 +4,13 @@
 
 **Önkoşul:** 06e.
 
-**Oku:** crates/serveslot-core/src/{sign,selfupdate,install}.rs, crates/serveslotd/src/lib.rs, platform/windows/sandbox.rs.
+**Oku:** crates/serveslot-core/src/{sign,selfupdate}.rs, crates/serveslot-core/src/platform/windows/sandbox.rs, crates/serveslot-core/src/supervisor.rs (`sandbox_rules`).
 
 **Yapılacaklar**
-- P4: güvenilen anahtar kapsamı (izinli ad kalıpları, çalışma zamanı rolü) ya da çalışma zamanı için ayrı güven klasörü — tasarım kararı DECISIONS'a, testli.
-- P5: daemon kapalıyken uygulanan çalışma zamanı güncellemesi başlangıçta deneme sayılır.
-- X6: Windows'ta SID başına verilen yollar kaydedilir; manifest değişince veya kaldırmada fark geri alınır.
+- P4: güvenilen anahtar `.pub` dosyasında `allow` satırıyla kapsamlanır; çalışma zamanı ve sürüm özetleri tam `serveslotd` girdisi ister (D-099); `keygen --allow`.
+- P5: daemon kapalıyken kurulan çalışma zamanı sürümü (`good` değil, `previous` var) ilk başlangıçta denemeye girer; deneme bitince `good` yazılır.
+- X6: Windows'ta SID'e verilen yollar iş klasörünün yanında `sandbox-grants`'e yazılır; düşen ya da azalan yol başlangıçta geri alınır, kaldırmada kayıtlıların hepsi.
 
-**Bitti sayılır:** Her bulgu testli düzeltildi ya da SECURITY.md'de gerekçeli.
+**Bitti sayılır:** Her bulgu testli düzeltildi; SECURITY.md, PACKAGE.md, THREAT_MODEL (B1, B7, B8) güncel.
 
-**Kapsam dışı:** Ücretli dış denetim, yayın anahtarı.
+**Kapsam dışı:** Ücretli dış denetim, yayın anahtarı (kullanıcı kararı).

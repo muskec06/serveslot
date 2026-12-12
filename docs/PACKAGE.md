@@ -66,10 +66,22 @@ too. Only `--allow-unsigned` turns the check off (development); it cannot
 be combined with `--trust`. Lines by unknown keys are ignored as long as
 one trusted key signed; `inspect` lists every signer and marks invalid ones.
 
-Key files are one line of text: `serveslot-secret-key-v1 <32-byte seed hex>`
-and `serveslot-public-key-v1 <32-byte key hex> [comment]`. `keygen` never
+Key files are text: `serveslot-secret-key-v1 <32-byte seed hex>` and
+`serveslot-public-key-v1 <32-byte key hex> [comment]`. `keygen` never
 overwrites a secret key. Distributing and revoking keys is not part of the
 runtime yet (Faz 4).
+
+A trusted public key may be limited to some plugin names (faz-8/06f, D-099)
+with a second line `allow <pattern>...` (`keygen --allow <pattern>`). A
+pattern is a name, a prefix ending in `*` (`acme-*`) or `*` (every plugin).
+The runtime's own package (`serveslotd`) and release `SHA256SUMS`
+signatures need the exact entry `serveslotd`; no wildcard matches it. A
+key file without an `allow` line signs any plugin but not the runtime. A
+signature by a trusted key outside its scope does not count, and
+`install` says so (`trusted, but not for this name`):
+
+    serveslotd keygen acme --allow 'acme-*'           # a plugin vendor
+    serveslotd keygen release --allow serveslotd --allow '*'   # the runtime and every plugin
 
 ## Installing
 

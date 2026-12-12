@@ -13,7 +13,10 @@
 //! start counts an attempt in the trial file: a version that starts a
 //! second time while on trial crashed (the service manager restarted it),
 //! so it points `current` back at `previous` and execs that. A version that
-//! runs `health.stable_seconds` of its runtime manifest ends the trial.
+//! runs `health.stable_seconds` of its runtime manifest ends the trial
+//! and is written to `good`. A version installed while the daemon was down
+//! (no trial file) that is not `good` and has a `previous` to go back to
+//! starts on trial too (faz-8/06f P5).
 //! Plugins are not handed over: they are stopped and started again.
 
 use std::fs;
@@ -26,6 +29,8 @@ use crate::install::{self, CURRENT, PREVIOUS};
 /// Slot name of the runtime under the runtime root.
 pub const NAME: &str = "serveslotd";
 const TRIAL: &str = "trial";
+/// The last version that ended its trial (or ran before trials were kept).
+const GOOD: &str = "good";
 
 /// File name of the runtime binary in a version folder (`serveslotd`,
 /// `serveslotd.exe` on Windows).
@@ -68,6 +73,17 @@ fn read_trial(slot: &Path) -> Option<(String, u32)> {
     Some((v.to_string(), n.parse().ok()?))
 }
 
+fn read_good(slot: &Path) -> Option<String> {
+    fs::read_to_string(slot.join(GOOD))
+        .ok()
+        .map(|t| t.trim().to_string())
+}
+
+fn write_good(slot: &Path, version: &str) -> Result<(), String> {
+    crate::osutil::write_replace(&slot.join(GOOD), format!("{version}\n").as_bytes(), 0o644)
+        .map_err(|e| format!("{}: {e}", slot.join(GOOD).display()))
+}
+
 fn stable_seconds(slot: &Path, version: &str) -> u64 {
     let file = slot.join(version).join(crate::manifest::MANIFEST_FILE);
     crate::manifest::load(&file).map_or(30, |l| l.manifest.health.stable_seconds.into())
@@ -88,7 +104,18 @@ impl Runtime {
         let Some(v) = running else {
             return (rt, Action::Continue);
         };
-        match read_trial(&slot) {
+        let mut trial = read_trial(&slot);
+        if trial.is_none() {
+            // Installed while no daemon ran: nobody started a trial (P5).
+            let prev = read_link(&slot, PREVIOUS).filter(|p| *p != v);
+            if prev.is_some() && read_good(&slot).as_deref() != Some(v.as_str()) {
+                log.push(format!(
+                    "runtime {v}: new since the last run, starting its trial"
+                ));
+                trial = Some((v.clone(), 0));
+            }
+        }
+        match trial {
             Some((tv, attempts)) if tv == v => {
                 if attempts >= 1 {
                     let prev = read_link(&slot, PREVIOUS).filter(|p| *p != v);
@@ -134,6 +161,9 @@ impl Runtime {
             self.trial_until = None;
             let _ = fs::remove_file(self.slot.join(TRIAL));
             let v = self.running.clone().unwrap_or_default();
+            if let Err(e) = write_good(&self.slot, &v) {
+                log.push(format!("runtime {v}: {e}"));
+            }
             let _ = install::write_status(&self.slot, "ok", &v, &v, "healthy");
             log.push(format!("runtime {v}: healthy, kept"));
         }
@@ -223,4 +253,54 @@ fn preflight(bin: &Path) -> Result<String, String> {
         return Err(format!("--version answered {line:?} ({status})"));
     }
     Ok(line)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn slot_with(dir: &Path, current: &str, previous: &str) -> PathBuf {
+        let slot = dir.join(NAME);
+        let _ = fs::remove_dir_all(dir);
+        for v in ["1", "2"] {
+            fs::create_dir_all(slot.join(v)).unwrap();
+        }
+        crate::osutil::write_pointer(current, &slot.join(CURRENT)).unwrap();
+        crate::osutil::write_pointer(previous, &slot.join(PREVIOUS)).unwrap();
+        slot
+    }
+
+    /// faz-8/06f P5: a runtime version installed while the daemon was down
+    /// is on trial at its first start and rolled back if it starts again.
+    #[test]
+    fn a_version_installed_while_down_is_on_trial() {
+        let dir = std::env::temp_dir().join(format!("serveslot-p5-{}", std::process::id()));
+        let slot = slot_with(&dir, "2", "1");
+        write_good(&slot, "1").unwrap();
+        let mut log = Vec::new();
+        let (rt, act) = Runtime::start(&dir, &mut log);
+        assert_eq!(act, Action::Continue);
+        assert!(rt.trial_until.is_some(), "{log:?}");
+        assert_eq!(read_trial(&slot), Some(("2".into(), 1)));
+        // The service manager starts it again: it crashed during its trial.
+        let (_, act) = Runtime::start(&dir, &mut log);
+        assert_eq!(
+            act,
+            Action::Exec(slot.join("1").join(bin_name())),
+            "{log:?}"
+        );
+        assert_eq!(read_link(&slot, CURRENT).as_deref(), Some("1"));
+
+        // A version that already ended its trial is not tried again.
+        let slot = slot_with(&dir, "2", "1");
+        write_good(&slot, "2").unwrap();
+        let (rt, _) = Runtime::start(&dir, &mut log);
+        assert!(rt.trial_until.is_none());
+        // Nothing to go back to: no trial either.
+        let slot = slot_with(&dir, "2", "2");
+        let (rt, _) = Runtime::start(&dir, &mut log);
+        assert!(rt.trial_until.is_none());
+        assert!(read_trial(&slot).is_none());
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
