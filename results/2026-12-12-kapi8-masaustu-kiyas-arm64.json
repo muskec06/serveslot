@@ -1,0 +1,266 @@
+{
+ "check": "desktop-bench",
+ "date": "2026-12-12",
+ "machine": {
+  "arch": "aarch64",
+  "kernel": "7.0.0-1020-azure",
+  "cpu": null,
+  "cpus": 4
+ },
+ "python": "3.12.3",
+ "seconds_per_run": 15.0,
+ "warm_up_s": 2,
+ "chain": "invert (C) -> posterize (Python) -> gain (Rust); driver in Python",
+ "settings": {
+  "shared_memory": "Serveslot embedded host (C ABI), lossy rings of default capacity, plugins under the embedded defaults",
+  "shared_memory_lossless": "same, every topic lossless (serveslot_start_lossless for app/frames, lossless = true in each filter's publish); the driver's publish waits for room in 100 ms slices",
+  "unix_socket": "socketpair(AF_UNIX, SOCK_STREAM) per link, default buffers, u32 length framing, blocking"
+ },
+ "runs": [
+  {
+   "frame": [
+    320,
+    240
+   ],
+   "record_bytes": 76816,
+   "fps_target": 30,
+   "shared_memory": {
+    "seconds": 15.0,
+    "sent": 450,
+    "delivered": 450,
+    "lost": 0,
+    "sent_per_s": 30.0,
+    "delivered_per_s": 30.0,
+    "latency_ms_p50": 0.402,
+    "latency_ms_p99": 0.655,
+    "latency_ms_mean": 0.416,
+    "cpu_percent_of_one_core": 1.3,
+    "cpu_ms_per_delivered_frame": 0.422,
+    "overwritten_at_app": 0
+   },
+   "shared_memory_lossless": {
+    "seconds": 15.0,
+    "sent": 450,
+    "delivered": 450,
+    "lost": 0,
+    "sent_per_s": 30.0,
+    "delivered_per_s": 30.0,
+    "latency_ms_p50": 0.316,
+    "latency_ms_p99": 0.543,
+    "latency_ms_mean": 0.333,
+    "cpu_percent_of_one_core": 0.9,
+    "cpu_ms_per_delivered_frame": 0.289,
+    "overwritten_at_app": 0
+   },
+   "unix_socket": {
+    "seconds": 15.0,
+    "sent": 450,
+    "delivered": 450,
+    "lost": 0,
+    "sent_per_s": 30.0,
+    "delivered_per_s": 30.0,
+    "latency_ms_p50": 0.395,
+    "latency_ms_p99": 0.559,
+    "latency_ms_mean": 0.391,
+    "cpu_percent_of_one_core": 1.1,
+    "cpu_ms_per_delivered_frame": 0.356
+   }
+  },
+  {
+   "frame": [
+    1280,
+    720
+   ],
+   "record_bytes": 921616,
+   "fps_target": 30,
+   "shared_memory": {
+    "seconds": 15.0,
+    "sent": 450,
+    "delivered": 450,
+    "lost": 0,
+    "sent_per_s": 30.0,
+    "delivered_per_s": 30.0,
+    "latency_ms_p50": 1.591,
+    "latency_ms_p99": 1.832,
+    "latency_ms_mean": 1.593,
+    "cpu_percent_of_one_core": 4.6,
+    "cpu_ms_per_delivered_frame": 1.533,
+    "overwritten_at_app": 0
+   },
+   "shared_memory_lossless": {
+    "seconds": 15.0,
+    "sent": 450,
+    "delivered": 450,
+    "lost": 0,
+    "sent_per_s": 30.0,
+    "delivered_per_s": 30.0,
+    "latency_ms_p50": 1.679,
+    "latency_ms_p99": 1.961,
+    "latency_ms_mean": 1.675,
+    "cpu_percent_of_one_core": 4.9,
+    "cpu_ms_per_delivered_frame": 1.644,
+    "overwritten_at_app": 0
+   },
+   "unix_socket": {
+    "seconds": 15.0,
+    "sent": 450,
+    "delivered": 450,
+    "lost": 0,
+    "sent_per_s": 30.0,
+    "delivered_per_s": 30.0,
+    "latency_ms_p50": 1.871,
+    "latency_ms_p99": 2.109,
+    "latency_ms_mean": 1.884,
+    "cpu_percent_of_one_core": 6.9,
+    "cpu_ms_per_delivered_frame": 2.311
+   }
+  },
+  {
+   "frame": [
+    1920,
+    1080
+   ],
+   "record_bytes": 2073616,
+   "fps_target": 30,
+   "shared_memory": {
+    "seconds": 15.0,
+    "sent": 450,
+    "delivered": 450,
+    "lost": 0,
+    "sent_per_s": 30.0,
+    "delivered_per_s": 30.0,
+    "latency_ms_p50": 3.281,
+    "latency_ms_p99": 3.59,
+    "latency_ms_mean": 3.296,
+    "cpu_percent_of_one_core": 10.0,
+    "cpu_ms_per_delivered_frame": 3.333,
+    "overwritten_at_app": 0
+   },
+   "shared_memory_lossless": {
+    "seconds": 15.0,
+    "sent": 450,
+    "delivered": 450,
+    "lost": 0,
+    "sent_per_s": 30.0,
+    "delivered_per_s": 30.0,
+    "latency_ms_p50": 3.222,
+    "latency_ms_p99": 3.559,
+    "latency_ms_mean": 3.231,
+    "cpu_percent_of_one_core": 9.7,
+    "cpu_ms_per_delivered_frame": 3.244,
+    "overwritten_at_app": 0
+   },
+   "unix_socket": {
+    "seconds": 15.0,
+    "sent": 450,
+    "delivered": 450,
+    "lost": 0,
+    "sent_per_s": 30.0,
+    "delivered_per_s": 30.0,
+    "latency_ms_p50": 3.716,
+    "latency_ms_p99": 3.973,
+    "latency_ms_mean": 3.721,
+    "cpu_percent_of_one_core": 14.1,
+    "cpu_ms_per_delivered_frame": 4.711
+   }
+  },
+  {
+   "frame": [
+    1920,
+    1080
+   ],
+   "record_bytes": 2073616,
+   "fps_target": 60,
+   "shared_memory": {
+    "seconds": 15.0,
+    "sent": 900,
+    "delivered": 901,
+    "lost": 0,
+    "sent_per_s": 60.0,
+    "delivered_per_s": 60.1,
+    "latency_ms_p50": 3.045,
+    "latency_ms_p99": 3.246,
+    "latency_ms_mean": 3.057,
+    "cpu_percent_of_one_core": 18.5,
+    "cpu_ms_per_delivered_frame": 3.085,
+    "overwritten_at_app": 0
+   },
+   "shared_memory_lossless": {
+    "seconds": 15.0,
+    "sent": 900,
+    "delivered": 900,
+    "lost": 0,
+    "sent_per_s": 60.0,
+    "delivered_per_s": 60.0,
+    "latency_ms_p50": 3.013,
+    "latency_ms_p99": 3.267,
+    "latency_ms_mean": 3.034,
+    "cpu_percent_of_one_core": 18.3,
+    "cpu_ms_per_delivered_frame": 3.056,
+    "overwritten_at_app": 0
+   },
+   "unix_socket": {
+    "seconds": 15.0,
+    "sent": 900,
+    "delivered": 900,
+    "lost": 0,
+    "sent_per_s": 60.0,
+    "delivered_per_s": 60.0,
+    "latency_ms_p50": 3.419,
+    "latency_ms_p99": 3.567,
+    "latency_ms_mean": 3.422,
+    "cpu_percent_of_one_core": 26.3,
+    "cpu_ms_per_delivered_frame": 4.389
+   }
+  },
+  {
+   "frame": [
+    1920,
+    1080
+   ],
+   "record_bytes": 2073616,
+   "fps_target": 1000,
+   "shared_memory": {
+    "seconds": 15.0,
+    "sent": 15001,
+    "delivered": 9606,
+    "lost": 5394,
+    "sent_per_s": 1000.0,
+    "delivered_per_s": 640.4,
+    "latency_ms_p50": 10.574,
+    "latency_ms_p99": 11.855,
+    "latency_ms_mean": 10.569,
+    "cpu_percent_of_one_core": 243.5,
+    "cpu_ms_per_delivered_frame": 3.802,
+    "overwritten_at_app": 0
+   },
+   "shared_memory_lossless": {
+    "seconds": 15.0,
+    "sent": 10913,
+    "delivered": 10913,
+    "lost": 0,
+    "sent_per_s": 727.5,
+    "delivered_per_s": 727.5,
+    "latency_ms_p50": 26.155,
+    "latency_ms_p99": 26.785,
+    "latency_ms_mean": 26.168,
+    "cpu_percent_of_one_core": 221.7,
+    "cpu_ms_per_delivered_frame": 3.047,
+    "overwritten_at_app": 0
+   },
+   "unix_socket": {
+    "seconds": 15.0,
+    "sent": 10387,
+    "delivered": 10386,
+    "lost": 0,
+    "sent_per_s": 692.4,
+    "delivered_per_s": 692.4,
+    "latency_ms_p50": 4.671,
+    "latency_ms_p99": 5.946,
+    "latency_ms_mean": 4.715,
+    "cpu_percent_of_one_core": 297.4,
+    "cpu_ms_per_delivered_frame": 4.295
+   }
+  }
+ ]
+}

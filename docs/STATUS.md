@@ -4,10 +4,10 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-8/07 Faz 8 kapısı.
-**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
-**Son rapor:** [2026-12-12 faz-8 ara 3](reports/2026-12-12-faz-8-ara-3.md)
-**Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074), Faz 7 masaüstü akışı (kapı geçti 2026-12-10, D-082)
+**Sıradaki adım:** Faz 9 seçimi (kullanıcı kararı: devam / yön değiştir / dur).
+**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Son rapor:** [2026-12-12 faz-8 faz sonu](reports/2026-12-12-faz-8-faz-sonu.md)
+**Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074), Faz 7 masaüstü akışı (kapı geçti 2026-12-10, D-082), Faz 8 güvenlik (kapı geçti 2026-12-12, D-100)
 
 ## Fazlar
 
@@ -21,30 +21,11 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | 5 | Linux üretim sağlamlığı | 6 | tamam |
 | 6 | Linux masaüstü | 8 | tamam |
 | 7 | Masaüstü akışı ve gömülü kip uyandırıcıları | 6 | tamam |
-| 8 | Güvenlik denetimi ve sertleştirme | 8 | aktif |
+| 8 | Güvenlik denetimi ve sertleştirme | 22 | tamam |
 
-## Faz 8
+## Faz 9
 
-| Adım | Durum | Commit |
-| --- | --- | --- |
-| [01-tehdit-modeli](steps/faz-8/01-tehdit-modeli.md) | tamam | (ece4685) |
-| [02-bagimlilik-aciklari](steps/faz-8/02-bagimlilik-aciklari.md) | tamam | (2eebc19) |
-| [03a-paylasimli-bellek-saldirilari](steps/faz-8/03a-paylasimli-bellek-saldirilari.md) | tamam | (ba0579b) |
-| [03b-paylasimli-bellek-duzeltmeler](steps/faz-8/03b-paylasimli-bellek-duzeltmeler.md) | tamam | (0af6637) |
-| [03c-halka-fuzz](steps/faz-8/03c-halka-fuzz.md) | tamam | (949c138) |
-| [03d-okuyucu-imlec-sayfalari](steps/faz-8/03d-okuyucu-imlec-sayfalari.md) | tamam | (b111eff) |
-| [04-unsafe-denetimi](steps/faz-8/04-unsafe-denetimi.md) | tamam | (ba0dbbc) |
-| [05a-paylasimli-bellek-macos-windows](steps/faz-8/05a-paylasimli-bellek-macos-windows.md) | tamam | (b344c37) |
-| [05b-macos-windows-saldirgan](steps/faz-8/05b-macos-windows-saldirgan.md) | tamam | (25d9949) |
-| [06a-paket-guncelleme-saldirilari](steps/faz-8/06a-paket-guncelleme-saldirilari.md) | tamam | (6276c7e) |
-| [06b-bagimsiz-kod-incelemesi](steps/faz-8/06b-bagimsiz-kod-incelemesi.md) | tamam | (a896523) |
-| [06c-paylasimli-bellek-inceleme-duzeltmeleri](steps/faz-8/06c-paylasimli-bellek-inceleme-duzeltmeleri.md) | tamam | (3f3b3a9) |
-| [06d1-seccomp-yetenekler](steps/faz-8/06d1-seccomp-yetenekler.md) | tamam | (935968c) |
-| [06d2-soket-surec-yol](steps/faz-8/06d2-soket-surec-yol.md) | tamam | (c6262d0) |
-| [06d3-surec-kacisi-memfd](steps/faz-8/06d3-surec-kacisi-memfd.md) | tamam | (7d6042e) |
-| [06e-kurulum-daemon-inceleme-duzeltmeleri](steps/faz-8/06e-kurulum-daemon-inceleme-duzeltmeleri.md) | tamam | (3d9bf5e) |
-| [06f-anahtar-kapsami-guncelleme-acl](steps/faz-8/06f-anahtar-kapsami-guncelleme-acl.md) | tamam | (37c0337) |
-| [07-faz8-kapisi](steps/faz-8/07-faz8-kapisi.md) | bekliyor | |
+Kullanıcı kararı bekleniyor (Faz 8 raporu "Sıradaki").
 
 ## Kullanıcıdan beklenen
 - Kararlar devredildi (2026-12-04). Repo public, lisans çift: AGPL-3.0-only + ticari (D-047); ticari sözleşme metni, CLA ve marka tescili kullanıcıda.
@@ -55,6 +36,14 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
+### faz-8/07-faz8-kapisi — tamam (77f04e4, HASH)
+- Ne var: scripts/gate_faz8.py (6 ölçüt, Faz 7 kapısını çağırır), scripts/collect_evidence.py (commit'in CI artefaktları → gate adları, ci-runs.json); CI saldırı çıktısı `saldiri-*.json` (Linux x86/arm64 hostile işi, macOS, Windows)
+- Sonraki adımın kullanacağı: `python3 scripts/collect_evidence.py --sha <commit> --dir <klasör>` → `gate_faz8.py --evidence <klasör>`
+- Çalıştır: `python3 scripts/gate_faz8.py --evidence <klasör> --out results/<tarih>-gate-faz8.json`
+- Ölçüm: 6/6; 4 platformda 10/10 saldırı; 29/29 bulgu; 2 sa soak RSS 5100→5128 KB x86 (results/2026-12-12-gate-faz8.json, -kapi8-*.json)
+- Karar: D-100
+- Açık/sorun: Windows `registered_word_wakes_through_its_event` yarışı (testte) düzeltildi; Faz 9 kullanıcıda
+
 ### faz-8/06f-anahtar-kapsami-guncelleme-acl — tamam (37c0337)
 - Ne var: sign.rs `Scoped`, `parse_trusted`, `Trust::Scoped`, `keygen_allowing`, `verify(.., name)`; selfupdate.rs `good` dosyası (`read_good`/`write_good`); windows/sandbox.rs `GRANTS_FILE`, `wanted`, `stale`, `revoke_if_allowed`; serveslotd `keygen --allow`
 - Sonraki adımın kullanacağı: `sign::verify(sums, sig, trust, name)`, `sign::RUNTIME`
@@ -62,19 +51,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm: yok (doğruluk testleri; x86 Xeon konteyner, results/2026-12-12-x86-anahtar-kapsami.json)
 - Karar: D-099 (anahtar kapsamı; kapsamsız anahtar çalışma zamanını imzalayamaz)
 - Açık/sorun: X6 Windows testleri yalnız CI'da çalışır (yerelde `cargo check --target x86_64-pc-windows-msvc`); inceleme 29/29 kapalı veya belgeli
-
-### faz-8/06e-kurulum-daemon-inceleme-duzeltmeleri — tamam (3d9bf5e)
-- Ne var: install.rs `check_against_installed`, `lock_slot` (P3, P7); manifest.rs `usable`; package.rs üye özeti yazmadan önce (P6), `extract_checked`; osutil.rs `lock`, `create_temp_beside`, `write_replace` (P8); status.rs `CLIENT_BUDGET`, `MAX_PER_TURN` (P9)
-- Sonraki adımın kullanacağı: `osutil::write_replace(path, bytes, mode)`, `install::lock_slot(dir)`
-- Çalıştır: `cargo test -p serveslot-core --test package_attacks` · `cargo test -p serveslotd a_slow_client`
-- Ölçüm: yavaş durum istemcisi ≤1,5 sn'de kesilir (x86 Xeon konteyner, results/2026-12-12-x86-kurulum-daemon.json)
-- Karar: D-098; 06e bölündü, P4/P5/X6 → 06f
-- Açık/sorun: yok; ara rapor 3 yazıldı
-
-### faz-8/06d3-surec-kacisi-memfd — tamam (7d6042e)
-- Ne var: sandbox.rs seccomp: setsid/setpgid/tkill reddi, `signal_pid` (kill, tgkill, rt_*sigqueueinfo, pidfd_open) çalışma zamanı pid/pgid'ine EPERM (`runtime_ids`); limits.rs `kill_all` (cgroup.kill, çıkışta); testee `setsid`, `kill_parent`; PLUGINS.md sandbox reddi listesi
-- Sonraki adımın kullanacağı: `seccomp_filter(allow_net, protect)`
-- Çalıştır: `cargo test -p serveslot-core --lib group_escape` · `sudo python3 scripts/hostile_check.py [--user] --bin target/release`
-- Ölçüm: hostile_check kök 70/70, kullanıcı 70/70 (x86 Xeon konteyner, results/2026-12-12-x86-guvenlik-06d3*.json)
-- Karar: D-097 (X3 kalanı ve K1 aynı uid belgeli sınır)
-- Açık/sorun: Landlock ABI < 6'da aynı uid'li süreçlere sinyal (thread id ile çalışma zamanı dahil) ve aynı uid'de ro halkanın yazılabilir açılması → SECURITY sınırı

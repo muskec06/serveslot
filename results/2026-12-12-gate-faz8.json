@@ -1,0 +1,43 @@
+{
+ "gate": "faz-8",
+ "date": "2026-12-12",
+ "passed": true,
+ "criteria": [
+  {
+   "criterion": "1 RUSTSEC clean",
+   "ok": true,
+   "note": "283 crates, ignored 0",
+   "problems": []
+  },
+  {
+   "criterion": "2 shared memory attacks on four platforms",
+   "ok": true,
+   "note": "saldiri-x86.json: 10 attacks; saldiri-arm64.json: 10 attacks; saldiri-arm64-macos.json: 10 attacks; saldiri-x86-windows.json: 10 attacks",
+   "problems": []
+  },
+  {
+   "criterion": "3 unsafe audited, ASan and TSan clean",
+   "ok": true,
+   "note": "unsafe audit: 272 uses (block 249, fn 19, impl 4), 0 without a reason; address 3 packages (rustc 1.102.0-nightly (cb1dc); thread 3 packages (rustc 1.102.0-nightly (cb1dc)",
+   "problems": []
+  },
+  {
+   "criterion": "4 macOS and Windows hostile suites",
+   "ok": true,
+   "note": "77f04e4: macos success, windows success, linux success, audit success",
+   "problems": []
+  },
+  {
+   "criterion": "5 package attacks and review findings",
+   "ok": true,
+   "note": "package_attacks test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s; review 29/29 fixed or documented",
+   "problems": []
+  },
+  {
+   "criterion": "6 phase 7 gate still passes",
+   "ok": true,
+   "note": "gate faz-7: PASSED",
+   "problems": []
+  }
+ ]
+}

@@ -111,3 +111,42 @@
 - Ölçüm: hostile_check kök 69/69 ve kullanıcı 69/69, unix_bus err2 (x86 Xeon konteyner, results/2026-12-12-x86-guvenlik-06d2*.json)
 - Karar: D-096
 - Açık/sorun: gizli dizin dışındaki soketler (ev, /var/lib) yol ile hâlâ erişilebilir → SECURITY sınırı
+
+### faz-8/06e-kurulum-daemon-inceleme-duzeltmeleri — tamam (3d9bf5e)
+- Ne var: install.rs `check_against_installed`, `lock_slot` (P3, P7); manifest.rs `usable`; package.rs üye özeti yazmadan önce (P6), `extract_checked`; osutil.rs `lock`, `create_temp_beside`, `write_replace` (P8); status.rs `CLIENT_BUDGET`, `MAX_PER_TURN` (P9)
+- Sonraki adımın kullanacağı: `osutil::write_replace(path, bytes, mode)`, `install::lock_slot(dir)`
+- Çalıştır: `cargo test -p serveslot-core --test package_attacks` · `cargo test -p serveslotd a_slow_client`
+- Ölçüm: yavaş durum istemcisi ≤1,5 sn'de kesilir (x86 Xeon konteyner, results/2026-12-12-x86-kurulum-daemon.json)
+- Karar: D-098; 06e bölündü, P4/P5/X6 → 06f
+- Açık/sorun: yok; ara rapor 3 yazıldı
+
+### faz-8/06d3-surec-kacisi-memfd — tamam (7d6042e)
+- Ne var: sandbox.rs seccomp: setsid/setpgid/tkill reddi, `signal_pid` (kill, tgkill, rt_*sigqueueinfo, pidfd_open) çalışma zamanı pid/pgid'ine EPERM (`runtime_ids`); limits.rs `kill_all` (cgroup.kill, çıkışta); testee `setsid`, `kill_parent`; PLUGINS.md sandbox reddi listesi
+- Sonraki adımın kullanacağı: `seccomp_filter(allow_net, protect)`
+- Çalıştır: `cargo test -p serveslot-core --lib group_escape` · `sudo python3 scripts/hostile_check.py [--user] --bin target/release`
+- Ölçüm: hostile_check kök 70/70, kullanıcı 70/70 (x86 Xeon konteyner, results/2026-12-12-x86-guvenlik-06d3*.json)
+- Karar: D-097 (X3 kalanı ve K1 aynı uid belgeli sınır)
+- Açık/sorun: Landlock ABI < 6'da aynı uid'li süreçlere sinyal (thread id ile çalışma zamanı dahil) ve aynı uid'de ro halkanın yazılabilir açılması → SECURITY sınırı
+
+## Faz 8
+
+| Adım | Durum | Commit |
+| --- | --- | --- |
+| [01-tehdit-modeli](steps/faz-8/01-tehdit-modeli.md) | tamam | (ece4685) |
+| [02-bagimlilik-aciklari](steps/faz-8/02-bagimlilik-aciklari.md) | tamam | (2eebc19) |
+| [03a-paylasimli-bellek-saldirilari](steps/faz-8/03a-paylasimli-bellek-saldirilari.md) | tamam | (ba0579b) |
+| [03b-paylasimli-bellek-duzeltmeler](steps/faz-8/03b-paylasimli-bellek-duzeltmeler.md) | tamam | (0af6637) |
+| [03c-halka-fuzz](steps/faz-8/03c-halka-fuzz.md) | tamam | (949c138) |
+| [03d-okuyucu-imlec-sayfalari](steps/faz-8/03d-okuyucu-imlec-sayfalari.md) | tamam | (b111eff) |
+| [04-unsafe-denetimi](steps/faz-8/04-unsafe-denetimi.md) | tamam | (ba0dbbc) |
+| [05a-paylasimli-bellek-macos-windows](steps/faz-8/05a-paylasimli-bellek-macos-windows.md) | tamam | (b344c37) |
+| [05b-macos-windows-saldirgan](steps/faz-8/05b-macos-windows-saldirgan.md) | tamam | (25d9949) |
+| [06a-paket-guncelleme-saldirilari](steps/faz-8/06a-paket-guncelleme-saldirilari.md) | tamam | (6276c7e) |
+| [06b-bagimsiz-kod-incelemesi](steps/faz-8/06b-bagimsiz-kod-incelemesi.md) | tamam | (a896523) |
+| [06c-paylasimli-bellek-inceleme-duzeltmeleri](steps/faz-8/06c-paylasimli-bellek-inceleme-duzeltmeleri.md) | tamam | (3f3b3a9) |
+| [06d1-seccomp-yetenekler](steps/faz-8/06d1-seccomp-yetenekler.md) | tamam | (935968c) |
+| [06d2-soket-surec-yol](steps/faz-8/06d2-soket-surec-yol.md) | tamam | (c6262d0) |
+| [06d3-surec-kacisi-memfd](steps/faz-8/06d3-surec-kacisi-memfd.md) | tamam | (7d6042e) |
+| [06e-kurulum-daemon-inceleme-duzeltmeleri](steps/faz-8/06e-kurulum-daemon-inceleme-duzeltmeleri.md) | tamam | (3d9bf5e) |
+| [06f-anahtar-kapsami-guncelleme-acl](steps/faz-8/06f-anahtar-kapsami-guncelleme-acl.md) | tamam | (37c0337) |
+| [07-faz8-kapisi](steps/faz-8/07-faz8-kapisi.md) | tamam | (77f04e4, HASH) |

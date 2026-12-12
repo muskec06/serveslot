@@ -1,0 +1,13 @@
+{
+ "check": "rustsec",
+ "date": "2026-12-12",
+ "passed": true,
+ "database": {
+  "advisory-count": 1641,
+  "last-commit": "9af89d8dc6de67777f9d58b78106c8add835ea2b",
+  "last-updated": "2026-12-11T09:57:40+01:00"
+ },
+ "dependencies": 283,
+ "ignored": {},
+ "findings": []
+}
