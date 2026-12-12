@@ -190,8 +190,10 @@ fn socket_case(dir: &Path, size: usize, n: u64) -> (String, String) {
 fn zero_copy_baseline() {
     let d = tmp("base");
     let cc = d.join("zc-c");
+    // -O3: the Rust paths are release builds (opt-level 3); faz-9/01-02b
+    // measured the C paths at -O2.
     let built = Command::new("cc")
-        .args(["-O2", "-Wall", "-Wextra", "-Werror", "-std=c11", "-I"])
+        .args(["-O3", "-Wall", "-Wextra", "-Werror", "-std=c11", "-I"])
         .arg(Path::new(ROOT).join("sdk/c"))
         .arg("-o")
         .arg(&cc)
