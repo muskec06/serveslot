@@ -522,7 +522,10 @@ mod tests {
         wake_all(w);
         let took = waiter.join().unwrap();
         assert!(took < Duration::from_secs(1), "{took:?}");
-        // The event itself is set (another process would see it).
+        // `wake_all` sets the event itself (another process would see it).
+        // Checked once the waiter is gone: a waiter entering its next slice
+        // resets the event first, so checking the first wake-up races.
+        wake_all(w);
         // SAFETY: FFI boundary; valid event handle.
         #[allow(unsafe_code)]
         let r = unsafe { WaitForSingleObject(ev.as_raw_handle() as HANDLE, 0) };
