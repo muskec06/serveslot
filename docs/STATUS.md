@@ -51,7 +51,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Çalıştır: `python3 scripts/zero_copy_bench.py --out results/<tarih>-<mimari>-kopyasiz-taban.json`
 - Ölçüm: EPYC 7763 / arm64 CI: Rust yerinde/kopyalı 2,05–2,31× / 1,59–1,76× verim, CPU 0,32–0,49× / 0,45–0,64×; yerinde/soket 3,76–7,54× / 3,53–4,40× (results/2026-12-12-{x86-epyc7763,arm64}-kopyasiz-taban.json)
 - Karar: D-102 (hedefler 02–06'da)
-- Açık/sorun: tek koşu; CPU süreç ömrü boyunca 10 ms tıkla (başlangıç ve 1,5 sn bekleme dahil)
+- Açık/sorun: tek koşu; CPU süreç ömrü boyunca 10 ms tıkla (başlangıç ve 1,5 sn bekleme dahil); 76ca313'te arm64 10 dk soak'ta iki kayıplı abone 31 ve 21 kayıt kaybetti (ilk kez), yeniden koşu yeşil → izlenecek
 
 ### faz-8/07-faz8-kapisi — tamam (77f04e4, e67023e)
 - Ne var: scripts/gate_faz8.py (6 ölçüt, Faz 7 kapısını çağırır), scripts/collect_evidence.py (commit'in CI artefaktları → gate adları, ci-runs.json); CI saldırı çıktısı `saldiri-*.json` (Linux x86/arm64 hostile işi, macOS, Windows)
