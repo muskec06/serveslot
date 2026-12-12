@@ -39,6 +39,8 @@ jobs:
         run: cargo test -p serveslot-proto -p serveslot-sdk -- --nocapture
       - name: Test runtime (core, serveslotd, embedded, large records)
         shell: bash
+        env:
+          SERVESLOT_ATTACK_OUT: ${{ github.workspace }}/saldiri-x86-windows.json
         run: cargo test --no-fail-fast -p serveslot-core -p serveslotd -p serveslot -p serveslot-stage -- --nocapture
       - name: Windows service (SCM, event log, restarts)
         if: always()
@@ -119,6 +121,7 @@ jobs:
             windows-build.json
             windows-service.json
             bosta-gomulu-x86-windows.json
+            saldiri-x86-windows.json
             win-ipc.json
             win-ipc-buf.json
             win-fanout.json

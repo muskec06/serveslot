@@ -33,6 +33,8 @@ jobs:
         run: cargo test --no-fail-fast -p serveslotd --test smoke --test runtime_update -p serveslot --test embedded -- --nocapture
       - name: Test C and Python SDKs (core sdks, stage polyglot)
         if: always()
+        env:
+          SERVESLOT_ATTACK_OUT: ${{ github.workspace }}/saldiri-arm64-macos.json
         run: cargo test --no-fail-fast -p serveslot-core --test sdks -p serveslot-stage --test polyglot -- --nocapture
       - name: Core full suite
         if: always()
@@ -65,6 +67,7 @@ jobs:
             core-tests.txt
             launchd-check.json
             bosta-gomulu-arm64-macos.json
+            saldiri-arm64-macos.json
   # Competitor comparison on Apple Silicon (faz-2/07): manual runs only.
   bench:
     if: github.event_name == 'workflow_dispatch' && inputs.job != 'gate'

@@ -270,7 +270,7 @@ jobs:
           - { arch: x86_64, runner: ubuntu-24.04, tag: x86 }
           - { arch: aarch64, runner: ubuntu-24.04-arm, tag: arm64 }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -280,11 +280,19 @@ jobs:
           cargo build --release --locked -p serveslotd -p serveslot-core --bins
       - name: Hostile plugin suite
         run: sudo python3 scripts/hostile_check.py --bin target/release --out guvenlik-${{ matrix.tag }}.json
+      - name: Shared memory and package attacks (faz-8/03a, 06a; gate_faz8.py)
+        if: always()
+        run: |
+          . "$HOME/.cargo/env" 2>/dev/null || true
+          SERVESLOT_ATTACK_OUT=$PWD/saldiri-${{ matrix.tag }}.json \
+            cargo test --locked -p serveslot-core --test sdks --test package_attacks -- --nocapture
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: hostile-${{ matrix.arch }}
-          path: guvenlik-*.json
+          path: |
+            guvenlik-*.json
+            saldiri-*.json
   user-session:
     # faz-6/01: serveslotd as a user unit (systemctl --user), no root, in a
     # systemd container; faz-6/02: the hostile plugin suite in that setup.
