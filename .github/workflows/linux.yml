@@ -293,6 +293,29 @@ jobs:
           path: |
             guvenlik-*.json
             saldiri-*.json
+  zero-copy:
+    # faz-9/01: cost of moving 64 KB-4 MB records through each SDK against a
+    # Unix socket (scripts/zero_copy_bench.py).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04, tag: x86 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm, tag: arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Zero-copy baseline
+        run: |
+          command -v cargo || { curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; }
+          . "$HOME/.cargo/env" 2>/dev/null || true
+          python3 scripts/zero_copy_bench.py --out kopyasiz-${{ matrix.tag }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zero-copy-${{ matrix.arch }}
+          path: kopyasiz-*.json
   user-session:
     # faz-6/01: serveslotd as a user unit (systemctl --user), no root, in a
     # systemd container; faz-6/02: the hostile plugin suite in that setup.

@@ -9,7 +9,9 @@
 //! `serial-echo <path> <other-path>`, `try-open <path>...`,
 //! `i2c <bus> <addr>`, `gpio <chip> <out-line> <in-line>`,
 //! `victim`, `hostile <state-dir> [<home-file>]`, `forkbomb` (faz-5/05),
-//! `ringattack <mode> <topic>` (writes to granted shared memory, faz-8/03a).
+//! `ringattack <mode> <topic>` (writes to granted shared memory, faz-8/03a),
+//! `zc <pub|sub> <size> <n> <copy|inplace>` and `zc <sockpub|socksub> <path>
+//! <size> <n>` (zero-copy baseline, faz-9/01: scripts/zero_copy_bench.py).
 
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
@@ -104,6 +106,7 @@ fn main() {
             println!("fds {}", fds.join(" "));
             forever();
         }
+        "zc" => zc::run(&args[1..]),
         "ignore-term" => {
             let flag = Arc::new(AtomicBool::new(false));
             // Windows has no SIGTERM: the runtime ends the Job outright.
@@ -1100,5 +1103,144 @@ mod hostile_desktop {
             .map(|(k, v)| format!("{k}={v}"))
             .collect::<Vec<_>>()
             .join(" ")
+    }
+}
+
+/// Zero-copy baseline (faz-9/01). Every record: the producer fills all of
+/// it (byte = sequence number), the consumer reads all of it (sum of its
+/// u64 words), so the paths differ only in how the bytes move. Both sides
+/// print `zc <role> <mode> size=<n> n=<n> secs=<wall> cpu_ms=<cpu> sum=<x>`.
+mod zc {
+    use std::io::{Read, Write};
+    use std::time::{Duration, Instant};
+
+    /// utime + stime of this process from /proc/self/stat (Linux; "-"
+    /// elsewhere), in milliseconds.
+    pub fn cpu_ms() -> String {
+        #[cfg(target_os = "linux")]
+        {
+            let stat = std::fs::read_to_string("/proc/self/stat").unwrap_or_default();
+            // Fields after the parenthesised command name; utime and stime
+            // are fields 14 and 15 of the whole line.
+            let rest = stat.rsplit_once(')').map_or("", |(_, r)| r);
+            let f: Vec<u64> = rest
+                .split_whitespace()
+                .skip(11)
+                .take(2)
+                .filter_map(|x| x.parse().ok())
+                .collect();
+            let hz = rustix::param::clock_ticks_per_second();
+            if f.len() == 2 && hz > 0 {
+                return ((f[0] + f[1]) * 1000 / hz).to_string();
+            }
+        }
+        "-".to_string()
+    }
+
+    pub fn fill(b: &mut [u8], seq: u64) {
+        b.fill(seq as u8);
+        b[..8].copy_from_slice(&seq.to_le_bytes());
+    }
+
+    pub fn consume(b: &[u8]) -> u64 {
+        b.chunks_exact(8).fold(0u64, |a, w| {
+            a.wrapping_add(u64::from_le_bytes(w.try_into().unwrap()))
+        })
+    }
+
+    fn report(role: &str, mode: &str, size: usize, n: u64, secs: f64, sum: u64) {
+        println!(
+            "zc {role} {mode} size={size} n={n} secs={secs:.6} cpu_ms={} sum={sum}",
+            cpu_ms()
+        );
+    }
+
+    pub fn run(a: &[String]) {
+        let num = |i: usize| a.get(i).and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
+        let (role, mode) = (a[0].as_str(), a.get(3).map_or("", String::as_str));
+        match role {
+            "pub" | "sub" => {
+                let (size, n) = (num(1) as usize, num(2));
+                let c = serveslot_sdk::Client::from_env().unwrap();
+                if role == "pub" {
+                    let mut p = c.publisher("z").unwrap();
+                    // Readers join first: records before that have no reader.
+                    std::thread::sleep(Duration::from_millis(1500));
+                    let mut buf = vec![0u8; size];
+                    let t = Instant::now();
+                    for seq in 0..n {
+                        if mode == "inplace" {
+                            p.send_with(size, |b| fill(b, seq)).unwrap();
+                        } else {
+                            fill(&mut buf, seq);
+                            p.send(&buf).unwrap();
+                        }
+                    }
+                    report(role, mode, size, n, t.elapsed().as_secs_f64(), 0);
+                } else {
+                    let mut s = c.subscriber("z").unwrap();
+                    println!("ready zc sub");
+                    let mut buf = vec![0u8; size];
+                    let (mut sum, mut t) = (0u64, None);
+                    for _ in 0..n {
+                        let got = if mode == "inplace" {
+                            s.recv_with(consume)
+                        } else {
+                            let len = s.recv(&mut buf);
+                            consume(&buf[..len])
+                        };
+                        t.get_or_insert_with(Instant::now);
+                        sum = sum.wrapping_add(got);
+                    }
+                    let secs = t.map_or(0.0, |t| t.elapsed().as_secs_f64());
+                    report(role, mode, size, n, secs, sum);
+                    drop(s); // a lossless reader stops holding back the publisher
+                }
+                super::forever();
+            }
+            #[cfg(unix)]
+            "sockpub" | "socksub" => {
+                use std::os::unix::net::{UnixListener, UnixStream};
+                let (path, size, n) = (a[1].as_str(), num(2) as usize, num(3));
+                let mut buf = vec![0u8; size];
+                if role == "socksub" {
+                    let _ = std::fs::remove_file(path);
+                    let l = UnixListener::bind(path).unwrap();
+                    println!("ready zc socksub");
+                    let (mut st, _) = l.accept().unwrap();
+                    let (mut sum, mut t) = (0u64, None);
+                    let mut len = [0u8; 4];
+                    for _ in 0..n {
+                        st.read_exact(&mut len).unwrap();
+                        let k = u32::from_le_bytes(len) as usize;
+                        st.read_exact(&mut buf[..k]).unwrap();
+                        t.get_or_insert_with(Instant::now);
+                        sum = sum.wrapping_add(consume(&buf[..k]));
+                    }
+                    let secs = t.map_or(0.0, |t: Instant| t.elapsed().as_secs_f64());
+                    report(role, "socket", size, n, secs, sum);
+                } else {
+                    let end = Instant::now() + Duration::from_secs(10);
+                    let mut st = loop {
+                        match UnixStream::connect(path) {
+                            Ok(s) => break s,
+                            Err(e) if Instant::now() < end => {
+                                let _ = e;
+                                std::thread::sleep(Duration::from_millis(20));
+                            }
+                            Err(e) => panic!("{path}: {e}"),
+                        }
+                    };
+                    let t = Instant::now();
+                    for seq in 0..n {
+                        fill(&mut buf, seq);
+                        st.write_all(&(size as u32).to_le_bytes()).unwrap();
+                        st.write_all(&buf).unwrap();
+                    }
+                    report(role, "socket", size, n, t.elapsed().as_secs_f64(), 0);
+                }
+            }
+            other => panic!("zc: unknown role {other}"),
+        }
     }
 }
