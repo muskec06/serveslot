@@ -150,3 +150,11 @@
 | [06e-kurulum-daemon-inceleme-duzeltmeleri](steps/faz-8/06e-kurulum-daemon-inceleme-duzeltmeleri.md) | tamam | (3d9bf5e) |
 | [06f-anahtar-kapsami-guncelleme-acl](steps/faz-8/06f-anahtar-kapsami-guncelleme-acl.md) | tamam | (37c0337) |
 | [07-faz8-kapisi](steps/faz-8/07-faz8-kapisi.md) | tamam | (77f04e4, e67023e) |
+
+### faz-8/06f-anahtar-kapsami-guncelleme-acl — tamam (37c0337)
+- Ne var: sign.rs `Scoped`, `parse_trusted`, `Trust::Scoped`, `keygen_allowing`, `verify(.., name)`; selfupdate.rs `good` dosyası (`read_good`/`write_good`); windows/sandbox.rs `GRANTS_FILE`, `wanted`, `stale`, `revoke_if_allowed`; serveslotd `keygen --allow`
+- Sonraki adımın kullanacağı: `sign::verify(sums, sig, trust, name)`, `sign::RUNTIME`
+- Çalıştır: `cargo test -p serveslot-core --lib trusted_keys_are_scoped` · `cargo test -p serveslot-core --lib a_version_installed`
+- Ölçüm: yok (doğruluk testleri; x86 Xeon konteyner, results/2026-12-12-x86-anahtar-kapsami.json)
+- Karar: D-099 (anahtar kapsamı; kapsamsız anahtar çalışma zamanını imzalayamaz)
+- Açık/sorun: X6 Windows testleri yalnız CI'da çalışır (yerelde `cargo check --target x86_64-pc-windows-msvc`); inceleme 29/29 kapalı veya belgeli

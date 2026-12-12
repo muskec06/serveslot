@@ -7,6 +7,27 @@
 //! out.send(b"hello")?;
 //! # Ok::<(), std::io::Error>(())
 //! ```
+//!
+//! Large records can skip the copies: write the ring slot in place and read
+//! it where it lies.
+//!
+//! ```no_run
+//! # let client = serveslot_sdk::Client::from_env()?;
+//! let mut out = client.publisher("video/frame")?;
+//! let mut slot = out.loan(1 << 20)?; // waits for room on a lossless topic
+//! slot.fill(0x80); // stale bytes of an older record until written
+//! slot.commit();
+//!
+//! let mut input = client.subscriber("video/frame")?;
+//! if let Some(frame) = input.borrow_timeout(std::time::Duration::from_secs(1)) {
+//!     let sum: u64 = frame.iter().map(|&b| u64::from(b)).sum();
+//!     // Lossy topic: the publisher may have overwritten the record meanwhile.
+//!     if frame.intact() {
+//!         println!("{sum}");
+//!     }
+//! } // dropping the borrow moves on (and frees the slot on a lossless topic)
+//! # Ok::<(), std::io::Error>(())
+//! ```
 
 mod client;
 mod devices;
