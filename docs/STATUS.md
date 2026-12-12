@@ -41,7 +41,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [06c-paylasimli-bellek-inceleme-duzeltmeleri](steps/faz-8/06c-paylasimli-bellek-inceleme-duzeltmeleri.md) | tamam | (3f3b3a9) |
 | [06d1-seccomp-yetenekler](steps/faz-8/06d1-seccomp-yetenekler.md) | tamam | (935968c) |
 | [06d2-soket-surec-yol](steps/faz-8/06d2-soket-surec-yol.md) | tamam | (c6262d0) |
-| [06d3-surec-kacisi-memfd](steps/faz-8/06d3-surec-kacisi-memfd.md) | tamam | (HASH) |
+| [06d3-surec-kacisi-memfd](steps/faz-8/06d3-surec-kacisi-memfd.md) | tamam | (7d6042e) |
 | [06e-kurulum-daemon-inceleme-duzeltmeleri](steps/faz-8/06e-kurulum-daemon-inceleme-duzeltmeleri.md) | bekliyor | |
 | [07-faz8-kapisi](steps/faz-8/07-faz8-kapisi.md) | bekliyor | |
 
@@ -54,7 +54,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-8/06d3-surec-kacisi-memfd — tamam (HASH)
+### faz-8/06d3-surec-kacisi-memfd — tamam (7d6042e)
 - Ne var: sandbox.rs seccomp: setsid/setpgid/tkill reddi, `signal_pid` (kill, tgkill, rt_*sigqueueinfo, pidfd_open) çalışma zamanı pid/pgid'ine EPERM (`runtime_ids`); limits.rs `kill_all` (cgroup.kill, çıkışta); testee `setsid`, `kill_parent`; PLUGINS.md sandbox reddi listesi
 - Sonraki adımın kullanacağı: `seccomp_filter(allow_net, protect)`
 - Çalıştır: `cargo test -p serveslot-core --lib group_escape` · `sudo python3 scripts/hostile_check.py [--user] --bin target/release`
