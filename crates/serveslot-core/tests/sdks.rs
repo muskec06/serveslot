@@ -295,32 +295,40 @@ fn lossless_c_and_python_publish_to_each_other() {
     }
 }
 
-/// faz-9/03: the C SDK's borrow API on both ends, lossless and lossy:
-/// written in place by one C plugin, read in place by another and copied
-/// by Python, every record in order.
+/// faz-9/03, 04: the C and Python SDKs' borrow APIs on both ends, lossless
+/// and lossy: written in place by a C or Python plugin, read in place by
+/// both and copied by the other, every record in order.
 #[test]
-fn c_borrow_api_writes_and_reads_in_place() {
+fn borrow_apis_write_and_read_in_place() {
     for (extra, interval) in [(LOSSLESS, "0"), ("", "500")] {
-        let d = tmp(&format!("c-lend-{}", extra.is_empty()));
-        let Some((c, py)) = stage(&d) else {
-            eprintln!("SKIP: cc or python3 (3.9+) missing");
-            return;
-        };
-        let n = N.to_string();
-        let plugins = vec![
-            plugin_with(
-                &d,
-                "pub",
-                &c,
-                &["lend-pub", "nums", interval],
-                "publish",
-                extra,
-            ),
-            plugin_with(&d, "c-lend", &c, &["lend", "nums", &n], "subscribe", extra),
-            plugin_with(&d, "py-sub", &py, &["sub", "nums", &n], "subscribe", extra),
-        ];
-        for l in summaries(&d, plugins, &["c-lend", "py-sub"]) {
-            check(&l);
+        for pub_lang in ["c", "py"] {
+            let d = tmp(&format!("lend-{pub_lang}-{}", extra.is_empty()));
+            let Some((c, py)) = stage(&d) else {
+                eprintln!("SKIP: cc or python3 (3.9+) missing");
+                return;
+            };
+            let exe = if pub_lang == "c" { &c } else { &py };
+            let n = N.to_string();
+            let sub = |name, exe: &Path, mode| {
+                plugin_with(&d, name, exe, &[mode, "nums", &n], "subscribe", extra)
+            };
+            let plugins = vec![
+                plugin_with(
+                    &d,
+                    "pub",
+                    exe,
+                    &["lend-pub", "nums", interval],
+                    "publish",
+                    extra,
+                ),
+                sub("c-lend", &c, "lend"),
+                sub("py-lend", &py, "lend"),
+                sub("c-sub", &c, "sub"),
+                sub("py-sub", &py, "sub"),
+            ];
+            for l in summaries(&d, plugins, &["c-lend", "py-lend", "c-sub", "py-sub"]) {
+                check(&l);
+            }
         }
     }
 }
@@ -345,6 +353,8 @@ fn attack(c: &Path, py: &Path, mode: &str, lossless: bool, secs: u64) -> String 
         // faz-9/03: the C reader that borrows records in place.
         plugin_with(&d, "c-lend", c, &["lend", "nums", &n], "subscribe", extra),
         plugin_with(&d, "py-sub", py, &["sub", "nums", &n], "subscribe", extra),
+        // faz-9/04: the Python reader that borrows records in place.
+        plugin_with(&d, "py-lend", py, &["lend", "nums", &n], "subscribe", extra),
         plugin_with(
             &d,
             "rs-sub",
@@ -394,10 +404,10 @@ fn attack(c: &Path, py: &Path, mode: &str, lossless: bool, secs: u64) -> String 
             .lines()
             .any(|l| l.starts_with("summary "))
     };
-    let victims = ["c-sub", "c-lend", "py-sub", "rs-sub"];
+    let victims = ["c-sub", "c-lend", "py-sub", "py-lend", "rs-sub"];
     // Restarts counted until a victim finished: a lossless reader that
     // stops reading afterwards is restarted by the stall guard, rightly.
-    let mut restarts_at_finish = [None; 4];
+    let mut restarts_at_finish = [None; 5];
     let restarts = |sup: &Supervisor, name: &str| {
         sup.status()
             .into_iter()
@@ -462,8 +472,8 @@ fn attack(c: &Path, py: &Path, mode: &str, lossless: bool, secs: u64) -> String 
 /// in $SERVESLOT_ATTACK_OUT if set.
 #[test]
 fn hostile_plugin_on_shared_memory() {
-    /// C (copying and borrowing), Python and Rust readers.
-    const VICTIMS: usize = 4;
+    /// C and Python (copying and borrowing) and Rust readers.
+    const VICTIMS: usize = 5;
     let d = tmp("attacks");
     let Some((c, py)) = stage(&d) else {
         eprintln!("SKIP: cc or python3 (3.9+) missing");

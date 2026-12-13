@@ -251,6 +251,9 @@ class Topic:
         self._notify_addr = ctypes.addressof(self._notify)
         self._release_addr = ctypes.addressof(self._release)
         self._limit, self._joins_seen = 0, 0
+        self._writable = writable
+        self._ring_view = None  # memoryview over the ring, made on first loan/borrow
+        self._lent = None  # (offset, length, seq or stamp) of the lent slot
         self.next = self._write_seq()
         self.lost = 0
         if self.cursor != NO_CURSOR:
@@ -331,19 +334,56 @@ class Topic:
         the slot one after another (no joined copy); otherwise as `send`."""
         parts = [memoryview(p).cast("B") for p in parts]
         total = sum(len(p) for p in parts)
-        if total > self.record_size:
-            raise ValueError(f"record of {total} bytes exceeds {self.record_size}")
+        seq, off = self._begin(total, timeout)
+        at = off + 16
+        for p in parts:
+            self.ring[at : at + len(p)] = p
+            at += len(p)
+        self._commit(seq, off, total)
+
+    def loan(self, n, timeout=None):
+        """Lends the next ring slot for a record of `n` bytes, to be written
+        in place: `with topic.loan(n) as mv: mv[:] = ...`. The record is
+        published when the block ends, and not at all if it raises (the
+        slot's old record then counts as overwritten). `mv` is a writable
+        memoryview (numpy.frombuffer works on it) holding stale bytes of an
+        older record; it is released when the block ends. Waits for room
+        like `send`."""
+        return _Loan(self, n, timeout)
+
+    def borrow(self, timeout=None):
+        """Lends the next record in place, without a copy: `with
+        topic.borrow(timeout) as mv:` gives a read-only memoryview, or None
+        if nothing arrived within `timeout` seconds (None: wait as long as
+        it takes). The view is released when the block ends and the reader
+        moves on; on a lossless topic the publisher cannot overwrite the
+        record before that, on a lossy one it can: `topic.intact()` says
+        whether it did. The bytes live in shared memory a hostile publisher
+        can write at any time: copy what you validate before relying on it."""
+        return _Borrow(self, timeout)
+
+    def intact(self):
+        """While a record is borrowed: whether the publisher has not started
+        overwriting it. Check it after reading."""
+        if self._lent is None:
+            raise ValueError("no record is borrowed")
+        off, _, expect = self._lent
+        _fence()
+        return struct.unpack_from("<Q", self.ring, off)[0] == expect
+
+    def _begin(self, n, timeout):
+        if n > self.record_size:
+            raise ValueError(f"record of {n} bytes exceeds {self.record_size}")
         seq = self._write_seq()
         if self.lossless:
             self._wait_room(seq, timeout)
         off = self._slot(seq)
         struct.pack_into("<Q", self.ring, off, 2 * seq + 1)
         _fence()
-        struct.pack_into("<I", self.ring, off + 8, total)
-        at = off + 16
-        for p in parts:
-            self.ring[at : at + len(p)] = p
-            at += len(p)
+        return seq, off
+
+    def _commit(self, seq, off, n):
+        struct.pack_into("<I", self.ring, off + 8, n)
         _fence()
         struct.pack_into("<Q", self.ring, off, 2 * seq + 2)
         _fence()
@@ -354,6 +394,24 @@ class Topic:
                 _k32.SetEvent(self._event)
             else:
                 _futex(self._notify_addr, _FUTEX_WAKE, 0x7FFFFFFF)
+
+    def _view(self, off, n, writable):
+        """A memoryview of n ring bytes at off (no copy)."""
+        if self._ring_view is None:
+            if _WINDOWS:
+                # A ctypes array's buffer format ("<c") cannot be cast to
+                # bytes; a view straight over the mapped memory can.
+                make = ctypes.pythonapi.PyMemoryView_FromMemory
+                make.restype = ctypes.py_object
+                make.argtypes = (ctypes.c_void_p, ctypes.c_ssize_t, ctypes.c_int)
+                flag = 0x200 if self._writable else 0x100  # PyBUF_WRITE / PyBUF_READ
+                v = make(ctypes.addressof(self.ring), len(self.ring), flag)
+            else:
+                v = memoryview(self.ring).cast("B")
+            # A subscriber's ring is mapped read-only: writing would crash.
+            self._ring_view = v if self._writable else v.toreadonly()
+        mv = self._ring_view[off : off + n]
+        return mv if writable else mv.toreadonly()
 
     def _wait_word(self, addr, word, event, seen, timeout):
         if event is None:
@@ -369,8 +427,9 @@ class Topic:
     def _wait(self, seen, timeout):
         self._wait_word(self._notify_addr, self._notify, self._event, seen, timeout)
 
-    def try_recv(self):
-        """The next record as bytes, or None if there is nothing new."""
+    def _next(self):
+        """The next complete record as (offset, length, stamp), skipping and
+        counting overwritten ones; None if there is nothing new."""
         while True:
             w = self._write_seq()
             if self.next >= w:
@@ -382,22 +441,32 @@ class Topic:
             off = self._slot(self.next)
             expect = 2 * self.next + 2
             if struct.unpack_from("<Q", self.ring, off)[0] != expect:
-                self.lost += 1
-                self.next += 1
-                self._moved()
+                self._advance(False)
                 continue
             _fence()
             n = min(struct.unpack_from("<I", self.ring, off + 8)[0], self.record_size)
+            return off, n, expect
+
+    def _advance(self, intact):
+        """Moves past the current record, counting it lost unless intact."""
+        if not intact:
+            self.lost += 1
+        self.next += 1
+        self._moved()
+
+    def try_recv(self):
+        """The next record as bytes, or None if there is nothing new."""
+        while True:
+            found = self._next()
+            if found is None:
+                return None
+            off, n, expect = found
             data = self.ring[off + 16 : off + 16 + n]
             _fence()
-            if struct.unpack_from("<Q", self.ring, off)[0] != expect:
-                self.lost += 1
-                self.next += 1
-                self._moved()
-                continue
-            self.next += 1
-            self._moved()
-            return data
+            ok = struct.unpack_from("<Q", self.ring, off)[0] == expect
+            self._advance(ok)
+            if ok:
+                return data
 
     def close(self):
         """Frees a lossless reader's slot (the runtime also does on exit)."""
@@ -408,11 +477,16 @@ class Topic:
 
     def recv(self, timeout=None):
         """Waits for the next record; None after `timeout` seconds."""
+        return self._await(self.try_recv, timeout)
+
+    def _await(self, attempt, timeout):
+        """Calls `attempt` until it returns something, sleeping on the notify
+        word in between; None after `timeout` seconds."""
         end = None if timeout is None else time.monotonic() + timeout
         early = 0
         while True:
             seen = self._notify.value
-            data = self.try_recv()
+            data = attempt()
             if data is not None:
                 return data
             left = POLL_FALLBACK if end is None else min(end - time.monotonic(), POLL_FALLBACK)
@@ -424,6 +498,65 @@ class Topic:
                 self._wait(seen, max(left, 0))
                 early = _note_early(early, time.monotonic() - start < left and self._write_seq() <= self.next)
             _add(self._waiters, -1)
+
+
+
+
+class _Loan:
+    """`Topic.loan` context: a writable view of the slot, published on a
+    clean exit."""
+
+    def __init__(self, topic, n, timeout):
+        self._t, self._n, self._timeout = topic, n, timeout
+        self._mv = None
+
+    def __enter__(self):
+        t = self._t
+        if t._lent is not None:
+            raise ValueError("a slot is already lent")
+        self._seq, self._off = t._begin(self._n, self._timeout)
+        t._lent = (self._off, self._n, self._seq)
+        self._mv = t._view(self._off + 16, self._n, True)
+        return self._mv
+
+    def __exit__(self, exc_type, exc, tb):
+        t = self._t
+        self._mv.release()
+        t._lent = None
+        if exc_type is None:
+            t._commit(self._seq, self._off, self._n)
+        return False
+
+
+class _Borrow:
+    """`Topic.borrow` context: a read-only view of the next record; the
+    reader moves past it on exit."""
+
+    def __init__(self, topic, timeout):
+        self._t, self._timeout = topic, timeout
+        self._mv = None
+
+    def __enter__(self):
+        t = self._t
+        if t._lent is not None:
+            raise ValueError("a record is already borrowed")
+        found = t._await(t._next, self._timeout)
+        if found is None:
+            return None
+        t._lent = found
+        off, n, _ = found
+        self._mv = t._view(off + 16, n, False)
+        return self._mv
+
+    def __exit__(self, exc_type, exc, tb):
+        t = self._t
+        if self._mv is None:
+            return False
+        self._mv.release()
+        ok = t.intact()
+        t._lent = None
+        t._advance(ok)
+        return False
 
 
 class Client:

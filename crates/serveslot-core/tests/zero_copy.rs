@@ -119,9 +119,7 @@ fn runtime_case(dir: &Path, exec: &str, mode: &str, size: usize, n: u64) -> (Str
             a.push("zc".into());
         }
         a.extend([role.to_string(), size.to_string(), n.to_string()]);
-        if exec != "zc.py" {
-            a.push(mode.into());
-        }
+        a.push(mode.into());
         a
     };
     let plugins = vec![
@@ -218,13 +216,14 @@ fn zero_copy_baseline() {
     let mut out = Vec::new();
     for &size in &sizes {
         let n = records(size);
-        let cases: [(&str, &str, &str); 6] = [
+        let cases: [(&str, &str, &str); 7] = [
             ("rust-copy", TESTEE, "copy"),
             ("rust-inplace", TESTEE, "inplace"),
             ("rust-loan", TESTEE, "loan"),
             ("c-copy", cc.to_str().unwrap(), "copy"),
             ("c-inplace", cc.to_str().unwrap(), "inplace"),
             ("python-copy", "zc.py", "copy"),
+            ("python-inplace", "zc.py", "inplace"),
         ];
         for (path, exec, mode) in cases {
             if !wanted(path) {
