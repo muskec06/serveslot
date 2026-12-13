@@ -10,8 +10,8 @@
 //! `i2c <bus> <addr>`, `gpio <chip> <out-line> <in-line>`,
 //! `victim`, `hostile <state-dir> [<home-file>]`, `forkbomb` (faz-5/05),
 //! `ringattack <mode> <topic>` (writes to granted shared memory, faz-8/03a),
-//! `zc <pub|sub> <size> <n> <copy|inplace>` and `zc <sockpub|socksub> <path>
-//! <size> <n>` (zero-copy baseline, faz-9/01: scripts/zero_copy_bench.py).
+//! `zc <pub|sub> <size> <n> <copy|inplace|loan|loan-call>` and
+//! `zc <sockpub|socksub> <path> <size> <n>` (zero-copy baseline, faz-9/01: scripts/zero_copy_bench.py).
 
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
@@ -1149,6 +1149,18 @@ mod zc {
         })
     }
 
+    /// `fill` / `consume` behind a call boundary (faz-9/07: does the
+    /// caller's loop over a lent slice lose speed when inlined?).
+    #[inline(never)]
+    fn fill_out_of_line(b: &mut [u8], seq: u64) {
+        fill(b, seq)
+    }
+
+    #[inline(never)]
+    fn consume_out_of_line(b: &[u8]) -> u64 {
+        consume(b)
+    }
+
     fn report(role: &str, mode: &str, size: usize, n: u64, secs: f64, sum: u64) {
         println!(
             "zc {role} {mode} size={size} n={n} secs={secs:.6} cpu_ms={} sum={sum}",
@@ -1176,6 +1188,10 @@ mod zc {
                             let mut l = p.loan(size).unwrap();
                             fill(&mut l, seq);
                             l.commit();
+                        } else if mode == "loan-call" {
+                            let mut l = p.loan(size).unwrap();
+                            fill_out_of_line(&mut l, seq);
+                            l.commit();
                         } else {
                             fill(&mut buf, seq);
                             p.send(&buf).unwrap();
@@ -1193,6 +1209,9 @@ mod zc {
                         } else if mode == "loan" {
                             let b = s.borrow_timeout(Duration::from_secs(3600)).unwrap();
                             consume(&b)
+                        } else if mode == "loan-call" {
+                            let b = s.borrow_timeout(Duration::from_secs(3600)).unwrap();
+                            consume_out_of_line(&b)
                         } else {
                             let len = s.recv(&mut buf);
                             consume(&buf[..len])

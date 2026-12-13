@@ -9,6 +9,7 @@ consumer sums every u64 word; Python moves the record only):
   rust-copy     Publisher::send / Subscriber::recv (copies in and out)
   rust-inplace  Publisher::send_with / Subscriber::recv_with (no copy)
   rust-loan     Publisher::loan / Subscriber::borrow_timeout (no copy, faz-9/02)
+  rust-loan-call  rust-loan with fill / sum behind a non-inlined call (faz-9/07)
   c-copy        ssp_send / ssp_recv
   c-inplace     ssp_send_begin+commit / ssp_recv_begin+end (no copy, faz-9/03)
   python-copy   send / recv (bytes)
@@ -97,6 +98,7 @@ def main():
             "inplace_vs_copy_cpu": ratio(cpu("rust-inplace"), cpu("rust-copy")),
             "loan_vs_copy_throughput": ratio(tput("rust-loan"), tput("rust-copy")),
             "loan_vs_inplace_throughput": ratio(tput("rust-loan"), tput("rust-inplace")),
+            "loan_call_vs_inplace_throughput": ratio(tput("rust-loan-call"), tput("rust-inplace")),
             "loan_vs_copy_cpu": ratio(cpu("rust-loan"), cpu("rust-copy")),
             "loan_vs_socket_throughput": ratio(tput("rust-loan"), tput("socket-rust")),
             "copy_vs_socket_throughput": ratio(tput("rust-copy"), tput("socket-rust")),

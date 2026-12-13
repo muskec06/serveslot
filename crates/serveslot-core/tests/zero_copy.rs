@@ -232,10 +232,11 @@ fn zero_copy_baseline() {
     let mut out = Vec::new();
     for &size in &sizes {
         let n = records(size);
-        let cases: [(&str, &str, &str); 9] = [
+        let cases: [(&str, &str, &str); 10] = [
             ("rust-copy", TESTEE, "copy"),
             ("rust-inplace", TESTEE, "inplace"),
             ("rust-loan", TESTEE, "loan"),
+            ("rust-loan-call", TESTEE, "loan-call"),
             ("c-copy", cc.to_str().unwrap(), "copy"),
             ("c-inplace", cc.to_str().unwrap(), "inplace"),
             ("python-copy", "zc.py", "copy"),
