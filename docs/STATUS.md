@@ -40,7 +40,7 @@ Henüz kurulmadı: Faz 10 kapısında kullanıcı kararı bekleniyor (yayınla /
 
 ## Devir notları (son 3)
 
-### faz-10/04-faz10-kapisi — tamam, kapı 5/5 (277255d, HASH)
+### faz-10/04-faz10-kapisi — tamam, kapı 5/5 (277255d, 9391618)
 - Ne var: scripts/gate_faz10.py (belge denetimi + CHANGELOG sürümü, kurulum dumanı 10 kap + systemd, imza provası iki mimari + release.yml provası, rc taslağı commit'e ve 8 varlığa karşı, Faz 9 kapısı); linux.yml `release-rehearsal-<arch>` artefaktı
 - Sonraki adımın kullanacağı: docs/RELEASING.md adımları; `gh workflow run release.yml -f tag=v0.1.0-rc.N` (anahtar girildikten sonra imzalı)
 - Çalıştır: `python3 scripts/collect_evidence.py --sha <commit> --dir <d>` → `python3 scripts/gate_faz10.py --evidence <d> --tag v0.1.0-rc.N`
