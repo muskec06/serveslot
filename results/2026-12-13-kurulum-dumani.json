@@ -1,0 +1,989 @@
+{
+ "check": "install-doc-smoke",
+ "step": "faz-10/02",
+ "date": "2026-12-13",
+ "commit": "bcaeddad",
+ "run": "https://github.com/muskec06/serveslot/actions/runs/49143596931",
+ "note": "plain containers (linux.yml package-check) skip the blocks that need systemd; systemd containers (upgrade job, scripts/quickstart_smoke.py) run every block",
+ "passed": true,
+ "plain": [
+  {
+   "os": "AlmaLinux 10.3 (Mauve Lion)",
+   "arch": "aarch64",
+   "kind": "rpm",
+   "passed": true,
+   "ok": 7,
+   "fail": 0,
+   "skip": 1
+  },
+  {
+   "os": "AlmaLinux 10.3 (Mauve Lion)",
+   "arch": "x86_64",
+   "kind": "rpm",
+   "passed": true,
+   "ok": 7,
+   "fail": 0,
+   "skip": 1
+  },
+  {
+   "os": "Debian GNU/Linux 12 (bookworm)",
+   "arch": "aarch64",
+   "kind": "deb",
+   "passed": true,
+   "ok": 7,
+   "fail": 0,
+   "skip": 2
+  },
+  {
+   "os": "Debian GNU/Linux 12 (bookworm)",
+   "arch": "x86_64",
+   "kind": "deb",
+   "passed": true,
+   "ok": 7,
+   "fail": 0,
+   "skip": 2
+  },
+  {
+   "os": "Debian GNU/Linux 13 (trixie)",
+   "arch": "aarch64",
+   "kind": "deb",
+   "passed": true,
+   "ok": 7,
+   "fail": 0,
+   "skip": 2
+  },
+  {
+   "os": "Debian GNU/Linux 13 (trixie)",
+   "arch": "x86_64",
+   "kind": "deb",
+   "passed": true,
+   "ok": 7,
+   "fail": 0,
+   "skip": 2
+  },
+  {
+   "os": "Fedora Linux 42 (Container Image)",
+   "arch": "aarch64",
+   "kind": "rpm",
+   "passed": true,
+   "ok": 7,
+   "fail": 0,
+   "skip": 1
+  },
+  {
+   "os": "Fedora Linux 42 (Container Image)",
+   "arch": "x86_64",
+   "kind": "rpm",
+   "passed": true,
+   "ok": 7,
+   "fail": 0,
+   "skip": 1
+  },
+  {
+   "os": "Ubuntu 24.04.5 LTS",
+   "arch": "aarch64",
+   "kind": "deb",
+   "passed": true,
+   "ok": 7,
+   "fail": 0,
+   "skip": 2
+  },
+  {
+   "os": "Ubuntu 24.04.5 LTS",
+   "arch": "x86_64",
+   "kind": "deb",
+   "passed": true,
+   "ok": 7,
+   "fail": 0,
+   "skip": 2
+  }
+ ],
+ "plain_raw": [
+  {
+   "check": "install-doc",
+   "kind": "rpm",
+   "os": "AlmaLinux 10.3 (Mauve Lion)",
+   "arch": "aarch64",
+   "systemd": "no",
+   "passed": true,
+   "blocks": [
+    {
+     "block": "INSTALL-01 (all): sha256sum -c --ignore-missing SHA256SUMS-linux-$(uname -m)",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-03 (rpm): sudo dnf install -y ./serveslot-*.rpm",
+     "kind": "rpm",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-04 (all): serveslotd --version",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-05 (all): sudo mkdir -p /var/lib/serveslot/slots/hello",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-06 (all): sudo timeout 3 serveslotd run /var/lib/serveslot/slots || tr",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 3
+    },
+    {
+     "block": "INSTALL-07 (all, systemd): sudo systemctl enable --now serveslotd",
+     "kind": "all",
+     "result": "skip",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-09 (rpm): sudo dnf remove -y serveslot",
+     "kind": "rpm",
+     "result": "ok",
+     "seconds": 1
+    },
+    {
+     "block": "INSTALL-10 (all): ! command -v serveslotd && test ! -e /var/lib/serveslot && e",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "check": "install-doc",
+   "kind": "rpm",
+   "os": "AlmaLinux 10.3 (Mauve Lion)",
+   "arch": "x86_64",
+   "systemd": "no",
+   "passed": true,
+   "blocks": [
+    {
+     "block": "INSTALL-01 (all): sha256sum -c --ignore-missing SHA256SUMS-linux-$(uname -m)",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-03 (rpm): sudo dnf install -y ./serveslot-*.rpm",
+     "kind": "rpm",
+     "result": "ok",
+     "seconds": 1
+    },
+    {
+     "block": "INSTALL-04 (all): serveslotd --version",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-05 (all): sudo mkdir -p /var/lib/serveslot/slots/hello",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-06 (all): sudo timeout 3 serveslotd run /var/lib/serveslot/slots || tr",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 3
+    },
+    {
+     "block": "INSTALL-07 (all, systemd): sudo systemctl enable --now serveslotd",
+     "kind": "all",
+     "result": "skip",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-09 (rpm): sudo dnf remove -y serveslot",
+     "kind": "rpm",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-10 (all): ! command -v serveslotd && test ! -e /var/lib/serveslot && e",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "check": "install-doc",
+   "kind": "deb",
+   "os": "Debian GNU/Linux 12 (bookworm)",
+   "arch": "aarch64",
+   "systemd": "no",
+   "passed": true,
+   "blocks": [
+    {
+     "block": "INSTALL-01 (all): sha256sum -c --ignore-missing SHA256SUMS-linux-$(uname -m)",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-02 (deb): sudo apt-get install -y ./serveslot_*.deb",
+     "kind": "deb",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-04 (all): serveslotd --version",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-05 (all): sudo mkdir -p /var/lib/serveslot/slots/hello",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-06 (all): sudo timeout 3 serveslotd run /var/lib/serveslot/slots || tr",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 3
+    },
+    {
+     "block": "INSTALL-07 (all, systemd): sudo systemctl enable --now serveslotd",
+     "kind": "all",
+     "result": "skip",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-08 (deb): sudo apt-get remove -y serveslot",
+     "kind": "deb",
+     "result": "ok",
+     "seconds": 1
+    },
+    {
+     "block": "INSTALL-10 (all): ! command -v serveslotd && test ! -e /var/lib/serveslot && e",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "README-01 (deb, systemd): sudo apt-get install -y ./serveslot_*.deb      # or: sudo dn",
+     "kind": "deb",
+     "result": "skip",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "check": "install-doc",
+   "kind": "deb",
+   "os": "Debian GNU/Linux 12 (bookworm)",
+   "arch": "x86_64",
+   "systemd": "no",
+   "passed": true,
+   "blocks": [
+    {
+     "block": "INSTALL-01 (all): sha256sum -c --ignore-missing SHA256SUMS-linux-$(uname -m)",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-02 (deb): sudo apt-get install -y ./serveslot_*.deb",
+     "kind": "deb",
+     "result": "ok",
+     "seconds": 1
+    },
+    {
+     "block": "INSTALL-04 (all): serveslotd --version",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-05 (all): sudo mkdir -p /var/lib/serveslot/slots/hello",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-06 (all): sudo timeout 3 serveslotd run /var/lib/serveslot/slots || tr",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 3
+    },
+    {
+     "block": "INSTALL-07 (all, systemd): sudo systemctl enable --now serveslotd",
+     "kind": "all",
+     "result": "skip",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-08 (deb): sudo apt-get remove -y serveslot",
+     "kind": "deb",
+     "result": "ok",
+     "seconds": 1
+    },
+    {
+     "block": "INSTALL-10 (all): ! command -v serveslotd && test ! -e /var/lib/serveslot && e",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "README-01 (deb, systemd): sudo apt-get install -y ./serveslot_*.deb      # or: sudo dn",
+     "kind": "deb",
+     "result": "skip",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "check": "install-doc",
+   "kind": "deb",
+   "os": "Debian GNU/Linux 13 (trixie)",
+   "arch": "aarch64",
+   "systemd": "no",
+   "passed": true,
+   "blocks": [
+    {
+     "block": "INSTALL-01 (all): sha256sum -c --ignore-missing SHA256SUMS-linux-$(uname -m)",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-02 (deb): sudo apt-get install -y ./serveslot_*.deb",
+     "kind": "deb",
+     "result": "ok",
+     "seconds": 2
+    },
+    {
+     "block": "INSTALL-04 (all): serveslotd --version",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-05 (all): sudo mkdir -p /var/lib/serveslot/slots/hello",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-06 (all): sudo timeout 3 serveslotd run /var/lib/serveslot/slots || tr",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 3
+    },
+    {
+     "block": "INSTALL-07 (all, systemd): sudo systemctl enable --now serveslotd",
+     "kind": "all",
+     "result": "skip",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-08 (deb): sudo apt-get remove -y serveslot",
+     "kind": "deb",
+     "result": "ok",
+     "seconds": 2
+    },
+    {
+     "block": "INSTALL-10 (all): ! command -v serveslotd && test ! -e /var/lib/serveslot && e",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "README-01 (deb, systemd): sudo apt-get install -y ./serveslot_*.deb      # or: sudo dn",
+     "kind": "deb",
+     "result": "skip",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "check": "install-doc",
+   "kind": "deb",
+   "os": "Debian GNU/Linux 13 (trixie)",
+   "arch": "x86_64",
+   "systemd": "no",
+   "passed": true,
+   "blocks": [
+    {
+     "block": "INSTALL-01 (all): sha256sum -c --ignore-missing SHA256SUMS-linux-$(uname -m)",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-02 (deb): sudo apt-get install -y ./serveslot_*.deb",
+     "kind": "deb",
+     "result": "ok",
+     "seconds": 2
+    },
+    {
+     "block": "INSTALL-04 (all): serveslotd --version",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-05 (all): sudo mkdir -p /var/lib/serveslot/slots/hello",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-06 (all): sudo timeout 3 serveslotd run /var/lib/serveslot/slots || tr",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 3
+    },
+    {
+     "block": "INSTALL-07 (all, systemd): sudo systemctl enable --now serveslotd",
+     "kind": "all",
+     "result": "skip",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-08 (deb): sudo apt-get remove -y serveslot",
+     "kind": "deb",
+     "result": "ok",
+     "seconds": 1
+    },
+    {
+     "block": "INSTALL-10 (all): ! command -v serveslotd && test ! -e /var/lib/serveslot && e",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "README-01 (deb, systemd): sudo apt-get install -y ./serveslot_*.deb      # or: sudo dn",
+     "kind": "deb",
+     "result": "skip",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "check": "install-doc",
+   "kind": "rpm",
+   "os": "Fedora Linux 42 (Container Image)",
+   "arch": "aarch64",
+   "systemd": "no",
+   "passed": true,
+   "blocks": [
+    {
+     "block": "INSTALL-01 (all): sha256sum -c --ignore-missing SHA256SUMS-linux-$(uname -m)",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-03 (rpm): sudo dnf install -y ./serveslot-*.rpm",
+     "kind": "rpm",
+     "result": "ok",
+     "seconds": 1
+    },
+    {
+     "block": "INSTALL-04 (all): serveslotd --version",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-05 (all): sudo mkdir -p /var/lib/serveslot/slots/hello",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-06 (all): sudo timeout 3 serveslotd run /var/lib/serveslot/slots || tr",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 3
+    },
+    {
+     "block": "INSTALL-07 (all, systemd): sudo systemctl enable --now serveslotd",
+     "kind": "all",
+     "result": "skip",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-09 (rpm): sudo dnf remove -y serveslot",
+     "kind": "rpm",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-10 (all): ! command -v serveslotd && test ! -e /var/lib/serveslot && e",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "check": "install-doc",
+   "kind": "rpm",
+   "os": "Fedora Linux 42 (Container Image)",
+   "arch": "x86_64",
+   "systemd": "no",
+   "passed": true,
+   "blocks": [
+    {
+     "block": "INSTALL-01 (all): sha256sum -c --ignore-missing SHA256SUMS-linux-$(uname -m)",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-03 (rpm): sudo dnf install -y ./serveslot-*.rpm",
+     "kind": "rpm",
+     "result": "ok",
+     "seconds": 1
+    },
+    {
+     "block": "INSTALL-04 (all): serveslotd --version",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-05 (all): sudo mkdir -p /var/lib/serveslot/slots/hello",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-06 (all): sudo timeout 3 serveslotd run /var/lib/serveslot/slots || tr",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 3
+    },
+    {
+     "block": "INSTALL-07 (all, systemd): sudo systemctl enable --now serveslotd",
+     "kind": "all",
+     "result": "skip",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-09 (rpm): sudo dnf remove -y serveslot",
+     "kind": "rpm",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-10 (all): ! command -v serveslotd && test ! -e /var/lib/serveslot && e",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "check": "install-doc",
+   "kind": "deb",
+   "os": "Ubuntu 24.04.5 LTS",
+   "arch": "aarch64",
+   "systemd": "no",
+   "passed": true,
+   "blocks": [
+    {
+     "block": "INSTALL-01 (all): sha256sum -c --ignore-missing SHA256SUMS-linux-$(uname -m)",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-02 (deb): sudo apt-get install -y ./serveslot_*.deb",
+     "kind": "deb",
+     "result": "ok",
+     "seconds": 2
+    },
+    {
+     "block": "INSTALL-04 (all): serveslotd --version",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-05 (all): sudo mkdir -p /var/lib/serveslot/slots/hello",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-06 (all): sudo timeout 3 serveslotd run /var/lib/serveslot/slots || tr",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 3
+    },
+    {
+     "block": "INSTALL-07 (all, systemd): sudo systemctl enable --now serveslotd",
+     "kind": "all",
+     "result": "skip",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-08 (deb): sudo apt-get remove -y serveslot",
+     "kind": "deb",
+     "result": "ok",
+     "seconds": 3
+    },
+    {
+     "block": "INSTALL-10 (all): ! command -v serveslotd && test ! -e /var/lib/serveslot && e",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "README-01 (deb, systemd): sudo apt-get install -y ./serveslot_*.deb      # or: sudo dn",
+     "kind": "deb",
+     "result": "skip",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "check": "install-doc",
+   "kind": "deb",
+   "os": "Ubuntu 24.04.5 LTS",
+   "arch": "x86_64",
+   "systemd": "no",
+   "passed": true,
+   "blocks": [
+    {
+     "block": "INSTALL-01 (all): sha256sum -c --ignore-missing SHA256SUMS-linux-$(uname -m)",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-02 (deb): sudo apt-get install -y ./serveslot_*.deb",
+     "kind": "deb",
+     "result": "ok",
+     "seconds": 2
+    },
+    {
+     "block": "INSTALL-04 (all): serveslotd --version",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-05 (all): sudo mkdir -p /var/lib/serveslot/slots/hello",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-06 (all): sudo timeout 3 serveslotd run /var/lib/serveslot/slots || tr",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 3
+    },
+    {
+     "block": "INSTALL-07 (all, systemd): sudo systemctl enable --now serveslotd",
+     "kind": "all",
+     "result": "skip",
+     "seconds": 0
+    },
+    {
+     "block": "INSTALL-08 (deb): sudo apt-get remove -y serveslot",
+     "kind": "deb",
+     "result": "ok",
+     "seconds": 2
+    },
+    {
+     "block": "INSTALL-10 (all): ! command -v serveslotd && test ! -e /var/lib/serveslot && e",
+     "kind": "all",
+     "result": "ok",
+     "seconds": 0
+    },
+    {
+     "block": "README-01 (deb, systemd): sudo apt-get install -y ./serveslot_*.deb      # or: sudo dn",
+     "kind": "deb",
+     "result": "skip",
+     "seconds": 0
+    }
+   ]
+  }
+ ],
+ "systemd": {
+  "x86": {
+   "check": "quickstart-smoke",
+   "step": "faz-10/02",
+   "date": "2026-12-13",
+   "arch": "x86_64",
+   "passed": true,
+   "systemd_blocks_ok": 3,
+   "runs": {
+    "deb": {
+     "check": "install-doc",
+     "kind": "deb",
+     "os": "Ubuntu 24.04.5 LTS",
+     "arch": "x86_64",
+     "systemd": "yes",
+     "passed": true,
+     "blocks": [
+      {
+       "block": "INSTALL-01 (all): sha256sum -c --ignore-missing SHA256SUMS-linux-$(uname -m)",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 0
+      },
+      {
+       "block": "INSTALL-02 (deb): sudo apt-get install -y ./serveslot_*.deb",
+       "kind": "deb",
+       "result": "ok",
+       "seconds": 2
+      },
+      {
+       "block": "INSTALL-04 (all): serveslotd --version",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 0
+      },
+      {
+       "block": "INSTALL-05 (all): sudo mkdir -p /var/lib/serveslot/slots/hello",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 0
+      },
+      {
+       "block": "INSTALL-06 (all): sudo timeout 3 serveslotd run /var/lib/serveslot/slots || tr",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 3
+      },
+      {
+       "block": "INSTALL-07 (all, systemd): sudo systemctl enable --now serveslotd",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 2
+      },
+      {
+       "block": "INSTALL-08 (deb): sudo apt-get remove -y serveslot",
+       "kind": "deb",
+       "result": "ok",
+       "seconds": 3
+      },
+      {
+       "block": "INSTALL-10 (all): ! command -v serveslotd && test ! -e /var/lib/serveslot && e",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 0
+      },
+      {
+       "block": "README-01 (deb, systemd): sudo apt-get install -y ./serveslot_*.deb      # or: sudo dn",
+       "kind": "deb",
+       "result": "ok",
+       "seconds": 2
+      }
+     ],
+     "image": "serveslot-upgrade-deb:24.04"
+    },
+    "rpm": {
+     "check": "install-doc",
+     "kind": "rpm",
+     "os": "Fedora Linux 42 (Container Image)",
+     "arch": "x86_64",
+     "systemd": "yes",
+     "passed": true,
+     "blocks": [
+      {
+       "block": "INSTALL-01 (all): sha256sum -c --ignore-missing SHA256SUMS-linux-$(uname -m)",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 0
+      },
+      {
+       "block": "INSTALL-03 (rpm): sudo dnf install -y ./serveslot-*.rpm",
+       "kind": "rpm",
+       "result": "ok",
+       "seconds": 9
+      },
+      {
+       "block": "INSTALL-04 (all): serveslotd --version",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 0
+      },
+      {
+       "block": "INSTALL-05 (all): sudo mkdir -p /var/lib/serveslot/slots/hello",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 0
+      },
+      {
+       "block": "INSTALL-06 (all): sudo timeout 3 serveslotd run /var/lib/serveslot/slots || tr",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 3
+      },
+      {
+       "block": "INSTALL-07 (all, systemd): sudo systemctl enable --now serveslotd",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 2
+      },
+      {
+       "block": "INSTALL-09 (rpm): sudo dnf remove -y serveslot",
+       "kind": "rpm",
+       "result": "ok",
+       "seconds": 1
+      },
+      {
+       "block": "INSTALL-10 (all): ! command -v serveslotd && test ! -e /var/lib/serveslot && e",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 0
+      }
+     ],
+     "image": "serveslot-upgrade-rpm:42"
+    }
+   }
+  },
+  "arm64": {
+   "check": "quickstart-smoke",
+   "step": "faz-10/02",
+   "date": "2026-12-13",
+   "arch": "aarch64",
+   "passed": true,
+   "systemd_blocks_ok": 3,
+   "runs": {
+    "deb": {
+     "check": "install-doc",
+     "kind": "deb",
+     "os": "Ubuntu 24.04.5 LTS",
+     "arch": "aarch64",
+     "systemd": "yes",
+     "passed": true,
+     "blocks": [
+      {
+       "block": "INSTALL-01 (all): sha256sum -c --ignore-missing SHA256SUMS-linux-$(uname -m)",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 0
+      },
+      {
+       "block": "INSTALL-02 (deb): sudo apt-get install -y ./serveslot_*.deb",
+       "kind": "deb",
+       "result": "ok",
+       "seconds": 2
+      },
+      {
+       "block": "INSTALL-04 (all): serveslotd --version",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 0
+      },
+      {
+       "block": "INSTALL-05 (all): sudo mkdir -p /var/lib/serveslot/slots/hello",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 0
+      },
+      {
+       "block": "INSTALL-06 (all): sudo timeout 3 serveslotd run /var/lib/serveslot/slots || tr",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 3
+      },
+      {
+       "block": "INSTALL-07 (all, systemd): sudo systemctl enable --now serveslotd",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 2
+      },
+      {
+       "block": "INSTALL-08 (deb): sudo apt-get remove -y serveslot",
+       "kind": "deb",
+       "result": "ok",
+       "seconds": 4
+      },
+      {
+       "block": "INSTALL-10 (all): ! command -v serveslotd && test ! -e /var/lib/serveslot && e",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 0
+      },
+      {
+       "block": "README-01 (deb, systemd): sudo apt-get install -y ./serveslot_*.deb      # or: sudo dn",
+       "kind": "deb",
+       "result": "ok",
+       "seconds": 2
+      }
+     ],
+     "image": "serveslot-upgrade-deb:24.04"
+    },
+    "rpm": {
+     "check": "install-doc",
+     "kind": "rpm",
+     "os": "Fedora Linux 42 (Container Image)",
+     "arch": "aarch64",
+     "systemd": "yes",
+     "passed": true,
+     "blocks": [
+      {
+       "block": "INSTALL-01 (all): sha256sum -c --ignore-missing SHA256SUMS-linux-$(uname -m)",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 0
+      },
+      {
+       "block": "INSTALL-03 (rpm): sudo dnf install -y ./serveslot-*.rpm",
+       "kind": "rpm",
+       "result": "ok",
+       "seconds": 8
+      },
+      {
+       "block": "INSTALL-04 (all): serveslotd --version",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 0
+      },
+      {
+       "block": "INSTALL-05 (all): sudo mkdir -p /var/lib/serveslot/slots/hello",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 0
+      },
+      {
+       "block": "INSTALL-06 (all): sudo timeout 3 serveslotd run /var/lib/serveslot/slots || tr",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 3
+      },
+      {
+       "block": "INSTALL-07 (all, systemd): sudo systemctl enable --now serveslotd",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 2
+      },
+      {
+       "block": "INSTALL-09 (rpm): sudo dnf remove -y serveslot",
+       "kind": "rpm",
+       "result": "ok",
+       "seconds": 1
+      },
+      {
+       "block": "INSTALL-10 (all): ! command -v serveslotd && test ! -e /var/lib/serveslot && e",
+       "kind": "all",
+       "result": "ok",
+       "seconds": 0
+      }
+     ],
+     "image": "serveslot-upgrade-rpm:42"
+    }
+   }
+  }
+ }
+}
