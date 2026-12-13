@@ -35,7 +35,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [04-python-odunc-api](steps/faz-9/04-python-odunc-api.md) | tamam | (428a3da, 6c9ff63) |
 | [05-gomulu-host-odunc](steps/faz-9/05-gomulu-host-odunc.md) | tamam | (b31d460, ae29f69) |
 | [06a-kopyasiz-zincir](steps/faz-9/06a-kopyasiz-zincir.md) | tamam | (9e17b4d, 0a94329) |
-| [06b-buyuk-kayit-kiyas](steps/faz-9/06b-buyuk-kayit-kiyas.md) | tamam | (4b00773, HASH) |
+| [06b-buyuk-kayit-kiyas](steps/faz-9/06b-buyuk-kayit-kiyas.md) | tamam | (4b00773, e642418) |
 | [07-faz9-kapisi](steps/faz-9/07-faz9-kapisi.md) | bekliyor | |
 
 ## Kullanıcıdan beklenen
@@ -49,7 +49,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-9/06b-buyuk-kayit-kiyas — tamam (HASH)
+### faz-9/06b-buyuk-kayit-kiyas — tamam (4b00773, e642418)
 - Ne var: scripts/kiyas_bench.py (ipc: soket/gRPC/halka, wasm: Extism, sdk: zero_copy_bench, docker: docker_compare `--size 1048576`; özet + 3× hedefi), zc.py `touch-copy`/`touch-inplace` + Python soket (CRC-32 her bayta), zero_copy.rs `python-touch-*`, `socket-python`; CI zero-copy işinde kıyas adımı; BENCHMARKS/README/PROJECT ölçülen sayılarla
 - Sonraki adımın kullanacağı: `results/2026-12-13-{x86-epyc7763,arm64}-buyuk-kiyas.json` `summary` (kapı 07)
 - Çalıştır: `python3 scripts/kiyas_bench.py --reps 3 --docker --out <dosya>`
