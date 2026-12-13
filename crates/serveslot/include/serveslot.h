@@ -66,6 +66,14 @@ void serveslot_stop(serveslot_host *host);
 serveslot_publisher *serveslot_publisher_open(const serveslot_host *host, const char *topic);
 /* 0; 1 when a lossless topic stayed full for the timeout (nothing written); -1. */
 int serveslot_publish(serveslot_publisher *p, const uint8_t *data, size_t len);
+/* Zero copy: lends the next ring slot for len bytes, written in place through
+ * *ptr (stale bytes until written), published by serveslot_publish_commit or
+ * dropped by serveslot_publish_abort. 0; 1 when a lossless topic stayed full
+ * for the timeout (nothing lent); -1 (also while a slot is lent). *ptr is
+ * valid until commit, abort or close. */
+int serveslot_publish_begin(serveslot_publisher *p, size_t len, uint8_t **ptr);
+int serveslot_publish_commit(serveslot_publisher *p);
+void serveslot_publish_abort(serveslot_publisher *p);
 /* Wait for room on a lossless topic: timeout_ms, UINT32_MAX = forever (default). */
 int serveslot_publisher_set_timeout(serveslot_publisher *p, uint32_t timeout_ms);
 void serveslot_publisher_close(serveslot_publisher *p);
@@ -73,6 +81,14 @@ void serveslot_publisher_close(serveslot_publisher *p);
 serveslot_subscriber *serveslot_subscriber_open(const serveslot_host *host, const char *topic);
 /* Record length, 0 after timeout_ms without a record, -1 on error. */
 ssize_t serveslot_recv(serveslot_subscriber *s, uint8_t *buf, size_t cap, uint32_t timeout_ms);
+/* Zero copy: lends the next record in place (*ptr, *len) until
+ * serveslot_recv_end. 1; 0 after timeout_ms without a record; -1 (also while
+ * a record is lent). The bytes are shared memory the publishing plugin can
+ * write: copy what you validate. */
+int serveslot_recv_begin(serveslot_subscriber *s, const uint8_t **ptr, size_t *len, uint32_t timeout_ms);
+/* 1 if the lent record stayed intact, 0 if overwritten meanwhile (counted in
+ * serveslot_lost), -1 if none is lent. */
+int serveslot_recv_end(serveslot_subscriber *s);
 /* Records overwritten before this subscriber read them. */
 uint64_t serveslot_lost(const serveslot_subscriber *s);
 void serveslot_subscriber_close(serveslot_subscriber *s);

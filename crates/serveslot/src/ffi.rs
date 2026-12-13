@@ -236,6 +236,75 @@ pub unsafe extern "C" fn serveslot_publish(
     }
 }
 
+/// Lends the next ring slot for a record of `len` bytes, written in place
+/// through `*ptr` (stale bytes of an older record until written) and
+/// published by `serveslot_publish_commit`, or dropped by
+/// `serveslot_publish_abort`. Returns 0, 1 when a lossless topic stayed
+/// full for the publisher's timeout (nothing lent), or -1 (also while a
+/// slot is already lent).
+///
+/// # Safety
+/// `p` is NULL or a live publisher; `ptr` is NULL or writable. `*ptr` is
+/// valid until the commit, abort or close of `p`.
+#[no_mangle]
+pub unsafe extern "C" fn serveslot_publish_begin(
+    p: *mut Publisher,
+    len: usize,
+    ptr: *mut *mut u8,
+) -> c_int {
+    // SAFETY: live handle from serveslot_publisher_open (or NULL).
+    let Some(p) = (unsafe { p.as_mut() }).or_else(|| null_handle("publisher")) else {
+        return -1;
+    };
+    if ptr.is_null() {
+        set_error("ptr is NULL");
+        return -1;
+    }
+    match p.begin_loan(len) {
+        Ok(slot) => {
+            // SAFETY: `ptr` is non-null and writable per the contract.
+            unsafe { *ptr = slot.as_mut_ptr() };
+            0
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::TimedOut => 1,
+        Err(e) => {
+            set_error(e);
+            -1
+        }
+    }
+}
+
+/// Publishes the slot lent by `serveslot_publish_begin`; 0 or -1.
+///
+/// # Safety
+/// `p` is NULL or a live publisher.
+#[no_mangle]
+pub unsafe extern "C" fn serveslot_publish_commit(p: *mut Publisher) -> c_int {
+    // SAFETY: live handle from serveslot_publisher_open (or NULL).
+    let Some(p) = (unsafe { p.as_mut() }).or_else(|| null_handle("publisher")) else {
+        return -1;
+    };
+    match p.commit_loan() {
+        Ok(_) => 0,
+        Err(e) => {
+            set_error(e);
+            -1
+        }
+    }
+}
+
+/// Drops the slot lent by `serveslot_publish_begin` unpublished.
+///
+/// # Safety
+/// `p` is NULL or a live publisher.
+#[no_mangle]
+pub unsafe extern "C" fn serveslot_publish_abort(p: *mut Publisher) {
+    // SAFETY: live handle from serveslot_publisher_open (or NULL).
+    if let Some(p) = unsafe { p.as_mut() } {
+        p.abort_loan();
+    }
+}
+
 /// How long `serveslot_publish` waits for room on a lossless topic:
 /// `timeout_ms`, or as long as it takes for `UINT32_MAX` (the default).
 /// 0 or -1.
@@ -316,6 +385,67 @@ pub unsafe extern "C" fn serveslot_recv(
     match s.recv_timeout(out, Duration::from_millis(u64::from(timeout_ms))) {
         Some(n) => n as isize,
         None => 0,
+    }
+}
+
+/// Lends the next record in place: `*ptr` and `*len` describe it until
+/// `serveslot_recv_end`. Returns 1, 0 after `timeout_ms` without a record,
+/// or -1 (also while a record is already lent). The bytes are shared memory
+/// the publishing plugin can write: copy what you validate.
+///
+/// # Safety
+/// `s` is NULL or a live subscriber; `ptr` and `len` are NULL or writable.
+/// `*ptr` is valid until the end or close of `s`.
+#[no_mangle]
+pub unsafe extern "C" fn serveslot_recv_begin(
+    s: *mut Subscriber,
+    ptr: *mut *const u8,
+    len: *mut usize,
+    timeout_ms: u32,
+) -> c_int {
+    // SAFETY: live handle from serveslot_subscriber_open (or NULL).
+    let Some(s) = (unsafe { s.as_mut() }).or_else(|| null_handle("subscriber")) else {
+        return -1;
+    };
+    if ptr.is_null() || len.is_null() {
+        set_error("ptr or len is NULL");
+        return -1;
+    }
+    match s.begin_borrow(Duration::from_millis(u64::from(timeout_ms))) {
+        Ok(Some(rec)) => {
+            // SAFETY: both are non-null and writable per the contract.
+            unsafe {
+                *ptr = rec.as_ptr();
+                *len = rec.len();
+            }
+            1
+        }
+        Ok(None) => 0,
+        Err(e) => {
+            set_error(e);
+            -1
+        }
+    }
+}
+
+/// Moves past the record lent by `serveslot_recv_begin`: 1 if it was
+/// intact, 0 if the publisher overwrote it meanwhile (counted in
+/// `serveslot_lost`), -1 if none is lent.
+///
+/// # Safety
+/// `s` is NULL or a live subscriber.
+#[no_mangle]
+pub unsafe extern "C" fn serveslot_recv_end(s: *mut Subscriber) -> c_int {
+    // SAFETY: live handle from serveslot_subscriber_open (or NULL).
+    let Some(s) = (unsafe { s.as_mut() }).or_else(|| null_handle("subscriber")) else {
+        return -1;
+    };
+    match s.end_borrow() {
+        Ok(ok) => c_int::from(ok),
+        Err(e) => {
+            set_error(e);
+            -1
+        }
     }
 }
 

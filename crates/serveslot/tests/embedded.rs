@@ -668,3 +668,171 @@ fn c_abi_lossless_publish_times_out() {
     }
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// A relay slot moving 1 MiB records on lossless topics both ways.
+fn big_relay_slot(d: &Path) {
+    std::fs::write(
+        d.join("slots/relay/slot.toml"),
+        format!(
+            "name = \"relay\"\nversion = \"1\"\nexec = {RELAY:?}\nargs = [\"app/in\", \"relay/out\", \"0\"]\n\n\
+             [[subscribe]]\ntopic = \"app/in\"\nrecord_size = 1048576\n\n\
+             [[publish]]\ntopic = \"relay/out\"\nrecord_size = 1048576\ncapacity = 4\nlossless = true\n"
+        ),
+    )
+    .unwrap();
+}
+
+const BIG: usize = 1 << 20;
+
+/// Record `i` as the application writes it: a header with `i`, then bytes
+/// the relay's gain maps to `min(255, b * 3 / 2)`.
+fn big_fill(r: &mut [u8], i: u64) {
+    r[..8].copy_from_slice(&i.to_le_bytes());
+    for (k, b) in r[16..].iter_mut().enumerate() {
+        *b = ((k as u64 + i) % 251) as u8;
+    }
+}
+
+fn big_check(r: &[u8], i: u64) {
+    assert_eq!(r.len(), BIG);
+    assert_eq!(u64::from_le_bytes(r[..8].try_into().unwrap()), i);
+    for (k, &b) in r[16..].iter().enumerate() {
+        let src = ((k as u64 + i) % 251) as u16;
+        assert_eq!(u16::from(b), (src * 3 / 2).min(255), "record {i} byte {k}");
+    }
+}
+
+/// faz-9/05: application -> relay -> application with 1 MiB records and
+/// no copy anywhere: the application writes the record into the ring
+/// (`Publisher::loan`), the relay borrows it and writes its output in
+/// place, the application reads that where it lies (`Subscriber::borrow`).
+#[test]
+fn application_and_plugin_move_big_records_by_loan() {
+    let d = tmp("loan");
+    big_relay_slot(&d);
+    let cfg = Config {
+        state_dir: d.join("state"),
+        run_as: RunAs::Same,
+        cgroup: false,
+        ..Config::default()
+    };
+    let host = Host::builder(d.join("slots"))
+        .config(cfg)
+        .lossless("app/in")
+        .start()
+        .unwrap();
+    let mut out = host.subscriber("relay/out").unwrap();
+    let mut publ = host.publisher("app/in").unwrap();
+    publ.set_send_timeout(Some(Duration::from_secs(10)));
+    // Records before the relay joined have no reader: send until one comes
+    // back, then count from there.
+    let end = Instant::now() + Duration::from_secs(10);
+    let mut sent = 0u64;
+    let first = loop {
+        assert!(Instant::now() < end, "relay never answered");
+        let mut l = publ.loan(BIG).unwrap();
+        big_fill(&mut l, sent);
+        l.commit();
+        sent += 1;
+        if let Some(b) = out.borrow_timeout(Duration::from_millis(20)) {
+            break u64::from_le_bytes(b[..8].try_into().unwrap());
+        }
+    };
+    let mut next = first + 1;
+    for _ in 0..40 {
+        let mut l = publ.loan(BIG).unwrap();
+        big_fill(&mut l, sent);
+        l.commit();
+        sent += 1;
+        while let Some(b) = out.borrow_timeout(Duration::ZERO) {
+            big_check(&b, next);
+            assert!(b.intact());
+            next += 1;
+        }
+    }
+    while next < sent {
+        let b = out
+            .borrow_timeout(Duration::from_secs(5))
+            .expect("record lost in the chain");
+        big_check(&b, next);
+        next += 1;
+    }
+    assert_eq!(out.lost(), 0);
+    drop(host);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// The same through the C ABI: serveslot_publish_begin/commit and
+/// serveslot_recv_begin/end.
+#[test]
+#[allow(unsafe_code)] // exercises the C ABI (FFI boundary)
+fn c_abi_moves_big_records_by_loan() {
+    let d = tmp("c-loan");
+    big_relay_slot(&d);
+    let slots = CString::new(d.join("slots").to_str().unwrap()).unwrap();
+    let state = CString::new(d.join("state").to_str().unwrap()).unwrap();
+    let list = [c"app/in".as_ptr(), std::ptr::null()];
+    // SAFETY: valid C strings, a NULL-terminated list and live handles; a
+    // lent pointer is used only between its begin and commit/end.
+    unsafe {
+        let h = serveslot_start_lossless(slots.as_ptr(), state.as_ptr(), list.as_ptr());
+        assert!(!h.is_null());
+        let s = serveslot_subscriber_open(h, c"relay/out".as_ptr());
+        let p = serveslot_publisher_open(h, c"app/in".as_ptr());
+        assert!(!s.is_null() && !p.is_null());
+        assert_eq!(serveslot_publisher_set_timeout(p, 10_000), 0);
+        let mut slot: *mut u8 = std::ptr::null_mut();
+        let (mut rec, mut len): (*const u8, usize) = (std::ptr::null(), 0);
+        assert_eq!(serveslot_publish_commit(p), -1, "nothing lent");
+        assert_eq!(serveslot_recv_end(s), -1, "nothing lent");
+        assert_eq!(serveslot_publish_begin(p, BIG + 1, &mut slot), -1);
+        // An aborted loan publishes nothing.
+        assert_eq!(serveslot_publish_begin(p, BIG, &mut slot), 0);
+        assert_eq!(
+            serveslot_publish_begin(p, BIG, &mut slot),
+            -1,
+            "one loan at a time"
+        );
+        serveslot_publish_abort(p);
+        let end = Instant::now() + Duration::from_secs(10);
+        let mut sent = 0u64;
+        let mut publish = |sent: &mut u64| {
+            assert_eq!(serveslot_publish_begin(p, BIG, &mut slot), 0);
+            big_fill(std::slice::from_raw_parts_mut(slot, BIG), *sent);
+            assert_eq!(serveslot_publish_commit(p), 0);
+            *sent += 1;
+        };
+        let first = loop {
+            assert!(Instant::now() < end, "relay never answered");
+            publish(&mut sent);
+            if serveslot_recv_begin(s, &mut rec, &mut len, 20) == 1 {
+                let r = std::slice::from_raw_parts(rec, len);
+                let v = u64::from_le_bytes(r[..8].try_into().unwrap());
+                assert_eq!(serveslot_recv_end(s), 1);
+                break v;
+            }
+        };
+        let mut next = first + 1;
+        for _ in 0..20 {
+            publish(&mut sent);
+            // Read as we go: the lossless chain holds only a few records.
+            while serveslot_recv_begin(s, &mut rec, &mut len, 0) == 1 {
+                big_check(std::slice::from_raw_parts(rec, len), next);
+                assert_eq!(serveslot_recv_end(s), 1);
+                next += 1;
+            }
+        }
+        while next < sent {
+            assert_eq!(serveslot_recv_begin(s, &mut rec, &mut len, 5000), 1);
+            big_check(std::slice::from_raw_parts(rec, len), next);
+            assert_eq!(serveslot_recv_end(s), 1);
+            next += 1;
+        }
+        assert_eq!(serveslot_recv_begin(s, &mut rec, &mut len, 0), 0);
+        assert_eq!(serveslot_lost(s), 0);
+        serveslot_publisher_close(p);
+        serveslot_subscriber_close(s);
+        serveslot_stop(h);
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}

@@ -27,6 +27,25 @@ while let Ok(ev) = host.events().try_recv() {
 host.stop(); // also on drop
 ```
 
+### Large records without copies
+
+`Publisher::loan(len)` lends the next ring slot to write in place
+(`commit()` publishes it; dropping the loan publishes nothing) and
+`Subscriber::borrow_timeout(t)` lends the next record where it lies until
+the borrow is dropped (`intact()`: not overwritten meanwhile, for lossy
+topics). On lossless topics a 1 MiB frame then goes application → plugin →
+application without a copy (the demo relay works this way too; test
+`application_and_plugin_move_big_records_by_loan`):
+
+```rust
+let mut slot = frames.loan(frame_len)?;
+render_into(&mut slot);           // write straight into shared memory
+slot.commit();
+if let Some(rec) = out.borrow_timeout(std::time::Duration::from_millis(20)) {
+    show(&rec);                   // read where it lies; released on drop
+}
+```
+
 ### Installing and removing plugins while the application runs
 
 ```rust
@@ -134,9 +153,17 @@ takes a NULL-terminated list of the application's lossless topics;
 forever, the default) and `serveslot_publish` then returns 1 when the
 chain stayed full.
 
+Without copies: `serveslot_publish_begin(p, len, &ptr)` lends the next
+slot (0; 1 when a lossless topic stayed full; write `len` bytes at `ptr`),
+`serveslot_publish_commit(p)` publishes it and `serveslot_publish_abort(p)`
+drops it; `serveslot_recv_begin(s, &ptr, &len, timeout_ms)` lends the next
+record (1; 0 on timeout) until `serveslot_recv_end(s)`, which returns 1 if
+it stayed intact. One loan per handle at a time; a lent pointer is valid
+only until its commit, abort or end.
+
 Check `serveslot_abi_version() == SERVESLOT_ABI_VERSION` at start-up; the
 number changes with any incompatible change of the functions or the event
-struct; new functions (install, remove, status, lossless) keep it. Linux x86_64 is the only platform built so far.
+struct; new functions (install, remove, status, lossless, the zero-copy calls) keep it. Linux x86_64 is the only platform built so far.
 
 ## Desktop demo
 

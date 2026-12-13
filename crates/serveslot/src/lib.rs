@@ -37,7 +37,7 @@ pub use serveslot_core::sign::Trust;
 pub use serveslot_core::supervisor::{Config, Exit, RunAs, State, Status};
 use serveslot_core::{install, manifest, supervisor::Supervisor};
 use serveslot_proto::os::OwnedFd;
-pub use serveslot_sdk::{Publisher, Subscriber, TopicInfo};
+pub use serveslot_sdk::{Borrowed, Loan, Publisher, Subscriber, TopicInfo};
 
 /// Something that happened to a plugin.
 #[derive(Debug, Clone, PartialEq, Eq)]

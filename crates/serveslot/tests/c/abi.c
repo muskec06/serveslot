@@ -33,6 +33,14 @@ int main(int argc, char **argv) {
     unsigned char big[100000] = {0};
     CHECK(serveslot_publish(p, big, sizeof big) == -1); /* > record_size */
     CHECK(strlen(serveslot_last_error()) > 0);
+    /* Zero copy (faz-9/05): one record written in place, the borrow calls
+     * refuse to end or commit what was never lent. */
+    uint8_t *slot = NULL;
+    CHECK(serveslot_publish_commit(p) == -1);
+    CHECK(serveslot_recv_end(s) == -1);
+    CHECK(serveslot_publish_begin(p, 64, &slot) == 0 && slot != NULL);
+    memset(slot, 100, 64);
+    CHECK(serveslot_publish_commit(p) == 0);
 
     serveslot_event ev;
     int started = 0, exited = 0, restarted = 0, got = 0;

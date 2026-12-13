@@ -45,7 +45,7 @@ enum Out {
 }
 
 enum In {
-    Bus(serveslot_sdk::Subscriber),
+    Bus(Box<serveslot_sdk::Subscriber>),
     Sock(Sock),
 }
 
@@ -165,7 +165,9 @@ fn src(size: usize, interval: Duration, socket: Option<&str>, topic: &str) -> io
 fn sink(size: usize, n: usize, result: &str, socket: Option<&str>, topic: &str) -> io::Result<()> {
     let mut input = match socket {
         Some(p) => In::Sock(sock::accept(p)?),
-        None => In::Bus(serveslot_sdk::Client::from_env()?.subscriber(topic)?),
+        None => In::Bus(Box::new(
+            serveslot_sdk::Client::from_env()?.subscriber(topic)?,
+        )),
     };
     // --copy: copy each record out before reading it, even when it could
     // be read in place (to compare the two).

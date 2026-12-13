@@ -248,6 +248,9 @@ pub struct Publisher {
     limit: u64,
     joins_seen: u32,
     send_timeout: Option<Duration>,
+    /// The loan opened by [`begin_loan`](Self::begin_loan): its slot
+    /// (`expect` holds the sequence number).
+    open_loan: Option<Slot>,
 }
 
 impl Publisher {
@@ -282,6 +285,7 @@ impl Publisher {
             limit: 0,
             joins_seen: 0,
             send_timeout: None,
+            open_loan: None,
         }
     }
 
@@ -378,6 +382,9 @@ impl Publisher {
     /// subscriber has released the slot, failing like [`send`](Self::send)
     /// after the send timeout.
     pub fn loan(&mut self, len: usize) -> io::Result<Loan<'_>> {
+        if self.open_loan.is_some() {
+            return Err(io::Error::other("a loan is open (begin_loan)"));
+        }
         if len > self.record_size() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -402,6 +409,45 @@ impl Publisher {
             off,
             len,
         })
+    }
+}
+
+impl Publisher {
+    /// [`loan`](Self::loan) split over separate calls, for callers that
+    /// cannot hold a [`Loan`] (C bindings): lends the slot and keeps it open
+    /// until [`commit_loan`](Self::commit_loan) or
+    /// [`abort_loan`](Self::abort_loan). Until then `send` and `loan` fail.
+    pub fn begin_loan(&mut self, len: usize) -> io::Result<&mut [u8]> {
+        let loan = self.loan(len)?;
+        let slot = Slot {
+            off: loan.off,
+            len: loan.len,
+            expect: loan.seq,
+        };
+        // The loan itself ends here unpublished; its slot stays open.
+        self.open_loan = Some(slot);
+        Ok(self.s.ring.bytes_mut(slot.off + SLOT_HEADER, slot.len))
+    }
+
+    /// Publishes the loan opened by [`begin_loan`](Self::begin_loan);
+    /// returns its sequence number.
+    pub fn commit_loan(&mut self) -> io::Result<u64> {
+        let slot = self
+            .open_loan
+            .take()
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no loan is open"))?;
+        Ok(Loan {
+            p: self,
+            seq: slot.expect,
+            off: slot.off,
+            len: slot.len,
+        }
+        .commit())
+    }
+
+    /// Drops the loan opened by [`begin_loan`](Self::begin_loan) unpublished.
+    pub fn abort_loan(&mut self) {
+        self.open_loan = None;
     }
 }
 
@@ -470,6 +516,7 @@ impl std::ops::DerefMut for Loan<'_> {
 }
 
 /// Where the next record is, validated before reading.
+#[derive(Clone, Copy)]
 struct Slot {
     off: usize,
     len: usize,
@@ -486,6 +533,8 @@ pub struct Subscriber {
     scratch: Vec<u8>,
     /// Longest sleep without a wake-up; see [`SLICE_MIN`].
     slice: Duration,
+    /// The record lent by [`begin_borrow`](Self::begin_borrow).
+    open_borrow: Option<Slot>,
 }
 
 /// Wait slices of a subscriber. The publisher wakes sleepers only while
@@ -592,6 +641,7 @@ impl Subscriber {
             cursor,
             scratch: Vec::new(),
             slice: SLICE_MIN,
+            open_borrow: None,
         }
     }
 
@@ -700,6 +750,38 @@ impl Subscriber {
     pub fn borrow_timeout(&mut self, timeout: Duration) -> Option<Borrowed<'_>> {
         let slot = self.wait_for(timeout, Self::next_slot)?;
         Some(Borrowed { sub: self, slot })
+    }
+
+    /// [`borrow_timeout`](Self::borrow_timeout) split over separate calls,
+    /// for callers that cannot hold a [`Borrowed`] (C bindings): lends the
+    /// next record (`None` after `timeout`) until
+    /// [`end_borrow`](Self::end_borrow). Do not read otherwise meanwhile.
+    pub fn begin_borrow(&mut self, timeout: Duration) -> io::Result<Option<&[u8]>> {
+        if self.open_borrow.is_some() {
+            return Err(io::Error::other("a record is borrowed (begin_borrow)"));
+        }
+        let Some(slot) = self.wait_for(timeout, Self::next_slot) else {
+            return Ok(None);
+        };
+        self.open_borrow = Some(slot);
+        Ok(Some(self.s.ring.bytes(slot.off + SLOT_HEADER, slot.len)))
+    }
+
+    /// Moves past the record lent by [`begin_borrow`](Self::begin_borrow):
+    /// `true` if it was intact, `false` if the publisher overwrote it
+    /// meanwhile (counted as lost).
+    pub fn end_borrow(&mut self) -> io::Result<bool> {
+        let slot = self
+            .open_borrow
+            .take()
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no record is borrowed"))?;
+        if slot.expect != self.next.wrapping_mul(2).wrapping_add(2) {
+            // Read past it otherwise in the meantime: already moved on.
+            return Ok(false);
+        }
+        let ok = self.still_valid(&slot);
+        self.advance(u64::from(!ok));
+        Ok(ok)
     }
 
     /// Hands the next record to `f`; `None` if nothing new. On a lossless
@@ -1275,5 +1357,32 @@ pub(crate) mod tests {
             l.commit();
         }
         assert_eq!(h.join().unwrap(), (999 * 1000 / 2, 0));
+    }
+
+    #[test]
+    fn split_loan_and_borrow_round_trip() {
+        let (mut p, mut subs, _sig, _pages) = lossless(2, 1);
+        p.set_send_timeout(Some(Duration::from_millis(20)));
+        p.begin_loan(3).unwrap().copy_from_slice(b"abc");
+        assert!(p.send(b"x").is_err(), "send while a loan is open");
+        assert!(p.begin_loan(1).is_err());
+        assert_eq!(p.commit_loan().unwrap(), 0);
+        assert!(p.commit_loan().is_err());
+        p.begin_loan(1).unwrap()[0] = b'z';
+        p.abort_loan();
+        let s = &mut subs[0];
+        assert_eq!(s.begin_borrow(Duration::ZERO).unwrap(), Some(&b"abc"[..]));
+        assert!(s.begin_borrow(Duration::ZERO).is_err());
+        assert!(s.end_borrow().unwrap());
+        assert!(s.end_borrow().is_err());
+        assert_eq!(s.begin_borrow(Duration::ZERO).unwrap(), None);
+        // The open borrow holds the slot of a lossless topic.
+        p.send(b"1").unwrap();
+        p.send(b"2").unwrap();
+        assert!(s.begin_borrow(Duration::ZERO).unwrap().is_some());
+        assert!(p.send(b"3").is_err());
+        s.end_borrow().unwrap();
+        p.send(b"3").unwrap();
+        assert_eq!(s.lost(), 0);
     }
 }

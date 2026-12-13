@@ -10,8 +10,13 @@
 //! comparison of the desktop demo (scripts/desktop_bench.py).
 
 use std::io::{Read, Write};
+use std::time::Duration;
 
 fn gain(frame: &[u8], out: &mut [u8]) {
+    if frame.len() < 16 {
+        out.copy_from_slice(frame);
+        return;
+    }
     out[..16].copy_from_slice(&frame[..16]);
     for (o, &i) in out[16..].iter_mut().zip(&frame[16..]) {
         *o = (u16::from(i) * 3 / 2).min(255) as u8;
@@ -50,13 +55,21 @@ fn main() -> std::io::Result<()> {
     let client = serveslot_sdk::Client::from_env()?;
     let mut sub = client.subscriber(input)?;
     let mut publ = client.publisher(output)?;
-    let mut buf = vec![0u8; sub.record_size()];
     println!("relay ready, crash after {crash_after}");
     let mut n = 0u64;
     loop {
-        let len = sub.recv(&mut buf);
-        let frame = &buf[..len];
-        publ.send_with(len, |out| gain(frame, out))?;
+        // Zero copy at both ends: read the frame where it lies in the input
+        // ring, write the result straight into the output ring (faz-9/05).
+        let Some(frame) = sub.borrow_timeout(Duration::from_secs(3600)) else {
+            continue;
+        };
+        let mut out = publ.loan(frame.len())?;
+        gain(&frame, &mut out);
+        // A lossy input may be overwritten while read: drop the torn frame.
+        if frame.intact() {
+            out.commit();
+        }
+        drop(frame);
         n += 1;
         if crash_after > 0 && n == crash_after {
             println!("relay: deliberate crash after {n} frames");
