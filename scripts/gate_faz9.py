@@ -53,6 +53,9 @@ BORROW_TESTS = [
      ["application_and_plugin_move_big_records_by_loan", "c_abi_moves_big_records_by_loan"]),
 ]
 VICTIMS = ("c-sub", "c-lend", "py-sub", "py-lend", "rs-sub")
+# Misses the user accepted (D-112): (runner tag, check name) -> worst value
+# accepted. Reported, not failed; a worse value still fails.
+ACCEPTED = {("x86", "4 MB c-inplace/copy CPU"): 0.62}
 
 
 def judge_tests(ev, skip_tests):
@@ -133,7 +136,11 @@ def judge_inplace(ev):
             if v is None:
                 problems.append(f"{tag} {name}: missing")
             elif (v < limit) if op == ">=" else (v > limit):
-                problems.append(f"{tag} {name}: {v:.3f} (want {op} {limit})")
+                ok_to = ACCEPTED.get((tag, name))
+                if ok_to is not None and op == "<=" and v <= ok_to:
+                    notes.append(f"{tag} {name} {v:.3f} > {limit}, accepted up to {ok_to} (D-112)")
+                else:
+                    problems.append(f"{tag} {name}: {v:.3f} (want {op} {limit})")
         notes.append(f"{tag} ({cpu[:24]}): " + ", ".join(
             f"{n} {v:.2f}" for n, v, _, _ in checks if v is not None and n.startswith("1 MB")))
     return problems, "; ".join(notes)
