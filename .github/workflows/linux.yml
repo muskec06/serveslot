@@ -59,7 +59,7 @@ jobs:
       - name: Build tools
         run: |
           apt-get update -qq
-          apt-get install -y -qq curl ca-certificates build-essential git rpm
+          apt-get install -y -qq curl ca-certificates build-essential git rpm python3
           curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
       - uses: actions/checkout@v4
       - name: Package and sign the checksums (throwaway key; the release key comes with faz-4/06)
@@ -68,7 +68,8 @@ jobs:
           cargo build --release --locked -p serveslotd -p serveslot
           mkdir -p /tmp/k && ./target/release/serveslotd keygen /tmp/k/ci --comment "CI throwaway" --allow serveslotd
           bash scripts/package_linux.sh --no-build --out dist --sign /tmp/k/ci.key
-          ./target/release/serveslotd verify-sums dist/SHA256SUMS-linux-${{ matrix.arch }} --trust /tmp/k
+          python3 scripts/release_rehearsal.py --bin target/release/serveslotd --dist dist --trust /tmp/k \
+            --arch ${{ matrix.arch }} --out /tmp/yayin-provasi.json
       - uses: actions/upload-artifact@v4
         with:
           name: linux-packages-${{ matrix.arch }}

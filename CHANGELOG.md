@@ -71,6 +71,9 @@ they were measured on are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 - Packages: older versions refused unless `install --allow-downgrade`;
   signing keys are scoped (`keygen --allow`): only a key allowed for
   `serveslotd` signs the runtime.
+- Releases: signed `SHA256SUMS-linux-<arch>`; every release run checks each
+  package and refuses tampered packages, edited checksums, out-of-scope and
+  untrusted keys (`scripts/release_rehearsal.py`, docs/RELEASING.md).
 - Dependency audit (RUSTSEC) on every push, every `unsafe` with a reason,
   ASan/TSan, fuzzing of manifests, packages, signatures, messages and rings.
 

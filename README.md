@@ -38,7 +38,8 @@ distributions; this block runs too (scripts/install_doc_check.sh). macOS and Win
 
 Needs stable Rust 1.85 or later (the minimum is checked in CI); every crate
 is in this repository. Versioning and compatibility: [docs/VERSIONING.md](docs/VERSIONING.md);
-changes: [CHANGELOG.md](CHANGELOG.md).
+changes: [CHANGELOG.md](CHANGELOG.md); how a release is signed and cut:
+[docs/RELEASING.md](docs/RELEASING.md).
 
 ```sh
 cargo build --release                 # target/release/serveslotd

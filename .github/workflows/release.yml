@@ -10,6 +10,10 @@
 # Signing: the secret SERVESLOT_RELEASE_KEY holds a `serveslotd keygen`
 # secret key file; its .pub belongs in packaging/release-keys/. Without the
 # secret the draft is unsigned and the run says so.
+#
+# Rehearsal (faz-10/03): `rehearse: true` signs with a key made inside the
+# run (never uploaded), checks every package and the negative cases with
+# scripts/release_rehearsal.py and makes no draft. docs/RELEASING.md.
 name: release
 on:
   push:
@@ -21,6 +25,10 @@ on:
         required: true
       gate_only:
         description: "Only run the phase-4 gate against the existing draft"
+        type: boolean
+        default: false
+      rehearse:
+        description: "Signing rehearsal: throwaway key made in the run, no draft"
         type: boolean
         default: false
 permissions:
@@ -42,7 +50,7 @@ jobs:
       - name: Build tools
         run: |
           apt-get update -qq
-          apt-get install -y -qq curl ca-certificates build-essential git rpm
+          apt-get install -y -qq curl ca-certificates build-essential git rpm python3
           curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
       - uses: actions/checkout@v4
       - name: Tag matches the version
@@ -58,11 +66,24 @@ jobs:
           cargo build --release --locked -p serveslotd -p serveslot
           mkdir -p meta
           (rustc -V; cargo -V; sha256sum target/release/serveslotd target/release/libserveslot.so) > meta/build-${{ matrix.copy }}.txt
-          if [ -n "$KEY" ]; then
+          if [ "${{ inputs.rehearse }}" = true ]; then
+            # Throwaway key, made here and kept out of the artifacts.
+            mkdir -p /tmp/rehearsal
+            ./target/release/serveslotd keygen /tmp/rehearsal/serveslot-rehearsal --comment "Serveslot release rehearsal" --allow serveslotd
+            bash scripts/package_linux.sh --no-build --out dist --sign /tmp/rehearsal/serveslot-rehearsal.key
+            rm -f /tmp/rehearsal/serveslot-rehearsal.key
+            python3 scripts/release_rehearsal.py --bin target/release/serveslotd --dist dist --trust /tmp/rehearsal \
+              --arch ${{ matrix.arch }} --out meta/yayin-provasi-${{ matrix.arch }}-${{ matrix.copy }}.json
+          elif [ -n "$KEY" ]; then
             umask 077; printf '%s\n' "$KEY" > /tmp/release.key
             bash scripts/package_linux.sh --no-build --out dist --sign /tmp/release.key
             rm -f /tmp/release.key
-            ls packaging/release-keys/*.pub >/dev/null 2>&1 && ./target/release/serveslotd verify-sums dist/SHA256SUMS-linux-${{ matrix.arch }} --trust packaging/release-keys
+            if ls packaging/release-keys/*.pub >/dev/null 2>&1; then
+              python3 scripts/release_rehearsal.py --bin target/release/serveslotd --dist dist --trust packaging/release-keys \
+                --arch ${{ matrix.arch }} --out meta/yayin-imza-${{ matrix.arch }}-${{ matrix.copy }}.json
+            else
+              echo "::warning::no .pub in packaging/release-keys: the signature was not checked"
+            fi
           else
             echo "::warning::SERVESLOT_RELEASE_KEY is not set: SHA256SUMS is not signed"
             bash scripts/package_linux.sh --no-build --out dist
@@ -126,6 +147,7 @@ jobs:
           esac
   draft:
     needs: [reproducible, check]
+    if: ${{ !inputs.rehearse }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
