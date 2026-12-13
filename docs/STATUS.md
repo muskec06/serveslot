@@ -32,7 +32,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [02-rust-odunc-api](steps/faz-9/02-rust-odunc-api.md) | tamam | (c706f40, f53d7a9) |
 | [02b-intel-1mb-yerinde](steps/faz-9/02b-intel-1mb-yerinde.md) | tamam | (6180ac0, e78119e) |
 | [03-c-odunc-api](steps/faz-9/03-c-odunc-api.md) | tamam | (f1f66d3, a4ca004, a04c17e) |
-| [04-python-odunc-api](steps/faz-9/04-python-odunc-api.md) | tamam | (428a3da, HASH) |
+| [04-python-odunc-api](steps/faz-9/04-python-odunc-api.md) | tamam | (428a3da, 6c9ff63) |
 | [05-gomulu-host-odunc](steps/faz-9/05-gomulu-host-odunc.md) | bekliyor | |
 | [06-zincir-ve-kiyas](steps/faz-9/06-zincir-ve-kiyas.md) | bekliyor | |
 | [07-faz9-kapisi](steps/faz-9/07-faz9-kapisi.md) | bekliyor | |
@@ -48,7 +48,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-9/04-python-odunc-api — tamam (428a3da, HASH)
+### faz-9/04-python-odunc-api — tamam (428a3da, 6c9ff63)
 - Ne var: serveslot_plugin.py `Topic.loan(n)` → `_Loan` (yazılabilir memoryview, temiz çıkışta yayın), `Topic.borrow(timeout)` → `_Borrow` (salt okunur memoryview, çıkışta `release` + ilerleme), `Topic.intact()`; ortak `_begin`/`_commit`/`_next`/`_advance`/`_await`/`_view` (Windows: `PyMemoryView_FromMemory`); counter.py `lend-pub`/`lend`; sdks.rs `borrow_apis_write_and_read_in_place` (C+Python), saldırı kurbanı `py-lend`; bench `python-inplace`
 - Sonraki adımın kullanacağı: halka adımları (begin/commit, next/intact/advance) her SDK'da aynı; bench `--paths`
 - Çalıştır: `cargo test -p serveslot-core --test sdks borrow_apis`
