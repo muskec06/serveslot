@@ -11,7 +11,8 @@
 //! `victim`, `hostile <state-dir> [<home-file>]`, `forkbomb` (faz-5/05),
 //! `ringattack <mode> <topic>` (writes to granted shared memory, faz-8/03a),
 //! `zc <pub|sub> <size> <n> <copy|inplace|loan|loan-call>` and
-//! `zc <sockpub|socksub> <path> <size> <n>` (zero-copy baseline, faz-9/01: scripts/zero_copy_bench.py).
+//! `zc <sockpub|socksub> <path> <size> <n>` (zero-copy baseline, faz-9/01:
+//! scripts/zero_copy_bench.py).
 
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;

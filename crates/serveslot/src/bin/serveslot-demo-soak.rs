@@ -225,16 +225,30 @@ mod soak {
                 next_kill += kill_every.unwrap_or(far);
                 let name = streams[(tick % 2) as usize].name;
                 tick += 1;
-                match pid_of(&host, name) {
-                    Some(pid)
-                        if Command::new("kill")
-                            .args(["-KILL", &pid.to_string()])
-                            .status()?
-                            .success() =>
-                    {
-                        kills += 1
+                // The `b` relay also exits by itself every 30 000 records,
+                // in step with these kills: a kill that finds it exiting
+                // tries once more after the restart. Only a second miss
+                // (stale status) counts.
+                let mut hit = false;
+                for attempt in 0..2 {
+                    if attempt > 0 {
+                        std::thread::sleep(Duration::from_millis(500));
                     }
-                    _ => kill_misses += 1,
+                    if let Some(pid) = pid_of(&host, name) {
+                        hit = Command::new("kill")
+                            .args(["-KILL", &pid.to_string()])
+                            .stderr(std::process::Stdio::null())
+                            .status()?
+                            .success();
+                    }
+                    if hit {
+                        break;
+                    }
+                }
+                if hit {
+                    kills += 1
+                } else {
+                    kill_misses += 1
                 }
             }
             if now >= next_pkg {
