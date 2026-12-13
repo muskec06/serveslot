@@ -23,3 +23,11 @@ Kapı: 4/5, istisna kullanıcıca kabul (D-111, D-112), 2026-12-13.
 - Ölçüm: yok (doğruluk; 1 MiB kayıt, kayıpsız, Rust ve C ABI; yerel x86 + CI macOS/Windows testleri yeşil)
 - Karar: D-107
 - Açık/sorun: demo relay artık kopyasız: Faz 6/7 masaüstü ölçümleri bir sonraki koşuda değişebilir (06'da yeniden ölçülecek)
+
+### faz-9/06a-kopyasiz-zincir — tamam (9e17b4d, 0a94329)
+- Ne var: invert.c `invert_to` + `ssp_recv_begin`/`ssp_send_begin` (yırtık kare `ssp_send_abort`), posterize.py `borrow`/`loan` (translate için bir okuma kopyası kalır), chain.py C ABI ödünç bağları, desktop_bench.py sürücüsü kareyi yuvaya yazar ve yalnız başlığı okur (soket yolu aynı); adım 06 → 06a/06b
+- Sonraki adımın kullanacağı: `python3 scripts/desktop_bench.py --bin target/release`; 06b için zero_copy_bench.py ve serveslot-bench
+- Çalıştır: `python3 scripts/desktop_bench.py --bin target/release --seconds 15 --out <dosya>`
+- Ölçüm (CI, 1080p aşırı yük, kayıpsız/soket): Xeon 6975P 736/578 kare/sn (1,27×), CPU 2,55/4,75 ms/kare; EPYC 9V74 684/662 (1,03×), CPU 2,41/4,01; arm64 999/586 (1,71×, sürücü 1000/sn sınırında), CPU 2,04/4,26; 0 kayıp; gate_faz7 ölçütü üçünde geçer (results/2026-12-13-{x86-xeon6975p,x86-epyc9v74,arm64}-kopyasiz-zincir.json)
+- Karar: D-108
+- Açık/sorun: aşırı yükte kayıpsız gecikme p50 20,8–24,1 ms (soket 4,5–5,4): kareler halkalarda bekler; AMD'de verim üstünlüğü küçük (Python aşaması translate kopyası); EPYC 7763 örneği yok (CI makinesi rastgele)

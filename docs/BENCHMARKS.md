@@ -133,7 +133,7 @@ processes, lossless, median of 3.
 | Unix stream | 79.3 | 16.3 | 14.3 ms |
 | gRPC stream | 86.3 | 24.7 | 18.7 ms |
 | gRPC unary | 87.7 | 26.6 | 24.0 ms |
-| Core ring, SDK today (1 copy) | 84.3 | 13.7 | 13.8 ms |
+| Core ring, copying `recv` (1 copy) | 84.3 | 13.7 | 13.8 ms |
 | shared memory read in place (0 copies) | 88.2 | 13.0 | 12.5 ms |
 
 The work is compute-bound, so frame rate differs little; the transport
@@ -272,7 +272,7 @@ socket reaches only 33 fps at 43.9 ms CPU per frame.
 | Unix stream, 4 MiB buf | 59.9 | 21.5 | 34.6 ms |
 | gRPC stream, 4 MiB buf | 52.3 | 38.6 | 60.4 ms |
 | gRPC unary, 4 MiB buf | 56.6 | 35.3 | 45.3 ms |
-| Core ring, SDK today (1 copy) | 65.0 | 17.4 | 32.2 ms |
+| Core ring, copying `recv` (1 copy) | 65.0 | 17.4 | 32.2 ms |
 | SDK lossless topic, in place | 68.3 | 16.0 | 30.3 ms |
 | **plugins under serveslotd, lossless manifest topics** | **65.8** | **16.6** | **32.1 ms** |
 
@@ -404,7 +404,7 @@ default buffers.
 | named pipe | 566 | 3.33 | 3.05 ms |
 | gRPC stream (TCP) | 193 | 12.5 | 7.74 ms |
 | gRPC unary (TCP) | 162 | 15.6 | 10.6 ms |
-| Core ring, SDK today (1 copy) | 529 | 2.87 | 2.21 ms |
+| Core ring, copying `recv` (1 copy) | 529 | 2.87 | 2.21 ms |
 | SDK lossless topic, in place | 632 | 2.19 | 1.76 ms |
 | **plugins under serveslotd, lossless manifest topics** | **636** | **1.61** | **1.77 ms** |
 

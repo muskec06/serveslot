@@ -121,7 +121,7 @@ producer writes each record K times; on the shared ring it writes it once.
 | --- | --- | --- |
 | Unix stream sockets | 3 899 | 0.383 |
 | gRPC client streams | 3 136 | 1.060 |
-| Core ring (SDK today, each consumer copies out) | 21 990 | 0.134 |
+| Core ring, each consumer copies out (`recv`) | 21 990 | 0.134 |
 | shared memory read in place (hand-written) | 33 872 | 0.098 |
 
 With one consumer the ring moves 1.8x a Unix socket; with four, 5.6x (8.7x
@@ -167,7 +167,7 @@ socket, 84-88 fps ring and gRPC); the transport shows in CPU and latency:
 | --- | --- | --- |
 | Unix stream socket | 16.3 | 14.3 ms |
 | gRPC client stream / unary | 24.7 / 26.6 | 18.7 / 24.0 ms |
-| Core ring (SDK today, 1 copy) | 13.7 | 13.8 ms |
+| Core ring, copying `recv` (1 copy) | 13.7 | 13.8 ms |
 | shared memory read in place (0 copies, hand-written) | 13.0 | 12.5 ms |
 
 The ring paths here use the core ring directly with credit flow

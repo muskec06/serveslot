@@ -33,6 +33,7 @@ else
 fi
 stage unsafe-audit python3 scripts/unsafe_audit.py
 stage docs-present test -f docs/STATUS.md -a -f docs/DECISIONS.md -a -f docs/PROJECT.md
+stage docs-check python3 scripts/docs_check.py --quiet
 
 echo "  log   $LOG"
 if [ "$FAILED" = 0 ]; then echo "check: OK"; else echo "check: FAIL"; exit 1; fi
