@@ -36,7 +36,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [05-gomulu-host-odunc](steps/faz-9/05-gomulu-host-odunc.md) | tamam | (b31d460, ae29f69) |
 | [06a-kopyasiz-zincir](steps/faz-9/06a-kopyasiz-zincir.md) | tamam | (9e17b4d, 0a94329) |
 | [06b-buyuk-kayit-kiyas](steps/faz-9/06b-buyuk-kayit-kiyas.md) | tamam | (4b00773, e642418) |
-| [07-faz9-kapisi](steps/faz-9/07-faz9-kapisi.md) | tamam (kapı 4/5) | (19c549b, HASH) |
+| [07-faz9-kapisi](steps/faz-9/07-faz9-kapisi.md) | tamam (kapı 4/5) | (19c549b, 1b80219) |
 
 ## Kullanıcıdan beklenen
 - Kararlar devredildi (2026-12-04). Repo public, lisans çift: AGPL-3.0-only + ticari (D-047); ticari sözleşme metni, CLA ve marka tescili kullanıcıda.
@@ -49,7 +49,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-9/07-faz9-kapisi — tamam, kapı 4/5 (HASH)
+### faz-9/07-faz9-kapisi — tamam, kapı 4/5 (1b80219)
 - Ne var: scripts/gate_faz9.py (5 ölçüt, Faz 8 kapısını çağırır), collect_evidence.py iptal koşuları atlar; bench `rust-loan-call`; demo relay `recv_with` (kayıpsızda yerinde, kayıplıda denetimli kopya); demo soak öldürmeyi bir kez yeniler; sanitize.sh `SERVESLOT_SANITIZER` (demo testi 250 kare/sn)
 - Sonraki adımın kullanacağı: `python3 scripts/collect_evidence.py --sha <commit> --dir <d>` → `gate_faz9.py --evidence <d>`
 - Çalıştır: `python3 scripts/gate_faz9.py --evidence <klasör> --out results/<tarih>-gate-faz9.json`
