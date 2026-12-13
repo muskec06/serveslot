@@ -16,6 +16,9 @@ export RUSTFLAGS="-Zsanitizer=$SAN --cfg=rustix_use_libc"
 export RUSTDOCFLAGS="-Zsanitizer=$SAN"
 export ASAN_OPTIONS="detect_leaks=0"
 export TSAN_OPTIONS="halt_on_error=1"
+# Timing tests scale their rates down under a sanitizer (code runs several
+# times slower).
+export SERVESLOT_SANITIZER="$SAN"
 # serveslot-proto: wire and fd passing; serveslot-sdk: ring and mmap;
 # serveslot: the C ABI and the embedded host (its C-program test builds
 # the cdylib with a nested plain cargo call, so it is skipped here).

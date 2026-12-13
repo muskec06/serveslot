@@ -70,12 +70,20 @@ fn field(json: &str, key: &str) -> f64 {
 
 #[test]
 fn demo_app_keeps_running_while_plugin_crashes() {
+    // Under a sanitizer (scripts/sanitize.sh) the relay's per-byte loop runs
+    // several times slower: a lower rate keeps this a test of crash
+    // isolation, not of the relay's speed.
+    let fps = if std::env::var_os("SERVESLOT_SANITIZER").is_some() {
+        "250"
+    } else {
+        "1000"
+    };
     let out = Command::new(env!("CARGO_BIN_EXE_serveslot-demo-frames"))
         .args([
             "--frames",
             "1500",
             "--fps",
-            "1000",
+            fps,
             "--size",
             "4096",
             "--crash-after",
