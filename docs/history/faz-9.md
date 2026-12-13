@@ -23,3 +23,11 @@
 - Ölçüm: CI EPYC 7763 loan/copy 1,84× (1 MB) 1,83× (4 MB), v3 2,18×/1,87×; arm64 1,74×/1,83× (3 tekrar, results/2026-12-12-*-odunc-api-{r3,v3}.json); yerel Xeon 1 MB temel derleme 1,04×, native 1,47× (5 tekrar, results/2026-12-12-x86-xeon-yerel-1mb-vektor.json)
 - Karar: D-104 (Intel 1 MB hedefi vektörleşen okuyucuyla; neden: kayıt yazarın L2'sinde, okuyucu döngüsünün eşzamanlı yükü belirler)
 - Açık/sorun: CI x86 makinesi rastgele (Xeon 6975P'de tek koşu 0,80×, tekrarlı ölçülmedi); yerel konteyner tek koşuda %40'a varan oynama
+
+### faz-9/03-c-odunc-api — tamam (f1f66d3, a4ca004, a04c17e)
+- Ne var: serveslot_plugin.h `ssp_send_begin/commit/abort`, `ssp_recv_begin/end` (`ssp__next`, `ssp__intact`, `ssp__advance`, `ssp__await`); ssp_topic `lent`/`lent_len`/`lent_at`; counter.c `lend-pub`/`lend`; sdks.rs `c_borrow_api_writes_and_reads_in_place`, saldırı kurbanı `c-lend`; zc.c `inplace`, bench `c-inplace` (-O3, `SERVESLOT_ZC_CFLAGS`)
+- Sonraki adımın kullanacağı: aynı halka adımları Python'da (`begin`→ yuva, `end`→ damga kontrolü); bench oranları `c_inplace_vs_*`
+- Çalıştır: `cargo test -p serveslot-core --test sdks c_borrow` · `python3 scripts/zero_copy_bench.py --paths c-copy,c-inplace --repeat 3`
+- Ölçüm (CI, 3 tekrar): C ödünç/kopya EPYC 9V45 1,60× / CPU 0,54 (1 MB), 1,71× / 0,47 (4 MB); arm64 1,77× / 0,53, 1,69× / 0,51; Xeon 6975P 0,83× (1 MB, D-104) 2,57× (4 MB) (results/2026-12-12-*-c-odunc*.json); saldırı 10/10 beklenen (results/2026-12-12-x86-saldiri-c-odunc.jsonl)
+- Karar: D-105
+- Açık/sorun: Windows CI testleri yeşil (f1f66d3); C/soket 1 MB EPYC 2,81× (<3×, 06'da); Intel'de C v3 ölçülmedi
