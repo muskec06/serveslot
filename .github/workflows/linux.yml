@@ -69,11 +69,15 @@ jobs:
           mkdir -p /tmp/k && ./target/release/serveslotd keygen /tmp/k/ci --comment "CI throwaway" --allow serveslotd
           bash scripts/package_linux.sh --no-build --out dist --sign /tmp/k/ci.key
           python3 scripts/release_rehearsal.py --bin target/release/serveslotd --dist dist --trust /tmp/k \
-            --arch ${{ matrix.arch }} --out /tmp/yayin-provasi.json
+            --arch ${{ matrix.arch }} --out yayin-provasi-${{ matrix.arch }}.json
       - uses: actions/upload-artifact@v4
         with:
           name: linux-packages-${{ matrix.arch }}
           path: dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-rehearsal-${{ matrix.arch }}
+          path: yayin-provasi-*.json
   package-check:
     needs: package
     strategy:
