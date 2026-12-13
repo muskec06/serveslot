@@ -1,0 +1,38 @@
+{
+ "gate": "faz-10",
+ "date": "2026-12-13",
+ "tag": "v0.1.0-rc.8",
+ "passed": true,
+ "criteria": [
+  {
+   "criterion": "1 documents consistent",
+   "ok": true,
+   "note": "docs check: 15 documents, 0 broken references; CHANGELOG [0.1.0]",
+   "problems": []
+  },
+  {
+   "criterion": "2 install smoke from the documents",
+   "ok": true,
+   "note": "10/10 containers; systemd: x86 3 systemd blocks, arm64 3 systemd blocks",
+   "problems": []
+  },
+  {
+   "criterion": "3 signing rehearsal",
+   "ok": true,
+   "note": "x86_64 3/3 packages, 8/8 checks; aarch64 3/3 packages, 8/8 checks; release.yml rehearsal 2026-12-13-yayin-provasi.json",
+   "problems": []
+  },
+  {
+   "criterion": "4 rc draft from the commit",
+   "ok": true,
+   "note": "v0.1.0-rc.8 draft=True @ 277255d, 8 assets (8/8 required), unsigned (no release key yet)",
+   "problems": []
+  },
+  {
+   "criterion": "5 phase 9 gate still passes",
+   "ok": true,
+   "note": "gate faz-9: PASSED",
+   "problems": []
+  }
+ ]
+}

@@ -4,10 +4,10 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-10/04 Faz 10 kapısı.
-**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
-**Son rapor:** [2026-12-13 faz-9 faz sonu](reports/2026-12-13-faz-9-faz-sonu.md)
-**Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074), Faz 7 masaüstü akışı (kapı geçti 2026-12-10, D-082), Faz 8 güvenlik (kapı geçti 2026-12-12, D-100), Faz 9 kopyasız SDK (kapı geçti 2026-12-13, istisnayla, D-112)
+**Sıradaki adım:** kullanıcı kararı — v0.1.0'ı yayınla (anahtarla) / bekle / yön değiştir (rapor: faz-10 faz sonu).
+**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Son rapor:** [2026-12-13 faz-10 faz sonu](reports/2026-12-13-faz-10-faz-sonu.md)
+**Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074), Faz 7 masaüstü akışı (kapı geçti 2026-12-10, D-082), Faz 8 güvenlik (kapı geçti 2026-12-12, D-100), Faz 9 kopyasız SDK (kapı geçti 2026-12-13, istisnayla, D-112), Faz 10 v0.1.0 yayın hazırlığı (kapı geçti 2026-12-13, D-113)
 
 ## Fazlar
 
@@ -23,16 +23,11 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | 7 | Masaüstü akışı ve gömülü kip uyandırıcıları | 6 | tamam |
 | 8 | Güvenlik denetimi ve sertleştirme | 22 | tamam |
 | 9 | Kopyasız SDK API'si | 9 | tamam |
-| 10 | v0.1.0 yayın hazırlığı | 4 | aktif |
+| 10 | v0.1.0 yayın hazırlığı | 4 | tamam |
 
-## Faz 10
+## Faz 11
 
-| Adım | Durum | Commit |
-| --- | --- | --- |
-| [01-changelog-ve-belge-tutarliligi](steps/faz-10/01-changelog-ve-belge-tutarliligi.md) | tamam | (5820057) |
-| [02-belgeden-kurulum-dumani](steps/faz-10/02-belgeden-kurulum-dumani.md) | tamam | (bcaeddad, 098c48a) |
-| [03-imzali-yayin-provasi](steps/faz-10/03-imzali-yayin-provasi.md) | tamam | (8acf06b, b11a083) |
-| [04-faz10-kapisi](steps/faz-10/04-faz10-kapisi.md) | bekliyor | |
+Henüz kurulmadı: Faz 10 kapısında kullanıcı kararı bekleniyor (yayınla / bekle / yön değiştir).
 
 ## Kullanıcıdan beklenen
 - Kararlar devredildi (2026-12-04). Repo public, lisans çift: AGPL-3.0-only + ticari (D-047); ticari sözleşme metni, CLA ve marka tescili kullanıcıda.
@@ -44,6 +39,14 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Intel'de 1 MB yerinde okumayı hızlandırmak için `commit`te `cldemote` (yayıncı CPU ~3×) ve `borrow`da kaydın tamamına `prefetcht1` (kazanç yok, 2 MB'ta kötü) alınmadı (results/2026-12-12-x86-xeon-yerel-1mb-vektor.json)
 
 ## Devir notları (son 3)
+
+### faz-10/04-faz10-kapisi — tamam, kapı 5/5 (277255d, HASH)
+- Ne var: scripts/gate_faz10.py (belge denetimi + CHANGELOG sürümü, kurulum dumanı 10 kap + systemd, imza provası iki mimari + release.yml provası, rc taslağı commit'e ve 8 varlığa karşı, Faz 9 kapısı); linux.yml `release-rehearsal-<arch>` artefaktı
+- Sonraki adımın kullanacağı: docs/RELEASING.md adımları; `gh workflow run release.yml -f tag=v0.1.0-rc.N` (anahtar girildikten sonra imzalı)
+- Çalıştır: `python3 scripts/collect_evidence.py --sha <commit> --dir <d>` → `python3 scripts/gate_faz10.py --evidence <d> --tag v0.1.0-rc.N`
+- Ölçüm (277255d, CI): 10/10 kap, systemd 3 blok/mimari; imza 3/3 paket 8/8 denetim x86_64+aarch64; rc.8 8/8 varlık; 2 sa soak RSS 5108→5120 KB x86, 4516→4540 arm64; Rust ödünç/kopya 2,65× EPYC 7763 (results/2026-12-13-gate-faz10.json, -kapi10-*.json)
+- Karar: D-113
+- Açık/sorun: taslak imzasız (anahtar yok); EPYC 7763 4 MB C CPU 0,611 (D-112 sınırı 0,62 içinde); yayın ve Faz 11 kullanıcı kararı
 
 ### faz-10/03-imzali-yayin-provasi — tamam (8acf06b, b11a083)
 - Ne var: scripts/release_rehearsal.py (her paket tek tek `verify-sums`; 1 bayt değişmiş paket, imzadan sonra değişmiş SUMS satırı, kapsam dışı (`--allow '*'`) ve güvenilmeyen anahtar reddedilmeli; JSON); release.yml `rehearse` girişi (koşuda üretilen atılık anahtar, artefakta girmez, taslak/kapı atlanır), gerçek anahtarla imzalı koşuda da aynı denetim; linux.yml package işi her push'ta koşar; docs/RELEASING.md (çevrimdışı anahtar, secret, prova, rc → sürüm, geri çekme, döndürme/iptal); release-keys README anahtarı yalnız `serveslotd` kapsamına daraltır
@@ -60,11 +63,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm: 10/10 kap (5 dağıtım × 2 mimari) 7 blok ok, 0 hata; systemd kaplarında deb 9/9, rpm 8/8, x86 + arm64 (results/2026-12-13-kurulum-dumani.json, CI 49143596931)
 - Karar: yok
 - Açık/sorun: imza doğrulama bloğu (`verify-sums --trust`) ve kullanıcı birimi (`systemctl --user`) denetimsiz: ilki gerçek yayın anahtarı ister (03 prova), ikincisi oturum açmış kullanıcı ister; yerelde Fedora imajı ağ yüzünden kurulamadı (CI'da geçti)
-
-### faz-10/01-changelog-ve-belge-tutarliligi — tamam (5820057)
-- Ne var: CHANGELOG [0.1.0] Faz 5–9 (ödünç API, kayıpsız konular, root'suz kullanıcı oturumu, gözlemlenebilirlik, Security, Versions); VERSIONING protokol 5 (3–5 sunulur), düzen 2; scripts/docs_check.py (results, scripts, examples vb. yolları, `{a,b}` ve `*` desenleri, göreli bağlantılar) check.sh `docs-check` aşamasında; "SDK today" etiketleri düzeltildi
-- Sonraki adımın kullanacağı: `python3 scripts/docs_check.py`; README "Quick start" ve docs/INSTALL.md komut blokları (02 duman testi)
-- Çalıştır: `python3 scripts/docs_check.py`
-- Ölçüm: yok (14 belge, 0 kırık başvuru; sahte başvurular 4/4 yakalandı)
-- Karar: yok
-- Açık/sorun: VERSIONING protokol 4 diyordu (kod 5) — düzeltildi; belge denetimi kod bloklarındaki yolları da sayar (okurun oluşturacağı yollar `<...>` ile yazılmalı)

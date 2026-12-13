@@ -110,8 +110,8 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   İngilizce. STATUS, devir notları, kararlar, adım dosyaları ve raporlar Türkçe.
 
 ## Mevcut faz
-Faz 10 — v0.1.0 yayın hazırlığı: CHANGELOG ve belge tutarlılığı, belgeden kurulum dumanı, imzalı
-yayın provası ve yayın kılavuzu, kapı (D-112). Yayınlamanın kendisi kullanıcı onayıdır.
-Faz 0–9 kapıları geçti (Faz 4–6 yalnız Linux, D-055/D-063/D-074; Faz 7 D-082; Faz 8 D-100; Faz 9 istisnayla D-112). macOS/Windows
+Faz 10 (v0.1.0 yayın hazırlığı) kapısı geçti (D-113); sonraki adım kullanıcı kararı: v0.1.0'ı yayınla
+(anahtarla, docs/RELEASING.md) / bekle / yön değiştir. Yayınlamanın kendisi kullanıcı onayıdır.
+Faz 0–10 kapıları geçti (Faz 4–6 yalnız Linux, D-055/D-063/D-074; Faz 7 D-082; Faz 8 D-100; Faz 9 istisnayla D-112; Faz 10 D-113). macOS/Windows
 paketleri ertelendi. v0.1.0 yayını, yayın anahtarı, ücretli imza/denetim ve paket deposu kullanıcı kararıdır.
 Lisans çift: AGPL-3.0-only + ticari (D-047).

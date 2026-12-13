@@ -1,0 +1,47 @@
+{
+ "sha": "277255dfad46108b03b82a684162f503b18fff51",
+ "runs": {
+  "audit": {
+   "id": 49164846595,
+   "event": "push",
+   "conclusion": "success",
+   "url": "https://github.com/muskec06/serveslot/actions/runs/49164846595"
+  },
+  "fuzz": {
+   "id": 49164849741,
+   "event": "workflow_dispatch",
+   "conclusion": "success",
+   "url": "https://github.com/muskec06/serveslot/actions/runs/49164849741"
+  },
+  "linux": {
+   "id": 49164844803,
+   "event": "workflow_dispatch",
+   "conclusion": "success",
+   "url": "https://github.com/muskec06/serveslot/actions/runs/49164844803"
+  },
+  "macos": {
+   "id": 49164843248,
+   "event": "push",
+   "conclusion": "success",
+   "url": "https://github.com/muskec06/serveslot/actions/runs/49164843248"
+  },
+  "release": {
+   "id": 49164852063,
+   "event": "workflow_dispatch",
+   "conclusion": "success",
+   "url": "https://github.com/muskec06/serveslot/actions/runs/49164852063"
+  },
+  "sanitize": {
+   "id": 49164847184,
+   "event": "workflow_dispatch",
+   "conclusion": "success",
+   "url": "https://github.com/muskec06/serveslot/actions/runs/49164847184"
+  },
+  "windows": {
+   "id": 49164843191,
+   "event": "push",
+   "conclusion": "success",
+   "url": "https://github.com/muskec06/serveslot/actions/runs/49164843191"
+  }
+ }
+}

@@ -1,0 +1,79 @@
+{
+ "check": "release-rehearsal",
+ "arch": "x86_64",
+ "os": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.36",
+ "binary": "/__w/serveslot/serveslot/target/release/serveslotd",
+ "packages": [
+  "serveslot-0.1.0-linux-x86_64.tar.gz",
+  "serveslot_0.1.0_amd64.deb",
+  "serveslot-0.1.0-1.x86_64.rpm"
+ ],
+ "packages_verified": 3,
+ "checks": [
+  {
+   "check": "whole release",
+   "expect": "accept",
+   "exit": 0,
+   "passed": true,
+   "output": "ok serveslot-0.1.0-linux-x86_64.tar.gz, serveslot_0.1.0_amd64.deb, serveslot-0.1.0-1.x86_64.rpm (signed: a0f5a7e6ce5d03a4)",
+   "seconds": 0.01
+  },
+  {
+   "check": "package serveslot-0.1.0-linux-x86_64.tar.gz",
+   "expect": "accept",
+   "exit": 0,
+   "passed": true,
+   "output": "ok serveslot-0.1.0-linux-x86_64.tar.gz (signed: a0f5a7e6ce5d03a4)",
+   "seconds": 0.01
+  },
+  {
+   "check": "package serveslot_0.1.0_amd64.deb",
+   "expect": "accept",
+   "exit": 0,
+   "passed": true,
+   "output": "ok serveslot_0.1.0_amd64.deb (signed: a0f5a7e6ce5d03a4)",
+   "seconds": 0.0
+  },
+  {
+   "check": "package serveslot-0.1.0-1.x86_64.rpm",
+   "expect": "accept",
+   "exit": 0,
+   "passed": true,
+   "output": "ok serveslot-0.1.0-1.x86_64.rpm (signed: a0f5a7e6ce5d03a4)",
+   "seconds": 0.01
+  },
+  {
+   "check": "tampered package serveslot-0.1.0-1.x86_64.rpm",
+   "expect": "reject",
+   "exit": 1,
+   "passed": true,
+   "output": "serveslotd verify-sums: serveslot-0.1.0-1.x86_64.rpm: checksum does not match",
+   "seconds": 0.01
+  },
+  {
+   "check": "edited SHA256SUMS",
+   "expect": "reject",
+   "exit": 1,
+   "passed": true,
+   "output": "serveslotd verify-sums: checksum signature is not valid for any key trusted for \"serveslotd\" (`allow serveslotd`)",
+   "seconds": 0.0
+  },
+  {
+   "check": "out-of-scope key (allow *)",
+   "expect": "reject",
+   "exit": 1,
+   "passed": true,
+   "output": "serveslotd verify-sums: checksum signature is not valid for any key trusted for \"serveslotd\" (`allow serveslotd`)",
+   "seconds": 0.0
+  },
+  {
+   "check": "untrusted key",
+   "expect": "reject",
+   "exit": 1,
+   "passed": true,
+   "output": "serveslotd verify-sums: checksum signature is not valid for any key trusted for \"serveslotd\" (`allow serveslotd`)",
+   "seconds": 0.0
+  }
+ ],
+ "passed": true
+}
