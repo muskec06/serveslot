@@ -7,7 +7,9 @@ macOS and Windows packages are not made yet; build those from source.
 
 The blocks marked for checking below are run by
 `scripts/install_doc_check.sh` as root in clean Debian, Ubuntu, Fedora and
-AlmaLinux containers on every CI run, so they work as written.
+AlmaLinux containers on every CI run, so they work as written; the ones
+that start the service run in Ubuntu and Fedora containers booted with
+systemd (`scripts/quickstart_smoke.py`).
 
 ## 1. Download and check
 
@@ -84,13 +86,16 @@ sudo timeout 3 serveslotd run /var/lib/serveslot/slots || true
 sudo cat /var/lib/serveslot/state/hello/plugin.log
 ```
 
-Then run it as a service:
+Then run it as a service (the plugin is up within a second or two):
 
+<!-- install-check all systemd expect=1/1 plugins running -->
 ```sh
 sudo systemctl enable --now serveslotd
-systemctl status serveslotd          # "1/1 plugins running"
-journalctl -u serveslotd -f
+sleep 2
+systemctl status serveslotd --no-pager     # "1/1 plugins running"
 ```
+
+Its log, and the plugins' output, follow with `journalctl -u serveslotd -f`.
 
 What the unit does (watchdog, cgroups, sandbox, stop order): `docs/SERVER.md`.
 Writing plugins in Rust, C or Python: `docs/PLUGINS.md`. Signed plugin

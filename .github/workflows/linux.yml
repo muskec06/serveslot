@@ -95,12 +95,18 @@ jobs:
             fedora*|alma*) sh scripts/linux_package_check.sh dist/serveslot-*.rpm ;;
             *) sh scripts/linux_package_check.sh dist/serveslot_*.deb ;;
           esac
-      - name: docs/INSTALL.md as written
+      - name: docs/INSTALL.md and the README Quick start as written
         run: |
+          tag=$(echo "${{ matrix.image }}" | tr ':' '-')-${{ matrix.arch }}
           case "${{ matrix.image }}" in
-            fedora*|alma*) sh scripts/install_doc_check.sh rpm dist ;;
-            *) sh scripts/install_doc_check.sh deb dist ;;
+            fedora*|alma*) sh scripts/install_doc_check.sh rpm dist kurulum-$tag.json ;;
+            *) sh scripts/install_doc_check.sh deb dist kurulum-$tag.json ;;
           esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: install-doc-${{ matrix.arch }}-${{ strategy.job-index }}
+          path: kurulum-*.json
   upgrade:
     # faz-5/01: old -> new -> old packages under a running service, in
     # systemd containers (ubuntu:24.04 with the .deb, fedora:42 with the .rpm).
@@ -123,11 +129,16 @@ jobs:
           bash scripts/package_linux.sh --test-version 0.1.1 --out new
       - name: Upgrade and downgrade under a running service
         run: sudo python3 scripts/upgrade_check.py --old old --new new --out upgrade-${{ matrix.tag }}.json
+      - name: Install guide and Quick start with systemd (faz-10/02)
+        if: always()
+        run: sudo python3 scripts/quickstart_smoke.py --pkg old --out kurulum-dumani-${{ matrix.tag }}.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: upgrade-${{ matrix.arch }}
-          path: upgrade-*.json
+          path: |
+            upgrade-*.json
+            kurulum-dumani-*.json
   soak:
     # faz-5/02: serveslotd under load, kills and package churn; 10 minutes
     # on every push, longer when dispatched with soak_minutes.

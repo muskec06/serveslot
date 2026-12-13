@@ -24,6 +24,7 @@ claims of its own.
 Packages for x86_64 and aarch64 (Debian 12+, Ubuntu 23.04+, Fedora, RHEL 10
 family) come with each release. In the folder with the downloaded package:
 
+<!-- install-check deb systemd -->
 ```sh
 sudo apt-get install -y ./serveslot_*.deb      # or: sudo dnf install -y ./serveslot-*.rpm
 sudo systemctl enable --now serveslotd         # plugins: /var/lib/serveslot/slots/<name>/slot.toml
@@ -31,7 +32,7 @@ sudo systemctl enable --now serveslotd         # plugins: /var/lib/serveslot/slo
 
 The whole path (checksums, a first plugin, upgrade, removal) is in
 [docs/INSTALL.md](docs/INSTALL.md), which CI runs as written on five
-distributions. macOS and Windows: build from source for now.
+distributions; this block runs too (scripts/install_doc_check.sh). macOS and Windows: build from source for now.
 
 ## Build
 
