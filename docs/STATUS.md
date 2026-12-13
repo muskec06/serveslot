@@ -31,7 +31,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | --- | --- | --- |
 | [01-changelog-ve-belge-tutarliligi](steps/faz-10/01-changelog-ve-belge-tutarliligi.md) | tamam | (5820057) |
 | [02-belgeden-kurulum-dumani](steps/faz-10/02-belgeden-kurulum-dumani.md) | tamam | (bcaeddad, 098c48a) |
-| [03-imzali-yayin-provasi](steps/faz-10/03-imzali-yayin-provasi.md) | tamam | (8acf06b, HASH) |
+| [03-imzali-yayin-provasi](steps/faz-10/03-imzali-yayin-provasi.md) | tamam | (8acf06b, b11a083) |
 | [04-faz10-kapisi](steps/faz-10/04-faz10-kapisi.md) | bekliyor | |
 
 ## Kullanıcıdan beklenen
@@ -45,7 +45,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-10/03-imzali-yayin-provasi — tamam (8acf06b, HASH)
+### faz-10/03-imzali-yayin-provasi — tamam (8acf06b, b11a083)
 - Ne var: scripts/release_rehearsal.py (her paket tek tek `verify-sums`; 1 bayt değişmiş paket, imzadan sonra değişmiş SUMS satırı, kapsam dışı (`--allow '*'`) ve güvenilmeyen anahtar reddedilmeli; JSON); release.yml `rehearse` girişi (koşuda üretilen atılık anahtar, artefakta girmez, taslak/kapı atlanır), gerçek anahtarla imzalı koşuda da aynı denetim; linux.yml package işi her push'ta koşar; docs/RELEASING.md (çevrimdışı anahtar, secret, prova, rc → sürüm, geri çekme, döndürme/iptal); release-keys README anahtarı yalnız `serveslotd` kapsamına daraltır
 - Sonraki adımın kullanacağı: release koşusu artefaktı `linux-<arch>-a/meta/yayin-provasi-<arch>-a.json`
 - Çalıştır: `gh workflow run release.yml -f tag=v0.1.0-rc.N -f rehearse=true`
