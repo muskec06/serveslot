@@ -1,0 +1,50 @@
+{
+ "run": "https://github.com/muskec06/serveslot/actions/runs/49108019416",
+ "targets": [
+  {
+   "target": "manifest",
+   "status": "ok",
+   "seconds": 1800,
+   "runs": 19515953,
+   "coverage": 4202,
+   "peak_rss_mb": 924,
+   "corpus": 6106
+  },
+  {
+   "target": "message",
+   "status": "ok",
+   "seconds": 1800,
+   "runs": 592347984,
+   "coverage": 374,
+   "peak_rss_mb": 540,
+   "corpus": 114
+  },
+  {
+   "target": "package",
+   "status": "ok",
+   "seconds": 1800,
+   "runs": 22304004,
+   "coverage": 3150,
+   "peak_rss_mb": 502,
+   "corpus": 416
+  },
+  {
+   "target": "ring",
+   "status": "ok",
+   "seconds": 1800,
+   "runs": 12533351,
+   "coverage": 204,
+   "peak_rss_mb": 472,
+   "corpus": 133
+  },
+  {
+   "target": "signature",
+   "status": "ok",
+   "seconds": 1800,
+   "runs": 4009639,
+   "coverage": 771,
+   "peak_rss_mb": 523,
+   "corpus": 326
+  }
+ ]
+}

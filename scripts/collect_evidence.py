@@ -38,7 +38,9 @@ def latest_runs(sha):
             break
     best = {}
     for r in runs:
-        if r["status"] != "completed":
+        # A cancelled run is not evidence (e.g. the push run of a commit
+        # whose full run was dispatched by hand).
+        if r["status"] != "completed" or r["conclusion"] == "cancelled":
             continue
         name = r["name"]
         if name not in best or r["created_at"] > best[name]["created_at"]:

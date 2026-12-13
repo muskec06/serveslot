@@ -1,0 +1,1 @@
+{"sanitizer":"address","target":"x86_64-unknown-linux-gnu","rustc":"rustc 1.102.0-nightly (fb83c26bd 2026-12-12)","packages":[{"package":"serveslot-proto","result":"ok"},{"package":"serveslot-sdk","result":"ok"},{"package":"serveslot","result":"ok"}]}

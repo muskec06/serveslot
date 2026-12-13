@@ -1,0 +1,39 @@
+{
+ "gate": "faz-9",
+ "date": "2026-12-13",
+ "passed": false,
+ "criteria": [
+  {
+   "criterion": "1 borrow API tested on three platforms",
+   "ok": true,
+   "note": "serveslot-sdk 19 passed; sdks (C, Python) 1 passed; embedded host 2 passed; CI 19c549b linux/macos/windows",
+   "problems": []
+  },
+  {
+   "criterion": "2 in-place targets on two architectures",
+   "ok": false,
+   "note": "x86 (AMD EPYC 7763 64-Core Pr): 1 MB rust-loan/copy 2.47, 1 MB rust-loan/inplace 0.99, 1 MB c-inplace/copy 2.07, 1 MB c-inplace/copy CPU 0.47, 1 MB python-inplace/copy 15.45, 1 MB python-inplace/copy CPU 0.42; arm64 (aarch64): 1 MB rust-loan/copy 1.71, 1 MB rust-loan/inplace 1.06, 1 MB c-inplace/copy 1.75, 1 MB c-inplace/copy CPU 0.53, 1 MB python-inplace/copy 6.96, 1 MB python-inplace/copy CPU 0.33",
+   "problems": [
+    "x86 4 MB c-inplace/copy CPU: 0.605 (want <= 0.6)"
+   ]
+  },
+  {
+   "criterion": "3 hostile suite on the borrow path",
+   "ok": true,
+   "note": "saldiri-x86.json: 10 attacks x 5 victims; saldiri-arm64.json: 10 attacks x 5 victims",
+   "problems": []
+  },
+  {
+   "criterion": "4 chain and comparison in results/",
+   "ok": true,
+   "note": "2026-12-13-arm64-kopyasiz-zincir.json: overload 999.3/s vs socket 585.8/s (1.71x), CPU None; 2026-12-13-x86-epyc9v74-kopyasiz-zincir.json: overload 683.5/s vs socket 662.2/s (1.03x), CPU AMD EPYC 9V74 80-Core Processor; 2026-12-13-x86-xeon6975p-kopyasiz-zincir.json: overload 735.6/s vs socket 577.8/s (1.27x), CPU Intel(R) Xeon(R) 6975P-C; 2026-12-13-x86-yerel-kopyasiz-zincir.json: ok; 2026-12-13-arm64-buyuk-kiyas.json: Rust/C >= 3x socket yes; 2026-12-13-x86-epyc7763-buyuk-kiyas.json: Rust/C >= 3x socket yes; commit's kiyas-x86 1 MB (AMD EPYC 7763 64-Cor): rust_borrow_vs_socket 6.39, c_borrow_vs_socket 5.267, python_borrow_vs_socket_touch 1.503; commit's kiyas-arm64 1 MB (aarch64): rust_borrow_vs_socket 4.409, c_borrow_vs_socket 3.278, python_borrow_vs_socket_touch 1.484",
+   "problems": []
+  },
+  {
+   "criterion": "5 phase 8 gate still passes",
+   "ok": true,
+   "note": "gate faz-8: PASSED",
+   "problems": []
+  }
+ ]
+}

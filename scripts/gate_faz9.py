@@ -133,7 +133,7 @@ def judge_inplace(ev):
             if v is None:
                 problems.append(f"{tag} {name}: missing")
             elif (v < limit) if op == ">=" else (v > limit):
-                problems.append(f"{tag} {name}: {v:.2f} (want {op} {limit})")
+                problems.append(f"{tag} {name}: {v:.3f} (want {op} {limit})")
         notes.append(f"{tag} ({cpu[:24]}): " + ", ".join(
             f"{n} {v:.2f}" for n, v, _, _ in checks if v is not None and n.startswith("1 MB")))
     return problems, "; ".join(notes)
