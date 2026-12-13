@@ -30,7 +30,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | Adım | Durum | Commit |
 | --- | --- | --- |
 | [01-changelog-ve-belge-tutarliligi](steps/faz-10/01-changelog-ve-belge-tutarliligi.md) | tamam | (5820057) |
-| [02-belgeden-kurulum-dumani](steps/faz-10/02-belgeden-kurulum-dumani.md) | tamam | (bcaeddad, HASH) |
+| [02-belgeden-kurulum-dumani](steps/faz-10/02-belgeden-kurulum-dumani.md) | tamam | (bcaeddad, 098c48a) |
 | [03-imzali-yayin-provasi](steps/faz-10/03-imzali-yayin-provasi.md) | bekliyor | |
 | [04-faz10-kapisi](steps/faz-10/04-faz10-kapisi.md) | bekliyor | |
 
@@ -45,7 +45,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-10/02-belgeden-kurulum-dumani — tamam (bcaeddad, HASH)
+### faz-10/02-belgeden-kurulum-dumani — tamam (bcaeddad, 098c48a)
 - Ne var: install_doc_check.sh README.md'yi de okur, `install-check <tür> systemd` bloklarını yalnız systemd varken koşar (yoksa skip), 3. argümanla JSON yazar; scripts/quickstart_smoke.py (upgrade_check imajlarıyla systemd'li Ubuntu 24.04 / Fedora 42 kabı, tüm bloklar); INSTALL servis bloğu denetimli (`expect=1/1 plugins running`), README Quick start denetimli; CI package-check `kurulum-*.json`, upgrade işi `kurulum-dumani-*.json`
 - Sonraki adımın kullanacağı: CI artefaktları `kurulum-<imaj>-<arch>.json`, `kurulum-dumani-{x86,arm64}.json` (kapı 04)
 - Çalıştır: `sudo python3 scripts/quickstart_smoke.py --pkg <paket klasörü>`
