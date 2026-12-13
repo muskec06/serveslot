@@ -55,6 +55,13 @@ class Serveslot:
             ("serveslot_subscriber_open", p, [p, c]),
             ("serveslot_recv", ctypes.c_ssize_t, [p, ctypes.c_void_p, sz, u32]),
             ("serveslot_lost", ctypes.c_uint64, [p]),
+            # Zero copy (faz-9/05).
+            ("serveslot_publish_begin", ctypes.c_int, [p, sz, ctypes.POINTER(ctypes.c_void_p)]),
+            ("serveslot_publish_commit", ctypes.c_int, [p]),
+            ("serveslot_publish_abort", None, [p]),
+            ("serveslot_recv_begin", ctypes.c_int,
+             [p, ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(sz), u32]),
+            ("serveslot_recv_end", ctypes.c_int, [p]),
             ("serveslot_next_event", ctypes.c_int, [p, ctypes.POINTER(Event), u32]),
             ("serveslot_status_get", ctypes.c_ssize_t, [p, ctypes.POINTER(Status), sz]),
         ]:

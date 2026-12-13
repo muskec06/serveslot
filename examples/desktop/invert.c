@@ -3,6 +3,7 @@
  * `invert <in-topic> <out-topic>`; `invert --stdio` reads and writes the same
  * records framed as u32 length (little-endian) + bytes on stdin/stdout, for
  * the socket comparison (scripts/desktop_bench.py).
+ * On the bus it reads and writes in place (ssp_recv_begin / ssp_send_begin).
  * Build: cc -O2 -I sdk/c -o invert examples/desktop/invert.c */
 #define _GNU_SOURCE
 #define SERVESLOT_IMPLEMENTATION
@@ -16,6 +17,13 @@
 
 static void invert(unsigned char *buf, size_t n) {
     for (size_t i = 16; i < n; i++) buf[i] = (unsigned char)(255 - buf[i]);
+}
+
+/* The same from src into dst (header copied): reads the input record where
+ * it lies in its ring and writes the output straight into the next. */
+static void invert_to(unsigned char *dst, const unsigned char *src, size_t n) {
+    memcpy(dst, src, 16);
+    for (size_t i = 16; i < n; i++) dst[i] = (unsigned char)(255 - src[i]);
 }
 
 static int full(ssize_t (*io)(int, void *, size_t), int fd, unsigned char *p, size_t n) {
@@ -59,14 +67,23 @@ int main(int argc, char **argv) {
         perror("invert: serveslot");
         return 1;
     }
-    unsigned char *buf = malloc(in.record_size);
-    if (!buf) return 1;
     printf("invert ready: %s -> %s\n", argv[1], argv[2]);
     fflush(stdout);
     for (;;) {
-        int n = ssp_recv(&in, buf, in.record_size, -1);
-        if (n <= 16) continue;
-        invert(buf, (size_t)n);
-        if (ssp_send(&out, buf, (size_t)n) != 0) perror("invert: send");
+        /* No copy (faz-9/06a): borrow the input record, lend the output slot. */
+        const void *src;
+        size_t n;
+        void *dst;
+        if (ssp_recv_begin(&in, &src, &n, -1) != 0) continue;
+        if (n <= 16 || ssp_send_begin(&out, n, &dst, -1) != 0) {
+            ssp_recv_end(&in);
+            continue;
+        }
+        invert_to(dst, src, n);
+        /* A lossy input may be overwritten while read: drop the torn frame. */
+        if (ssp_recv_end(&in) == 1)
+            ssp_send_commit(&out);
+        else
+            ssp_send_abort(&out);
     }
 }

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Desktop chain: shared memory (Serveslot) against Unix sockets (faz-6/04b).
+"""Desktop chain: shared memory (Serveslot) against Unix sockets (faz-6/04b;
+zero copy on the shared-memory side since faz-9/06a).
 
 The same three filters (invert.c, posterize.py, serveslot-demo-relay) and
 the same driver (this Python process) move the same frames at the same rate,
@@ -13,7 +14,11 @@ Three transports: shared memory with lossy rings (a slow stage loses old
 frames), shared memory with lossless rings (faz-7/01c: a slow stage holds
 back the one before it, up to the driver's publish), and the socket chain
 (a slow stage slows the sender). Lost frames are reported for each. Every filter does one
-read, its work and one write per frame in both modes.
+read, its work and one write per frame in both modes. On shared memory the
+filters and the driver read and write records in place (borrow / loan): the
+driver writes each frame into the ring slot and reads only the header of
+what comes back; on sockets it builds each frame and reads all of it, as
+the bytes have to cross the kernel.
 
   python3 scripts/desktop_bench.py [--bin target/release] [--seconds 15] [--out result.json]
 """
@@ -93,7 +98,7 @@ class Run:
             d = target - time.monotonic()
             if d > 0:
                 time.sleep(d)
-            send(self.frame(k))
+            send(k)
             k += 1
             self.sent = k
 
@@ -148,19 +153,34 @@ def shm_run(bins, invert, w, h, fps, seconds, warm, work, lossless=False):
     L = host.L
     publ = host.check(L.serveslot_publisher_open(host.h, b"app/frames"))
     sub = host.check(L.serveslot_subscriber_open(host.h, b"fx/out"))
-    buf = ctypes.create_string_buffer(r.record)
     # Lossless: a publish waits for room like a blocking socket write; in
     # slices, so the sender notices the end of the run.
     L.serveslot_publisher_set_timeout(publ, 100)
+    # Zero copy (faz-9/06a): the frame is written straight into the ring
+    # slot (header, then the pixels from the pattern: one copy, where the
+    # socket path builds the frame and the kernel copies it), and only the
+    # header of a returned frame is read, where it lies.
+    base = ctypes.create_string_buffer(r.base, len(r.base))
+    base_addr, pixels = ctypes.addressof(base), r.w * r.h
+    slot, ptr, n = ctypes.c_void_p(), ctypes.c_void_p(), ctypes.c_size_t()
 
-    def send(rec):
-        while L.serveslot_publish(publ, rec, len(rec)) == 1 and not r.stop.is_set():
-            pass
+    def send(seq):
+        while True:
+            got = L.serveslot_publish_begin(publ, r.record, ctypes.byref(slot))
+            if got == 0:
+                break
+            if got < 0 or r.stop.is_set():
+                return
+        ctypes.memmove(slot.value, struct.pack("<QQ", seq, time.monotonic_ns()), HEADER)
+        ctypes.memmove(slot.value + HEADER, base_addr + (seq % r.h) * r.w, pixels)
+        L.serveslot_publish_commit(publ)
 
     def recv_loop():
         while not r.done.is_set():
-            if L.serveslot_recv(sub, buf, r.record, 100) > 0:
-                r.receive(ctypes.string_at(buf, HEADER))
+            if L.serveslot_recv_begin(sub, ctypes.byref(ptr), ctypes.byref(n), 100) == 1:
+                head = ctypes.string_at(ptr.value, HEADER)
+                if L.serveslot_recv_end(sub) == 1:
+                    r.receive(head)
 
     def pids():
         return [os.getpid()] + [v[1] for v in host.status().values() if v[1]]
@@ -192,7 +212,8 @@ def socket_run(bins, invert, w, h, fps, seconds, warm):
             links[i][0].close()
     tx_sock, rx_sock = links[0][0], links[3][1]
 
-    def send(rec):
+    def send(seq):
+        rec = r.frame(seq)
         tx_sock.sendall(struct.pack("<I", len(rec)) + rec)
 
     def read_exact(view):
@@ -267,7 +288,9 @@ def main():
            "python": platform.python_version(), "seconds_per_run": a.seconds, "warm_up_s": a.warm,
            "chain": "invert (C) -> posterize (Python) -> gain (Rust); driver in Python",
            "settings": {"shared_memory": "Serveslot embedded host (C ABI), lossy rings of default capacity, "
-                                         "plugins under the embedded defaults",
+                                         "plugins under the embedded defaults; every stage reads and writes "
+                                         "in place (serveslot_publish_begin / serveslot_recv_begin, "
+                                         "ssp_*_begin, Topic.borrow/loan, Subscriber::borrow_timeout/loan)",
                         "shared_memory_lossless": "same, every topic lossless (serveslot_start_lossless for "
                                                   "app/frames, lossless = true in each filter's publish); the "
                                                   "driver's publish waits for room in 100 ms slices",

@@ -50,10 +50,18 @@ def main():
     sub, pub = c.subscribe(src), c.publish(dst)
     print(f"posterize ready: {src} -> {dst}", flush=True)
     while True:
-        rec = sub.recv()
-        if rec is None or len(rec) <= 16:
-            continue
-        pub.send_parts((rec[:16], memoryview(rec.translate(LEVELS))[16:]))
+        # Borrow the input record and write the output into the lent slot
+        # (faz-9/06a). bytes.translate needs a bytes object, so the record is
+        # still read once into one: the same three passes as recv + send.
+        with sub.borrow() as rec:
+            if rec is None or len(rec) <= 16:
+                continue
+            data = rec.tobytes()
+            if not sub.intact():
+                continue  # overwritten while read (lossy topic)
+        with pub.loan(len(data)) as out:
+            out[:16] = data[:16]
+            out[16:] = memoryview(data.translate(LEVELS))[16:]
 
 
 if __name__ == "__main__":
