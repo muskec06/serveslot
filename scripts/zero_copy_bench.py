@@ -14,6 +14,10 @@ consumer sums every u64 word; Python moves the record only):
   python-copy   send / recv (bytes)
   python-inplace  Topic.loan / Topic.borrow (memoryview, faz-9/04)
   socket-rust   u32 length + record over a Unix stream socket (Rust)
+  python-touch-copy     send / recv; producer writes every byte, consumer
+                        CRC-32s every byte (zlib) (faz-9/06b)
+  python-touch-inplace  the same work through Topic.loan / Topic.borrow
+  socket-python         the same work over a Unix stream socket (Python)
 All runtime paths use a lossless topic (capacity 8): nothing is lost, the
 slower side sets the pace.
 
@@ -105,17 +109,22 @@ def main():
             "python_inplace_vs_copy_cpu": ratio(cpu("python-inplace"), cpu("python-copy")),
             "python_inplace_vs_socket_throughput": ratio(tput("python-inplace"), tput("socket-rust")),
             "python_copy_vs_socket_throughput": ratio(tput("python-copy"), tput("socket-rust")),
+            "python_touch_inplace_vs_socket_throughput": ratio(tput("python-touch-inplace"), tput("socket-python")),
+            "python_touch_inplace_vs_socket_cpu": ratio(cpu("python-touch-inplace"), cpu("socket-python")),
+            "python_touch_inplace_vs_copy_throughput": ratio(tput("python-touch-inplace"), tput("python-touch-copy")),
+            "python_touch_copy_vs_socket_throughput": ratio(tput("python-touch-copy"), tput("socket-python")),
         }
     out = {
         "check": "zero-copy-baseline",
-        "step": "faz-9/04",
+        "step": "faz-9/06b",
         "date": datetime.date.today().isoformat(),
         "machine": {"arch": platform.machine(), "cpu": cpu_model(), "cpus": os.cpu_count(),
                     "kernel": platform.release(), "python": platform.python_version()},
         "bytes_per_case": a.bytes,
         "repeat": a.repeat,
         "note": "CPU is user+system of each whole process (10 ms clock ticks, includes start and a 1.5 s idle wait); "
-                "Python paths move the record only, Rust/C paths fill and read every byte",
+                "python-copy/-inplace move the record only; Rust/C paths fill and read every byte; "
+                "python-touch-* and socket-python write every byte and CRC-32 every byte",
         "ratios": ratios,
         "cases": cases,
     }
@@ -125,7 +134,7 @@ def main():
     for size, rt in ratios.items():
         print(size, json.dumps(rt))
     for c in cases:
-        print(f"{c['path']:13} {c['size']:>8} {c['mb_per_s']:>9.1f} MB/s  cpu {c['cpu_us_per_record']['total']} us/record")
+        print(f"{c['path']:20} {c['size']:>8} {c['mb_per_s']:>9.1f} MB/s  cpu {c['cpu_us_per_record']['total']} us/record")
 
 
 if __name__ == "__main__":

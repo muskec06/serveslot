@@ -303,7 +303,7 @@ jobs:
           - { arch: x86_64, runner: ubuntu-24.04, tag: x86 }
           - { arch: aarch64, runner: ubuntu-24.04-arm, tag: arm64 }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - name: Zero-copy baseline
@@ -322,11 +322,19 @@ jobs:
         run: |
           . "$HOME/.cargo/env" 2>/dev/null || true
           python3 scripts/zero_copy_bench.py --repeat 3 --paths rust-copy,rust-inplace,rust-loan,c-copy,c-inplace --out kopyasiz-${{ matrix.tag }}-v3.json
+      - name: Large-record competitor comparison
+        # faz-9/06b: 64 KB-4 MB against Unix socket, gRPC, Extism and Docker
+        # on this runner; the SDK part reuses the baseline above.
+        run: |
+          . "$HOME/.cargo/env" 2>/dev/null || true
+          python3 scripts/kiyas_bench.py --reps 3 --parts ipc,wasm --docker --sdk-from kopyasiz-${{ matrix.tag }}.json --out kiyas-${{ matrix.tag }}.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: zero-copy-${{ matrix.arch }}
-          path: kopyasiz-*.json
+          path: |
+            kopyasiz-*.json
+            kiyas-*.json
   user-session:
     # faz-6/01: serveslotd as a user unit (systemctl --user), no root, in a
     # systemd container; faz-6/02: the hostile plugin suite in that setup.

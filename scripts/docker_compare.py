@@ -32,7 +32,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 IMAGE = "serveslot-cmp:latest"
-TARGET = "x86_64-unknown-linux-gnu"
+TARGET = f"{platform.machine()}-unknown-linux-gnu"
 CPU_WINDOW_S = 2.0
 TICK = os.sysconf("SC_CLK_TCK")
 

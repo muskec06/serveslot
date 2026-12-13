@@ -6,7 +6,9 @@
 //! a lossless topic (no record lost, the slower side sets the pace), or two
 //! processes on a Unix stream socket. Paths: Rust copy (`send`/`recv`), Rust
 //! in place (`send_with`/`recv_with`), C copy (`ssp_send`/`ssp_recv`),
-//! Python copy (`send`/`recv`, transport only), socket (Rust, write/read).
+//! Python copy (`send`/`recv`, transport only), socket (Rust, write/read);
+//! Python touch (faz-9/06b): producer writes, consumer CRC-32s every byte,
+//! on the ring (copy / borrow) and on a Python Unix socket.
 //! Output: one JSON object per case in $SERVESLOT_ZC_OUT.
 #![cfg(target_os = "linux")]
 
@@ -158,11 +160,21 @@ fn runtime_case(dir: &Path, exec: &str, mode: &str, size: usize, n: u64) -> (Str
     }
 }
 
-fn socket_case(dir: &Path, size: usize, n: u64) -> (String, String) {
+/// Two processes on a Unix stream socket: the Rust testee or zc.py.
+fn socket_case(dir: &Path, python: bool, size: usize, n: u64) -> (String, String) {
     let path = dir.join("zc.sock");
+    let _ = fs::remove_file(&path);
     let run = |role: &str| {
-        Command::new(TESTEE)
-            .args(["zc", role])
+        let mut c = if python {
+            let mut c = Command::new("python3");
+            c.arg(Path::new(BENCH).join("zc.py"));
+            c
+        } else {
+            let mut c = Command::new(TESTEE);
+            c.arg("zc");
+            c
+        };
+        c.arg(role)
             .arg(&path)
             .args([size.to_string(), n.to_string()])
             .stdout(Stdio::piped())
@@ -170,6 +182,10 @@ fn socket_case(dir: &Path, size: usize, n: u64) -> (String, String) {
             .unwrap()
     };
     let sub = run("socksub");
+    let end = Instant::now() + Duration::from_secs(10);
+    while !path.exists() && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(10));
+    }
     let publ = run("sockpub");
     let out = |c: std::process::Child| {
         let o = c.wait_with_output().unwrap();
@@ -216,7 +232,7 @@ fn zero_copy_baseline() {
     let mut out = Vec::new();
     for &size in &sizes {
         let n = records(size);
-        let cases: [(&str, &str, &str); 7] = [
+        let cases: [(&str, &str, &str); 9] = [
             ("rust-copy", TESTEE, "copy"),
             ("rust-inplace", TESTEE, "inplace"),
             ("rust-loan", TESTEE, "loan"),
@@ -224,6 +240,8 @@ fn zero_copy_baseline() {
             ("c-inplace", cc.to_str().unwrap(), "inplace"),
             ("python-copy", "zc.py", "copy"),
             ("python-inplace", "zc.py", "inplace"),
+            ("python-touch-copy", "zc.py", "touch-copy"),
+            ("python-touch-inplace", "zc.py", "touch-inplace"),
         ];
         for (path, exec, mode) in cases {
             if !wanted(path) {
@@ -235,11 +253,13 @@ fn zero_copy_baseline() {
             eprintln!("{r}");
             out.push(r);
         }
-        if wanted("socket-rust") {
-            let (p, s) = socket_case(&d, size, n);
-            let r = result("socket-rust", size, n, &p, &s);
-            eprintln!("{r}");
-            out.push(r);
+        for (path, python) in [("socket-rust", false), ("socket-python", true)] {
+            if wanted(path) {
+                let (p, s) = socket_case(&d, python, size, n);
+                let r = result(path, size, n, &p, &s);
+                eprintln!("{r}");
+                out.push(r);
+            }
         }
     }
     if let Ok(f) = std::env::var("SERVESLOT_ZC_OUT") {
