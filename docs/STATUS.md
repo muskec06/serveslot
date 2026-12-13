@@ -4,8 +4,8 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-10/03 İmzalı yayın provası ve yayın kılavuzu.
-**Rapor sayacı:** 2/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Sıradaki adım:** faz-10/04 Faz 10 kapısı.
+**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
 **Son rapor:** [2026-12-13 faz-9 faz sonu](reports/2026-12-13-faz-9-faz-sonu.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074), Faz 7 masaüstü akışı (kapı geçti 2026-12-10, D-082), Faz 8 güvenlik (kapı geçti 2026-12-12, D-100), Faz 9 kopyasız SDK (kapı geçti 2026-12-13, istisnayla, D-112)
 
@@ -31,7 +31,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | --- | --- | --- |
 | [01-changelog-ve-belge-tutarliligi](steps/faz-10/01-changelog-ve-belge-tutarliligi.md) | tamam | (5820057) |
 | [02-belgeden-kurulum-dumani](steps/faz-10/02-belgeden-kurulum-dumani.md) | tamam | (bcaeddad, 098c48a) |
-| [03-imzali-yayin-provasi](steps/faz-10/03-imzali-yayin-provasi.md) | bekliyor | |
+| [03-imzali-yayin-provasi](steps/faz-10/03-imzali-yayin-provasi.md) | tamam | (8acf06b, HASH) |
 | [04-faz10-kapisi](steps/faz-10/04-faz10-kapisi.md) | bekliyor | |
 
 ## Kullanıcıdan beklenen
@@ -44,6 +44,14 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Intel'de 1 MB yerinde okumayı hızlandırmak için `commit`te `cldemote` (yayıncı CPU ~3×) ve `borrow`da kaydın tamamına `prefetcht1` (kazanç yok, 2 MB'ta kötü) alınmadı (results/2026-12-12-x86-xeon-yerel-1mb-vektor.json)
 
 ## Devir notları (son 3)
+
+### faz-10/03-imzali-yayin-provasi — tamam (8acf06b, HASH)
+- Ne var: scripts/release_rehearsal.py (her paket tek tek `verify-sums`; 1 bayt değişmiş paket, imzadan sonra değişmiş SUMS satırı, kapsam dışı (`--allow '*'`) ve güvenilmeyen anahtar reddedilmeli; JSON); release.yml `rehearse` girişi (koşuda üretilen atılık anahtar, artefakta girmez, taslak/kapı atlanır), gerçek anahtarla imzalı koşuda da aynı denetim; linux.yml package işi her push'ta koşar; docs/RELEASING.md (çevrimdışı anahtar, secret, prova, rc → sürüm, geri çekme, döndürme/iptal); release-keys README anahtarı yalnız `serveslotd` kapsamına daraltır
+- Sonraki adımın kullanacağı: release koşusu artefaktı `linux-<arch>-a/meta/yayin-provasi-<arch>-a.json`
+- Çalıştır: `gh workflow run release.yml -f tag=v0.1.0-rc.N -f rehearse=true`
+- Ölçüm: 4/4 paket işi (x86_64 + aarch64, a/b) 3/3 paket doğrulandı, 8/8 denetim; yeniden üretilebilirlik 2/2, kurulum 10/10; taslak yok (results/2026-12-13-yayin-provasi.json, CI 49146898424)
+- Karar: yok (yayın anahtarı yalnız `--allow serveslotd`; eklenti imzası ayrı anahtarla — RELEASING.md)
+- Açık/sorun: gerçek anahtar ve yayın kullanıcı kararı; rc.7 yalnız prova (taslak yok); push linux koşusunda embedded churn RSS ölçütü bir kez düştü (çeyrek medyanı 5388→5640 KB, sonra düz; yeniden koşuda geçti), macOS koşucu bulunamadı (yeniden koşuda geçti)
 
 ### faz-10/02-belgeden-kurulum-dumani — tamam (bcaeddad, 098c48a)
 - Ne var: install_doc_check.sh README.md'yi de okur, `install-check <tür> systemd` bloklarını yalnız systemd varken koşar (yoksa skip), 3. argümanla JSON yazar; scripts/quickstart_smoke.py (upgrade_check imajlarıyla systemd'li Ubuntu 24.04 / Fedora 42 kabı, tüm bloklar); INSTALL servis bloğu denetimli (`expect=1/1 plugins running`), README Quick start denetimli; CI package-check `kurulum-*.json`, upgrade işi `kurulum-dumani-*.json`
@@ -60,12 +68,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm: yok (14 belge, 0 kırık başvuru; sahte başvurular 4/4 yakalandı)
 - Karar: yok
 - Açık/sorun: VERSIONING protokol 4 diyordu (kod 5) — düzeltildi; belge denetimi kod bloklarındaki yolları da sayar (okurun oluşturacağı yollar `<...>` ile yazılmalı)
-
-### faz-9/07-faz9-kapisi — tamam, kapı 4/5 (1b80219)
-- Ne var: scripts/gate_faz9.py (5 ölçüt, Faz 8 kapısını çağırır), collect_evidence.py iptal koşuları atlar; bench `rust-loan-call`; demo relay `recv_with` (kayıpsızda yerinde, kayıplıda denetimli kopya); demo soak öldürmeyi bir kez yeniler; sanitize.sh `SERVESLOT_SANITIZER` (demo testi 250 kare/sn)
-- Sonraki adımın kullanacağı: `python3 scripts/collect_evidence.py --sha <commit> --dir <d>` → `gate_faz9.py --evidence <d>`
-- Çalıştır: `python3 scripts/gate_faz9.py --evidence <klasör> --out results/<tarih>-gate-faz9.json`
-- Ölçüm (19c549b, CI): ödünç/soket 1 MB Rust 6,39× / 4,41×, C 5,27× / 3,28× (EPYC 7763 / arm64); 2 sa soak RSS 5156→5172 KB x86, 4468→4490 arm64; fuzz 5×30 dk bulgu yok; embedded soak 479 öldürme, 0 kaçırma (results/2026-12-13-gate-faz9.json, -kapi9-*.json)
-- Karar: D-110, D-111
-- Açık/sorun: ölçüt 2'de EPYC 7763 4 MB C CPU 0,605 > 0,6 (D-112 ile kabul; kapı yeniden: PASSED); C 4 MB/soket bu koşuda 2,71×; Python ≥3× açık (D-109)
-

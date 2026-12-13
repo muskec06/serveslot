@@ -39,3 +39,11 @@ Kapı: 4/5, istisna kullanıcıca kabul (D-111, D-112), 2026-12-13.
 - Ölçüm (CI, 3 tekrar, 1–4 MB; EPYC 7763 / arm64): ödünç/soket Rust 5,72/3,34 · 4,28/4,21, C 5,51/3,09 · 3,12/3,06; halka/gRPC 7,9–22×; Extism'in 8–18×'i; Python CRC 1,34–1,48× (CPU 0,60–0,67); Docker açılış 15–20/170–212 ms, RSS 22–23/159 MB
 - Karar: D-109
 - Açık/sorun: Python ≥3× hedefi tutmaz (darboğaz CRC-32, gerekçeli açık); docker_compare artık arm64'te de derler; Intel (Xeon) örneği bu koşuda yok (CI makinesi rastgele, 02b)
+
+### faz-9/07-faz9-kapisi — tamam, kapı 4/5 (1b80219)
+- Ne var: scripts/gate_faz9.py (5 ölçüt, Faz 8 kapısını çağırır), collect_evidence.py iptal koşuları atlar; bench `rust-loan-call`; demo relay `recv_with` (kayıpsızda yerinde, kayıplıda denetimli kopya); demo soak öldürmeyi bir kez yeniler; sanitize.sh `SERVESLOT_SANITIZER` (demo testi 250 kare/sn)
+- Sonraki adımın kullanacağı: `python3 scripts/collect_evidence.py --sha <commit> --dir <d>` → `gate_faz9.py --evidence <d>`
+- Çalıştır: `python3 scripts/gate_faz9.py --evidence <klasör> --out results/<tarih>-gate-faz9.json`
+- Ölçüm (19c549b, CI): ödünç/soket 1 MB Rust 6,39× / 4,41×, C 5,27× / 3,28× (EPYC 7763 / arm64); 2 sa soak RSS 5156→5172 KB x86, 4468→4490 arm64; fuzz 5×30 dk bulgu yok; embedded soak 479 öldürme, 0 kaçırma (results/2026-12-13-gate-faz9.json, -kapi9-*.json)
+- Karar: D-110, D-111
+- Açık/sorun: ölçüt 2'de EPYC 7763 4 MB C CPU 0,605 > 0,6 (D-112 ile kabul; kapı yeniden: PASSED); C 4 MB/soket bu koşuda 2,71×; Python ≥3× açık (D-109)
