@@ -29,7 +29,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 | Adım | Durum | Commit |
 | --- | --- | --- |
-| [01-changelog-ve-belge-tutarliligi](steps/faz-10/01-changelog-ve-belge-tutarliligi.md) | tamam | (HASH) |
+| [01-changelog-ve-belge-tutarliligi](steps/faz-10/01-changelog-ve-belge-tutarliligi.md) | tamam | (5820057) |
 | [02-belgeden-kurulum-dumani](steps/faz-10/02-belgeden-kurulum-dumani.md) | bekliyor | |
 | [03-imzali-yayin-provasi](steps/faz-10/03-imzali-yayin-provasi.md) | bekliyor | |
 | [04-faz10-kapisi](steps/faz-10/04-faz10-kapisi.md) | bekliyor | |
@@ -45,7 +45,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 
 ## Devir notları (son 3)
 
-### faz-10/01-changelog-ve-belge-tutarliligi — tamam (HASH)
+### faz-10/01-changelog-ve-belge-tutarliligi — tamam (5820057)
 - Ne var: CHANGELOG [0.1.0] Faz 5–9 (ödünç API, kayıpsız konular, root'suz kullanıcı oturumu, gözlemlenebilirlik, Security, Versions); VERSIONING protokol 5 (3–5 sunulur), düzen 2; scripts/docs_check.py (results, scripts, examples vb. yolları, `{a,b}` ve `*` desenleri, göreli bağlantılar) check.sh `docs-check` aşamasında; "SDK today" etiketleri düzeltildi
 - Sonraki adımın kullanacağı: `python3 scripts/docs_check.py`; README "Quick start" ve docs/INSTALL.md komut blokları (02 duman testi)
 - Çalıştır: `python3 scripts/docs_check.py`
