@@ -95,7 +95,12 @@ fn one_publisher_three_subscribers_and_a_crashing_one() {
         "publisher must not notice subscriber crashes"
     );
     let crashy = st.iter().find(|s| s.name == "crashy").unwrap();
-    assert!(crashy.restarts >= 1, "{st:?}");
+    // The crash was seen: restarted already, or still in its back-off
+    // right after exiting (the restart counter moves on the restart).
+    assert!(
+        crashy.restarts >= 1 || (crashy.state == State::Backoff && crashy.last_exit.is_some()),
+        "{st:?}"
+    );
     sup.shutdown();
 }
 

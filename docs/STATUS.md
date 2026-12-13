@@ -51,7 +51,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Çalıştır: `gh workflow run release.yml -f tag=v0.1.0-rc.N -f rehearse=true`
 - Ölçüm: 4/4 paket işi (x86_64 + aarch64, a/b) 3/3 paket doğrulandı, 8/8 denetim; yeniden üretilebilirlik 2/2, kurulum 10/10; taslak yok (results/2026-12-13-yayin-provasi.json, CI 49146898424)
 - Karar: yok (yayın anahtarı yalnız `--allow serveslotd`; eklenti imzası ayrı anahtarla — RELEASING.md)
-- Açık/sorun: gerçek anahtar ve yayın kullanıcı kararı; rc.7 yalnız prova (taslak yok); push linux koşusunda embedded churn RSS ölçütü bir kez düştü (çeyrek medyanı 5388→5640 KB, sonra düz; yeniden koşuda geçti), macOS koşucu bulunamadı (yeniden koşuda geçti)
+- Açık/sorun: gerçek anahtar ve yayın kullanıcı kararı; rc.7 yalnız prova (taslak yok); push linux koşusunda embedded churn RSS ölçütü bir kez düştü (çeyrek medyanı 5388→5640 KB, sonra düz; yeniden koşuda geçti), macOS koşucu bulunamadı (yeniden koşuda geçti); Windows `bus.rs` çöken eklentiyi Backoff anında yakaladı (restarts 0) — test çökmenin görüldüğünü sayacak şekilde düzeltildi
 
 ### faz-10/02-belgeden-kurulum-dumani — tamam (bcaeddad, 098c48a)
 - Ne var: install_doc_check.sh README.md'yi de okur, `install-check <tür> systemd` bloklarını yalnız systemd varken koşar (yoksa skip), 3. argümanla JSON yazar; scripts/quickstart_smoke.py (upgrade_check imajlarıyla systemd'li Ubuntu 24.04 / Fedora 42 kabı, tüm bloklar); INSTALL servis bloğu denetimli (`expect=1/1 plugins running`), README Quick start denetimli; CI package-check `kurulum-*.json`, upgrade işi `kurulum-dumani-*.json`
