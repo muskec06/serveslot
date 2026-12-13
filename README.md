@@ -107,6 +107,7 @@ bash scripts/bench_ipc.sh             # IPC comparison -> results/<date>-x86-ipc
 bash scripts/bench_rakip.sh           # vs gRPC (go-plugin style) -> results/<date>-x86-rakip-kiyas.json
 sudo python3 scripts/docker_compare.py --out results/<date>-x86-docker-kiyas.json   # vs Docker
 bash scripts/bench_wasm.sh            # same filter native vs wasmtime/Extism -> results/<date>-x86-wasm-kiyas*.json
+python3 scripts/kiyas_bench.py --docker --out results/<date>-<arch>-buyuk-kiyas.json   # 64 KB-4 MB, all of the above + SDKs
 target/release/serveslot-bench pipeline --out results/<date>-x86-medya-hatti.json   # media pipeline
 target/release/serveslot-bench fanout --out results/<date>-x86-dagitim.json         # one producer, K consumers
 ```
@@ -121,7 +122,7 @@ producer writes each record K times; on the shared ring it writes it once.
 | Unix stream sockets | 3 899 | 0.383 |
 | gRPC client streams | 3 136 | 1.060 |
 | Core ring (SDK today, each consumer copies out) | 21 990 | 0.134 |
-| shared memory read in place (hand-written; not yet the SDK path) | 33 872 | 0.098 |
+| shared memory read in place (hand-written) | 33 872 | 0.098 |
 
 With one consumer the ring moves 1.8x a Unix socket; with four, 5.6x (8.7x
 in place) and 7-11x gRPC. `serveslot-bench fanout` reproduces it.
@@ -137,6 +138,17 @@ every 8-byte word):
 | Core ring, lossy, consumer copies out | 6 269 | 0.230 |
 | shared memory read in place (hand-written) | 10 231 | 0.159 |
 | **SDK lossless topic, `recv_with` (0 copies)** | **11 065** | **0.152** |
+
+Every SDK can write and read records in place (`Publisher::loan` /
+`Subscriber::borrow` in Rust, `ssp_send_begin` / `ssp_recv_begin` in C,
+`Topic.loan` / `Topic.borrow` in Python, `serveslot_publish_begin` /
+`serveslot_recv_begin` in the embedded C ABI; docs/PLUGINS.md). On two
+GitHub runners (AMD EPYC 7763 and arm64, 4 vCPU, medians of 3), at 1-4 MiB
+the Rust and C borrow paths move 3.1-5.7x a Unix socket and 7.9-22x gRPC,
+with 3.1-6.2x less CPU per record. A Python consumer that runs CRC-32 over
+every byte gains 1.3-1.5x (0.60-0.67x CPU): there the checksum, not the
+transport, sets the pace (results/2026-12-13-{x86-epyc7763,arm64}-buyuk-kiyas.json,
+docs/BENCHMARKS.md).
 
 A consumer that scans every byte with a slow loop sees less of this. In
 `scripts/large_records.py`, under `serveslotd`, copying the record out first

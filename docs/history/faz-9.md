@@ -31,3 +31,11 @@
 - Ölçüm (CI, 3 tekrar): C ödünç/kopya EPYC 9V45 1,60× / CPU 0,54 (1 MB), 1,71× / 0,47 (4 MB); arm64 1,77× / 0,53, 1,69× / 0,51; Xeon 6975P 0,83× (1 MB, D-104) 2,57× (4 MB) (results/2026-12-12-*-c-odunc*.json); saldırı 10/10 beklenen (results/2026-12-12-x86-saldiri-c-odunc.jsonl)
 - Karar: D-105
 - Açık/sorun: Windows CI testleri yeşil (f1f66d3); C/soket 1 MB EPYC 2,81× (<3×, 06'da); Intel'de C v3 ölçülmedi
+
+### faz-9/04-python-odunc-api — tamam (428a3da, 6c9ff63)
+- Ne var: serveslot_plugin.py `Topic.loan(n)` → `_Loan` (yazılabilir memoryview, temiz çıkışta yayın), `Topic.borrow(timeout)` → `_Borrow` (salt okunur memoryview, çıkışta `release` + ilerleme), `Topic.intact()`; ortak `_begin`/`_commit`/`_next`/`_advance`/`_await`/`_view` (Windows: `PyMemoryView_FromMemory`); counter.py `lend-pub`/`lend`; sdks.rs `borrow_apis_write_and_read_in_place` (C+Python), saldırı kurbanı `py-lend`; bench `python-inplace`
+- Sonraki adımın kullanacağı: halka adımları (begin/commit, next/intact/advance) her SDK'da aynı; bench `--paths`
+- Çalıştır: `cargo test -p serveslot-core --test sdks borrow_apis`
+- Ölçüm (CI, 3 tekrar): Python ödünç/kopya CPU EPYC 7763 0,34 (1 MB) 0,20 (4 MB), arm64 0,33 / 0,29; kayıt/sn 367 bin / 300 bin (x86), 123 bin (arm64); MB/sn oranı (6,7–93×) adlık: Python yolu baytlara dokunmaz (results/2026-12-13-{x86-epyc7763,arm64}-py-odunc.json); saldırı 10/10 beklenen (results/2026-12-13-x86-saldiri-py-odunc.jsonl)
+- Karar: D-106
+- Açık/sorun: macOS ve Windows testleri yeşil (428a3da); Python ödünç/soket MB/sn kıyası adil değil (06'da baytlara dokunan yük gerekir)

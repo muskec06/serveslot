@@ -26,8 +26,12 @@ taraf native eklenti alan masaüstü uygulamaları (ses, CAD, IDE). Güvenilmez 
 
 ## Performans iddiaları (ölçülen / ölçülecek)
 - Ölçüldü (Edgeslot, x86; results Edgeslot reposunda): veri yolu p50/p99 36/121 µs (küçük kayıt); Docker'a göre bellek ~75×, açılış ~58× az.
-- Ölçülmedi, ilk iş: büyük kayıtta (64 KB–4 MB) kopyasız yol vs Unix soket / gRPC (go-plugin) / Extism /
-  wasmtime: aktarım hızı, gecikme, CPU. Aynı iş için native vs WASM hesap süresi.
+- Ölçüldü (faz-9/06b, GitHub runner EPYC 7763 ve arm64, 4 vCPU, 3 tekrar medyanı;
+  results/2026-12-13-{x86-epyc7763,arm64}-buyuk-kiyas.json): 1–4 MB kayıtta Rust ve C ödünç yolu Unix
+  soketin 3,1–5,7×'i verim, kayıt başına 3,1–6,2× az CPU; gRPC'nin 7,9–22×'i; Extism çağrısının 8–18×'i.
+  Python, her bayta CRC-32 uygulayan tüketiciyle soketin 1,3–1,5×'i (CPU 0,60–0,67×; darboğaz CRC).
+  Docker'a göre 1 MB/ms zincirde açılış 15–20 / 170–212 ms, RSS 22–23 / 159 MB, gecikme yakın.
+  Ayrıntı docs/BENCHMARKS.md.
 - Hedef (doğrulanmadan yazılmaz): büyük çerçevede kopyalı IPC'ye göre belirgin düşük CPU ve gecikme.
 
 ## Riskler

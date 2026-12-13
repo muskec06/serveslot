@@ -4,9 +4,9 @@ Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
 Kurallar: CLAUDE.md → "Oturum düzeni". Faz bitince sonraki fazın tablosu buraya
 docs/steps/<faz>/ dosya adlarından kurulur.
 
-**Sıradaki adım:** faz-9/06b Büyük kayıtta rakip kıyası.
-**Rapor sayacı:** 3/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
-**Son rapor:** [2026-12-12 faz-9 ara](reports/2026-12-12-faz-9-ara.md)
+**Sıradaki adım:** faz-9/07 Faz 9 kapısı.
+**Rapor sayacı:** 0/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
+**Son rapor:** [2026-12-13 faz-9 ara](reports/2026-12-13-faz-9-ara.md)
 **Tamamlanan fazlar:** Faz 0 (kapı geçti 2026-12-04, D-013), Faz 1 (kapı geçti 2026-12-05, D-028), Faz 2 (kapı geçti 2026-12-06, D-032), Faz 3 (kapı geçti 2026-12-07, D-049), Faz 4 Linux (kapı geçti 2026-12-07, D-056), Faz 5 Linux (kapı geçti 2026-12-08, D-063), Faz 6 Linux masaüstü (kapı geçti 2026-12-09, D-074), Faz 7 masaüstü akışı (kapı geçti 2026-12-10, D-082), Faz 8 güvenlik (kapı geçti 2026-12-12, D-100)
 
 ## Fazlar
@@ -35,7 +35,7 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 | [04-python-odunc-api](steps/faz-9/04-python-odunc-api.md) | tamam | (428a3da, 6c9ff63) |
 | [05-gomulu-host-odunc](steps/faz-9/05-gomulu-host-odunc.md) | tamam | (b31d460, ae29f69) |
 | [06a-kopyasiz-zincir](steps/faz-9/06a-kopyasiz-zincir.md) | tamam | (9e17b4d, 0a94329) |
-| [06b-buyuk-kayit-kiyas](steps/faz-9/06b-buyuk-kayit-kiyas.md) | bekliyor | |
+| [06b-buyuk-kayit-kiyas](steps/faz-9/06b-buyuk-kayit-kiyas.md) | tamam | (4b00773, HASH) |
 | [07-faz9-kapisi](steps/faz-9/07-faz9-kapisi.md) | bekliyor | |
 
 ## Kullanıcıdan beklenen
@@ -48,6 +48,14 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Intel'de 1 MB yerinde okumayı hızlandırmak için `commit`te `cldemote` (yayıncı CPU ~3×) ve `borrow`da kaydın tamamına `prefetcht1` (kazanç yok, 2 MB'ta kötü) alınmadı (results/2026-12-12-x86-xeon-yerel-1mb-vektor.json)
 
 ## Devir notları (son 3)
+
+### faz-9/06b-buyuk-kayit-kiyas — tamam (HASH)
+- Ne var: scripts/kiyas_bench.py (ipc: soket/gRPC/halka, wasm: Extism, sdk: zero_copy_bench, docker: docker_compare `--size 1048576`; özet + 3× hedefi), zc.py `touch-copy`/`touch-inplace` + Python soket (CRC-32 her bayta), zero_copy.rs `python-touch-*`, `socket-python`; CI zero-copy işinde kıyas adımı; BENCHMARKS/README/PROJECT ölçülen sayılarla
+- Sonraki adımın kullanacağı: `results/2026-12-13-{x86-epyc7763,arm64}-buyuk-kiyas.json` `summary` (kapı 07)
+- Çalıştır: `python3 scripts/kiyas_bench.py --reps 3 --docker --out <dosya>`
+- Ölçüm (CI, 3 tekrar, 1–4 MB; EPYC 7763 / arm64): ödünç/soket Rust 5,72/3,34 · 4,28/4,21, C 5,51/3,09 · 3,12/3,06; halka/gRPC 7,9–22×; Extism'in 8–18×'i; Python CRC 1,34–1,48× (CPU 0,60–0,67); Docker açılış 15–20/170–212 ms, RSS 22–23/159 MB
+- Karar: D-109
+- Açık/sorun: Python ≥3× hedefi tutmaz (darboğaz CRC-32, gerekçeli açık); docker_compare artık arm64'te de derler; Intel (Xeon) örneği bu koşuda yok (CI makinesi rastgele, 02b)
 
 ### faz-9/06a-kopyasiz-zincir — tamam (9e17b4d, 0a94329)
 - Ne var: invert.c `invert_to` + `ssp_recv_begin`/`ssp_send_begin` (yırtık kare `ssp_send_abort`), posterize.py `borrow`/`loan` (translate için bir okuma kopyası kalır), chain.py C ABI ödünç bağları, desktop_bench.py sürücüsü kareyi yuvaya yazar ve yalnız başlığı okur (soket yolu aynı); adım 06 → 06a/06b
@@ -64,11 +72,3 @@ docs/steps/<faz>/ dosya adlarından kurulur.
 - Ölçüm: yok (doğruluk; 1 MiB kayıt, kayıpsız, Rust ve C ABI; yerel x86 + CI macOS/Windows testleri yeşil)
 - Karar: D-107
 - Açık/sorun: demo relay artık kopyasız: Faz 6/7 masaüstü ölçümleri bir sonraki koşuda değişebilir (06'da yeniden ölçülecek)
-
-### faz-9/04-python-odunc-api — tamam (428a3da, 6c9ff63)
-- Ne var: serveslot_plugin.py `Topic.loan(n)` → `_Loan` (yazılabilir memoryview, temiz çıkışta yayın), `Topic.borrow(timeout)` → `_Borrow` (salt okunur memoryview, çıkışta `release` + ilerleme), `Topic.intact()`; ortak `_begin`/`_commit`/`_next`/`_advance`/`_await`/`_view` (Windows: `PyMemoryView_FromMemory`); counter.py `lend-pub`/`lend`; sdks.rs `borrow_apis_write_and_read_in_place` (C+Python), saldırı kurbanı `py-lend`; bench `python-inplace`
-- Sonraki adımın kullanacağı: halka adımları (begin/commit, next/intact/advance) her SDK'da aynı; bench `--paths`
-- Çalıştır: `cargo test -p serveslot-core --test sdks borrow_apis`
-- Ölçüm (CI, 3 tekrar): Python ödünç/kopya CPU EPYC 7763 0,34 (1 MB) 0,20 (4 MB), arm64 0,33 / 0,29; kayıt/sn 367 bin / 300 bin (x86), 123 bin (arm64); MB/sn oranı (6,7–93×) adlık: Python yolu baytlara dokunmaz (results/2026-12-13-{x86-epyc7763,arm64}-py-odunc.json); saldırı 10/10 beklenen (results/2026-12-13-x86-saldiri-py-odunc.jsonl)
-- Karar: D-106
-- Açık/sorun: macOS ve Windows testleri yeşil (428a3da); Python ödünç/soket MB/sn kıyası adil değil (06'da baytlara dokunan yük gerekir)

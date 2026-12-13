@@ -26,6 +26,42 @@ carry 1 MiB messages with default buffers. Below 64 KiB the advantage is
 smaller: see `results/2026-12-04-x86-ipc-kiyas.json` (all sizes from 4 KiB).
 gRPC: tonic 0.14 over a Unix socketpair, 64 MiB max message, adaptive window.
 
+## Large records through the SDK borrow API
+
+`python3 scripts/kiyas_bench.py --reps 3 --docker` (CI job `zero-copy`):
+the comparison above plus the SDK paths, rerun at 64 KiB-4 MiB on GitHub
+runners, 4 vCPU each, medians of 3
+(`results/2026-12-13-x86-epyc7763-buyuk-kiyas.json`, AMD EPYC 7763;
+`results/2026-12-13-arm64-buyuk-kiyas.json`, arm64). Producer fills every
+byte, consumer reads every byte, lossless. MB/s, EPYC 7763 / arm64:
+
+| path | 1 MiB | 4 MiB |
+| --- | --- | --- |
+| Rust `loan` / `borrow` | 38 564 / 32 703 | 20 972 / 31 230 |
+| C `ssp_send_begin` / `ssp_recv_begin` | 37 128 / 23 838 | 19 413 / 22 642 |
+| Unix stream socket (Rust) | 6 741 / 7 636 | 6 276 / 7 412 |
+| gRPC stream (tonic) | 2 542 / 2 606 | 2 127 / 2 504 |
+| gRPC unary | 1 678 / 1 648 | 1 584 / 1 780 |
+
+The Rust and C borrow paths move 3.1-5.7x a Unix socket at 1-4 MiB on both
+machines, with 3.1-6.2x less CPU per record, and 7.9-22x gRPC
+(`serveslot-bench` ring, same slot access as the borrow API). Python with a
+workload that touches every byte (the producer writes the record, the
+consumer runs zlib CRC-32 over it; same work over a Python Unix socket):
+`Topic.loan`/`Topic.borrow` reach 3 188-3 889 MB/s against 2 380-2 739, 1.3-1.5x
+with 0.60-0.67x the CPU. Here the consumer's CRC-32 sets the pace (the copying
+ring path reaches 3 044-3 297 MB/s with the same work), so the transport
+cannot make this workload 3x faster; the borrow path removes the copy, not
+the work.
+
+WebAssembly at 1-4 MiB (`serveslot-bench wasm`, same filter compiled native
+and to wasm): an Extism call moves 594-748 MB/s, a Serveslot plugin process
+reading in place 6 227-11 137 MB/s, 8-18x. Docker at 1 MiB records every
+millisecond (`scripts/docker_compare.py --size 1048576`): the same two
+stages start in 15-20 ms vs 170-212 ms, use 22-23 MB vs 159 MB RSS with the
+Docker daemons, and 0.06-0.09 vs 0.26-0.35 CPU s/s; latency is close (p50
+609-782 vs 697-871 us).
+
 ## One producer, many consumers
 
 `target/release/serveslot-bench fanout`; `results/2026-12-05-x86-dagitim.json`.
