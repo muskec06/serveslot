@@ -10,7 +10,6 @@
 //! comparison of the desktop demo (scripts/desktop_bench.py).
 
 use std::io::{Read, Write};
-use std::time::Duration;
 
 fn gain(frame: &[u8], out: &mut [u8]) {
     if frame.len() < 16 {
@@ -58,18 +57,17 @@ fn main() -> std::io::Result<()> {
     println!("relay ready, crash after {crash_after}");
     let mut n = 0u64;
     loop {
-        // Zero copy at both ends: read the frame where it lies in the input
-        // ring, write the result straight into the output ring (faz-9/05).
-        let Some(frame) = sub.borrow_timeout(Duration::from_secs(3600)) else {
-            continue;
-        };
-        let mut out = publ.loan(frame.len())?;
-        gain(&frame, &mut out);
-        // A lossy input may be overwritten while read: drop the torn frame.
-        if frame.intact() {
+        // The result goes straight into the output ring. The input frame is
+        // read where it lies on a lossless topic; on a lossy one `recv_with`
+        // first copies it out and checks it, so a slow relay (a sanitizer
+        // build) still forwards whole frames instead of dropping torn ones
+        // (faz-9/05, 07).
+        sub.recv_with(|frame| -> std::io::Result<()> {
+            let mut out = publ.loan(frame.len())?;
+            gain(frame, &mut out);
             out.commit();
-        }
-        drop(frame);
+            Ok(())
+        })?;
         n += 1;
         if crash_after > 0 && n == crash_after {
             println!("relay: deliberate crash after {n} frames");

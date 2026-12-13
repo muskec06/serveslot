@@ -34,8 +34,11 @@ host.stop(); // also on drop
 `Subscriber::borrow_timeout(t)` lends the next record where it lies until
 the borrow is dropped (`intact()`: not overwritten meanwhile, for lossy
 topics). On lossless topics a 1 MiB frame then goes application → plugin →
-application without a copy (the demo relay works this way too; test
-`application_and_plugin_move_big_records_by_loan`):
+application without a copy (test `application_and_plugin_move_big_records_by_loan`).
+The demo relay reads with `recv_with` and writes with `loan`: in place on a
+lossless input; on a lossy one `recv_with` copies the frame out and checks it
+first, so a slow reader forwards whole frames instead of dropping torn ones.
+In the application:
 
 ```rust
 let mut slot = frames.loan(frame_len)?;
