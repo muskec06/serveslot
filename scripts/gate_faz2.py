@@ -3,7 +3,7 @@
 
 Runs on macOS (CI: the `gate` job of .github/workflows/macos.yml, manual
 dispatch) as a normal user; the launchd check is run through sudo.
-Criteria (docs/steps/faz-2/08-faz2-kapisi.md: the platform-independent
+Criteria (step faz-2/08: the platform-independent
 criteria of the phase-0/1 gates, on macOS):
   1. plugins in C, Python and Rust talk under serveslotd, and the embedded
      C ABI works (cargo tests sdks, polyglot, embedded);

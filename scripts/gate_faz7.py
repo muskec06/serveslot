@@ -3,7 +3,7 @@
 hosts on macOS and Windows. Judges the evidence CI produced on one commit
 and runs the phase 6 gate on the same evidence.
 
-Criteria (docs/steps/faz-7/04-faz7-kapisi.md, targets of faz-7/01c and 02/03):
+Criteria (step faz-7/04, targets of faz-7/01c and 02/03):
   1. lossless chain (scripts/desktop_bench.py, linux.yml `desktop-demo`),
      both architectures: under overload (the highest requested rate) the
      lossless chain loses no frame and delivers >= 0.95x the Unix socket

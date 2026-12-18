@@ -3,7 +3,7 @@
 
 Runs on Windows as an administrator (CI: the `gate` job of
 .github/workflows/windows.yml, manual dispatch). Criteria
-(docs/steps/faz-3/08-faz3-kapisi.md: the criteria of the phase-2 gate, on
+(step faz-3/08: the criteria of the phase-2 gate, on
 Windows):
   1. plugins in C, Python and Rust talk under serveslotd, and the embedded
      C ABI works (cargo tests sdks, polyglot, embedded);

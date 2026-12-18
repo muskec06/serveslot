@@ -3,7 +3,7 @@
 one commit (scripts/collect_evidence.py) plus checks run here, and runs the
 phase 8 gate on the same evidence.
 
-Criteria (docs/steps/faz-9/07-faz9-kapisi.md):
+Criteria (step faz-9/07):
   1. borrow API tested: the Rust, C and Python SDK and the embedded host
      (Rust and C ABI) have their borrow tests (run here unless --skip-tests)
      and the linux, macos and windows workflows passed on the commit

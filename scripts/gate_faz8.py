@@ -3,7 +3,7 @@
 evidence CI produced on one commit (scripts/collect_evidence.py) plus checks
 run here, and runs the phase 7 gate on the same evidence.
 
-Criteria (docs/steps/faz-8/07-faz8-kapisi.md):
+Criteria (step faz-8/07):
   1. RUSTSEC: no vulnerable or yanked crate outside the reasoned ignore list
      (scripts/rustsec_audit.py, audit.yml: rustsec.json);
   2. shared memory attacks: every attack of the hostile publisher/subscriber

@@ -3,7 +3,7 @@
 the evidence CI produced on one commit, both architectures (x86_64,
 aarch64), and runs the phase 5 gate on the same evidence.
 
-Criteria (docs/steps/faz-6/06-faz6-kapisi.md):
+Criteria (step faz-6/06):
   1. user session: serveslotd as a systemd user service without root
      (scripts/user_session_check.py, linux.yml `user-session`);
   2. hostile plugins without root: every check of the user-mode suite

@@ -1,8 +1,7 @@
 # Serveslot threat model
 
 What Serveslot protects, from whom, and which test shows it. Each trust
-boundary below names the tests that cover it today, or the phase 8 step
-(`docs/steps/faz-8/`) that adds the missing one. `SECURITY.md` lists what
+boundary below names the tests that cover it today, or the known gap. `SECURITY.md` lists what
 is defended and its known limits; this file is the map behind it.
 
 ## Assets

@@ -5,7 +5,7 @@ and run Serveslot from them? (Linux only for now: D-055.)
 Runs as a normal user with passwordless sudo on a clean machine that boots
 systemd (CI: the `gate` job of .github/workflows/release.yml on GitHub's
 ubuntu-24.04 and ubuntu-24.04-arm runners), with the draft release's files
-in --pkg. Criteria (docs/steps/faz-4/08-faz4-kapisi.md):
+in --pkg. Criteria (step faz-4/08):
   1. release: SHA256SUMS-linux-<arch> matches every package of this
      architecture; a .sig, if there is one, verifies against
      packaging/release-keys (an unsigned draft is reported, not failed);

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Phase 0 gate (faz-0/06): re-runs the comparisons and checks the gate.
 
-Criteria (docs/PROJECT.md "Kapı ayrıntısı", step 06):
+Criteria (the phase 0 gate plan, step 06):
   1. records >= 64 KiB: the core ring (best of ring / ring-copy, the
      paths the SDK offers today) moves more MB/s with less CPU per GB than
      unix-stream, unix-seqpacket and pipe (where those can carry the size);

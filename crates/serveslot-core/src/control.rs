@@ -69,7 +69,7 @@ fn connect(sock: &OwnedFd, grants: &Grants, addr: String) -> io::Result<()> {
             wire::send(sock, &Msg::Connected { addr }, &[fd.as_fd()])
         }
         // A socket does not travel as a duplicated handle: Windows needs
-        // WSADuplicateSocketW (docs/plans/windows-kirilma.md).
+        // WSADuplicateSocketW.
         #[cfg(windows)]
         Ok(_) => error(
             sock,
@@ -256,7 +256,7 @@ mod tests {
     }
 
     #[test]
-    // Windows: brokered sockets need WSADuplicateSocketW (docs/plans/windows-kirilma.md).
+    // Windows: brokered sockets need WSADuplicateSocketW.
     #[cfg(unix)]
     fn connects_only_to_declared_peers() {
         let (c, h) = setup();

@@ -32,7 +32,7 @@ else
     echo "  skip  cargo (no workspace yet: faz-0/01)"
 fi
 stage unsafe-audit python3 scripts/unsafe_audit.py
-stage docs-present test -f docs/STATUS.md -a -f docs/DECISIONS.md -a -f docs/PROJECT.md
+stage docs-present test -f README.md -a -f CHANGELOG.md -a -f SECURITY.md -a -f docs/INSTALL.md
 stage docs-check python3 scripts/docs_check.py --quiet
 
 echo "  log   $LOG"

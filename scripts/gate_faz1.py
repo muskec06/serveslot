@@ -2,7 +2,7 @@
 """Phase 1 gate (faz-1/10a interim, 10b final): is the Linux server and
 desktop product ready?
 
-Criteria (docs/steps/faz-1/10*.md):
+Criteria (step faz-1/10):
   1. every phase-0 criterion still holds (scripts/gate_faz0.py, which also
      runs systemd_check.py: signed install + rollback under systemd);
   2. plugins in C and Python talk to Rust plugins under serveslotd, and the

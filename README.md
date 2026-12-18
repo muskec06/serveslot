@@ -196,9 +196,6 @@ Docs: `docs/PLUGINS.md` (writing plugins), `docs/EMBEDDING.md` (Rust and C),
 number with its source file). `python3 scripts/doc_check.py` runs the
 commands in those docs against a clean clone.
 
-Project plan and decisions (Turkish): `docs/PROJECT.md`, `docs/STATUS.md`,
-`docs/DECISIONS.md`.
-
 ## License
 
 Copyright (C) 2026 muskec06. Serveslot is free software under the GNU Affero

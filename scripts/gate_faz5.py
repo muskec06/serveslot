@@ -3,7 +3,7 @@
 server? Judges the evidence that CI runs produced on one commit, both
 architectures (x86_64, aarch64), and runs the status tests itself.
 
-Criteria (docs/steps/faz-5/06-faz5-kapisi.md):
+Criteria (step faz-5/06):
   1. upgrade: old -> new -> old packages (deb and rpm) under a running
      service pass (scripts/upgrade_check.py, linux.yml `upgrade`);
   2. soak: at least two hours of load, kills and package churn with every

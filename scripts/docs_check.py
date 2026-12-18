@@ -3,9 +3,7 @@
 and source path the user-facing documents name exists, and every relative
 link resolves.
 
-Checked: README.md, CHANGELOG.md, SECURITY.md and docs/*.md except the
-working notes (STATUS.md, DECISIONS.md and the folders steps, history,
-reports, plans). Paths with
+Checked: README.md, CHANGELOG.md, SECURITY.md and docs/*.md. Paths with
 placeholders (`<date>`, `...`) are skipped; `{a,b}` is expanded and a
 `*` pattern must match at least one file.
 
@@ -26,8 +24,7 @@ LINK_RE = re.compile(r"\]\(([^)\s]+)\)")
 
 def documents():
     docs = [ROOT / n for n in ("README.md", "CHANGELOG.md", "SECURITY.md") if (ROOT / n).exists()]
-    internal = {"STATUS.md", "DECISIONS.md"}  # working notes, not user docs
-    return docs + sorted(p for p in (ROOT / "docs").glob("*.md") if p.name not in internal)
+    return docs + sorted((ROOT / "docs").glob("*.md"))
 
 
 def expand(p):

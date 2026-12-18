@@ -153,7 +153,7 @@ impl Client {
                 Ok(std::net::TcpStream::from(fds.into_iter().next().unwrap()))
             }
             // A socket cannot travel as a duplicated handle; Windows needs
-            // WSADuplicateSocketW (faz-3/02c, docs/plans/windows-kirilma.md).
+            // WSADuplicateSocketW (faz-3/02c).
             #[cfg(windows)]
             (Msg::Connected { .. }, _) => Err(io::Error::new(
                 io::ErrorKind::Unsupported,

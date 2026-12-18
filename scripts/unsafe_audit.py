@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Lists every `unsafe` in the Rust sources and fails on any without a reason
-(faz-8/04, CLAUDE.md: `unsafe` only at the fd/mmap/FFI boundary, with a
+(faz-8/04, project rule: `unsafe` only at the fd/mmap/FFI boundary, with a
 comment saying why it is sound).
 
 Accepted reasons:

@@ -3,7 +3,7 @@
 evidence of one commit (scripts/collect_evidence.py), the draft release made
 from it, and checks run here; runs the phase 9 gate on the same evidence.
 
-Criteria (docs/steps/faz-10/04-faz10-kapisi.md):
+Criteria (step faz-10/04):
   1. documents consistent: scripts/docs_check.py finds no broken reference;
      CHANGELOG has a section for the Cargo.toml version;
   2. install smoke: docs/INSTALL.md and the README Quick start run as written
