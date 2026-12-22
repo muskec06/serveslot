@@ -48,6 +48,7 @@ import gate_faz0 as g0  # noqa: E402  (ipc_criteria, points)
 import media_serveslotd as ms  # noqa: E402  (machine)
 
 TODAY = datetime.date.today().isoformat()
+os.environ["BENCH_DATE"] = TODAY  # bench_wasm.sh: same date even past midnight
 BENCH = ROOT / "target/release/serveslot-bench"
 SOCKBUF = "4194304"
 

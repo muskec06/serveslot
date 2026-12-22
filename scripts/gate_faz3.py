@@ -54,6 +54,7 @@ import gate_faz2 as g2  # noqa: E402  (sh, cargo_tests, status)
 import media_serveslotd as ms  # noqa: E402  (machine)
 
 TODAY = datetime.date.today().isoformat()
+os.environ["BENCH_DATE"] = TODAY  # bench_wasm.sh: same date even past midnight
 BENCH = ROOT / "target/release/serveslot-bench.exe"
 SOCKBUF = "4194304"
 RIVALS = ["afunix-stream", "tcp-loopback", "named-pipe", "grpc-unary", "grpc-stream"]

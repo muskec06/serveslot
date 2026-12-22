@@ -34,6 +34,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / "results"
 TODAY = datetime.date.today().isoformat()
+os.environ["BENCH_DATE"] = TODAY  # bench_wasm.sh: same date even past midnight
 BENCH = ROOT / "target/release/serveslot-bench"
 
 

@@ -72,7 +72,8 @@ jobs:
           $B fanout --out win-fanout.json
           SERVESLOT_BENCH_SOCKBUF=4194304 $B fanout --paths afunix-stream,grpc-stream --out win-fanout-buf.json
           # D-027: five alternating turns, median per size offline.
-          D=$(date +%F)
+          # One date for the whole loop: it can run past midnight.
+          D=$(date +%F); export BENCH_DATE=$D
           for i in 1 2 3 4 5; do
             bash scripts/bench_wasm.sh --reps 1
             mv results/$D-x86-wasm-kiyas.json win-wasm-$i.json
