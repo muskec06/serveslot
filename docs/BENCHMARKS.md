@@ -213,6 +213,31 @@ emulated CPU: functional only, `results/2026-12-05-x86-cgroup-v2.json`): 14/14.
 the application stays up, 4 restarts of ~22 ms each, 106 of 10 000 frames
 lost (1.1 %), none corrupted.
 
+### Desktop example
+
+`scripts/desktop_demo_check.py`; `examples/desktop/app.py` headless under Xvfb
+on GitHub runners, x86_64 (Xeon 6975P-C) and arm64: 3 plugin crashes in 30 s
+cost 13 of about 860 frames at 28 frames/s; a crashed plugin is back in about
+0.2 s (`results/2026-12-08-{x86,arm64}-masaustu.json`).
+
+The same chain of three filters over Unix sockets (each filter's `--stdio`
+mode, same driver, frames and rate; `scripts/desktop_bench.py`,
+`results/2026-12-09-{arm64,x86}-masaustu-kiyas-kayipsiz*.json`). At
+30-60 frames/s the pixel work dominates: every path delivers every frame
+(1080p median latency 2.7-5.4 ms), with shared memory at equal or lower CPU
+per frame. Driven past what the chain can do (1080p, 1000 frames/s
+requested):
+
+- lossy rings waste work: a stage drops frames an earlier stage already
+  processed (4000-8600 lost in 15 s);
+- with every topic lossless (back-pressure up to the application) nothing is
+  lost and CPU per frame is the lowest of the three (3.0-4.2 ms against
+  4.2-4.8 ms over sockets);
+- throughput against sockets is 1.06x on arm64, and 1.03x and 0.86x on two
+  x86_64 runners (EPYC 9V74, EPYC 7763): no throughput lead;
+- lossless rings queue whole frames, so their latency under overload is
+  higher (median 26-37 ms against 5-6 ms).
+
 ## macOS (Apple Silicon)
 
 `serveslot-bench` and `serveslot-bench fanout` in the `bench` job of
