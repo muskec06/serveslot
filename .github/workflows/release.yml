@@ -9,7 +9,8 @@
 #
 # Signing: the secret SERVESLOT_RELEASE_KEY holds a `serveslotd keygen`
 # secret key file; its .pub belongs in packaging/release-keys/. Without the
-# secret the draft is unsigned and the run says so.
+# secret the draft is unsigned and the run says so. Only the `sign` job gets
+# the secret, and that job runs no build output and no dependency's code.
 #
 # Rehearsal (faz-10/03): `rehearse: true` signs with a key made inside the
 # run (never uploaded), checks every package and the negative cases with
@@ -58,36 +59,14 @@ jobs:
           v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           case "$TAG" in "v$v"|"v$v"-*) ;; *) echo "::error::tag $TAG does not match version $v"; exit 1 ;; esac
       - name: Build and package
-        env:
-          KEY: ${{ secrets.SERVESLOT_RELEASE_KEY }}
+        # No secret here: dependencies' build scripts run in this job.
         run: |
           . "$HOME/.cargo/env"
           git config --global --add safe.directory "$PWD"
           cargo build --release --locked -p serveslotd -p serveslot
           mkdir -p meta
           (rustc -V; cargo -V; sha256sum target/release/serveslotd target/release/libserveslot.so) > meta/build-${{ matrix.copy }}.txt
-          if [ "${{ inputs.rehearse }}" = true ]; then
-            # Throwaway key, made here and kept out of the artifacts.
-            mkdir -p /tmp/rehearsal
-            ./target/release/serveslotd keygen /tmp/rehearsal/serveslot-rehearsal --comment "Serveslot release rehearsal" --allow serveslotd
-            bash scripts/package_linux.sh --no-build --out dist --sign /tmp/rehearsal/serveslot-rehearsal.key
-            rm -f /tmp/rehearsal/serveslot-rehearsal.key
-            python3 scripts/release_rehearsal.py --bin target/release/serveslotd --dist dist --trust /tmp/rehearsal \
-              --arch ${{ matrix.arch }} --out meta/yayin-provasi-${{ matrix.arch }}-${{ matrix.copy }}.json
-          elif [ -n "$KEY" ]; then
-            umask 077; printf '%s\n' "$KEY" > /tmp/release.key
-            bash scripts/package_linux.sh --no-build --out dist --sign /tmp/release.key
-            rm -f /tmp/release.key
-            if ls packaging/release-keys/*.pub >/dev/null 2>&1; then
-              python3 scripts/release_rehearsal.py --bin target/release/serveslotd --dist dist --trust packaging/release-keys \
-                --arch ${{ matrix.arch }} --out meta/yayin-imza-${{ matrix.arch }}-${{ matrix.copy }}.json
-            else
-              echo "::warning::no .pub in packaging/release-keys: the signature was not checked"
-            fi
-          else
-            echo "::warning::SERVESLOT_RELEASE_KEY is not set: SHA256SUMS is not signed"
-            bash scripts/package_linux.sh --no-build --out dist
-          fi
+          bash scripts/package_linux.sh --no-build --out dist
           cp dist/SHA256SUMS-linux-${{ matrix.arch }} meta/sums-${{ matrix.copy }}.txt
       - uses: actions/upload-artifact@v4
         with:
@@ -145,9 +124,77 @@ jobs:
             fedora*|alma*) sh scripts/install_doc_check.sh rpm pkg/dist ;;
             *) sh scripts/install_doc_check.sh deb pkg/dist ;;
           esac
-  draft:
+  sign:
+    # The only job that sees the release key. It runs nothing the build
+    # produced and installs nothing: Python, the runner's OpenSSL and
+    # scripts/sign_release.py.
     needs: [reproducible, check]
-    if: ${{ !inputs.rehearse }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      signed: ${{ steps.sign.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "linux-*-a", path: pkg }
+      - name: Sign the checksums
+        id: sign
+        env:
+          SERVESLOT_RELEASE_KEY: ${{ !inputs.rehearse && secrets.SERVESLOT_RELEASE_KEY || '' }}
+        run: |
+          mkdir signatures
+          if [ "${{ inputs.rehearse }}" = true ]; then
+            python3 scripts/sign_release.py --rehearse signatures/rehearsal.pub pkg/*/dist/SHA256SUMS-linux-*
+          elif [ -n "$SERVESLOT_RELEASE_KEY" ]; then
+            python3 scripts/sign_release.py --trust packaging/release-keys pkg/*/dist/SHA256SUMS-linux-*
+          else
+            echo "::warning::SERVESLOT_RELEASE_KEY is not set: SHA256SUMS is not signed"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cp pkg/*/dist/*.sig signatures/
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: ${{ steps.sign.outputs.signed == 'true' }}
+        with:
+          name: signatures
+          path: signatures/
+  verify:
+    # The signed packages as a user and an attacker would meet them, checked
+    # with the packaged serveslotd; the key is not here any more.
+    needs: sign
+    if: ${{ needs.sign.outputs.signed == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "linux-*-a", path: pkg }
+      - uses: actions/download-artifact@v4
+        with: { name: signatures, path: signatures }
+      - name: Every package verifies, every forgery is refused
+        run: |
+          mkdir bin && tar -xzf pkg/linux-x86_64-a/dist/serveslot-*-linux-x86_64.tar.gz -C bin
+          exe=$(find bin -type f -name serveslotd | head -1)
+          if [ "${{ inputs.rehearse }}" = true ]; then trust=signatures; what=provasi; else trust=packaging/release-keys; what=imza; fi
+          for arch in x86_64 aarch64; do
+            cp "signatures/SHA256SUMS-linux-$arch.sig" "pkg/linux-$arch-a/dist/"
+            python3 scripts/release_rehearsal.py --bin "$exe" --dist "pkg/linux-$arch-a/dist" --trust "$trust" \
+              --arch "$arch" --out "yayin-$what-$arch.json"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-verify
+          path: yayin-*.json
+  draft:
+    needs: [reproducible, check, sign, verify]
+    # Unsigned only when there is no key; never when signing or checking failed.
+    if: >-
+      ${{ !cancelled() && !inputs.rehearse
+          && needs.reproducible.result == 'success' && needs.check.result == 'success'
+          && needs.sign.result == 'success'
+          && (needs.verify.result == 'success' || needs.sign.outputs.signed == 'false') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -155,6 +202,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { pattern: "linux-*-a", path: pkg }
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.sign.outputs.signed == 'true' }}
+        with: { name: signatures, path: signatures }
       - name: Draft release (not published)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -169,7 +219,8 @@ jobs:
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$1"
           fi
           pre=; case "$TAG" in *-*) pre=--prerelease ;; esac
-          gh release create "$TAG" --draft $pre --target "$GITHUB_SHA" --title "Serveslot $TAG" --notes-file notes.md pkg/*/dist/*
+          sigs=; [ "${{ needs.sign.outputs.signed }}" = true ] && sigs=$(ls signatures/*.sig)
+          gh release create "$TAG" --draft $pre --target "$GITHUB_SHA" --title "Serveslot $TAG" --notes-file notes.md pkg/*/dist/* $sigs
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | \"draft=\(.draft) assets=\(.assets | length) \(.html_url)\"" | tee -a "$GITHUB_STEP_SUMMARY"
   gate:
     # Phase-4 gate (scripts/gate_faz4.py) on the runner itself, which boots

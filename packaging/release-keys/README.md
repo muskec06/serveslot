@@ -9,8 +9,8 @@ To set up signing (done once by the project owner, on an offline machine;
 the key gets the runtime scope only):
 
     serveslotd keygen serveslot-release --comment "Serveslot release key" --allow serveslotd
+    cp serveslot-release.pub packaging/release-keys/              # and commit it
     gh secret set SERVESLOT_RELEASE_KEY < serveslot-release.key   # keep the .key offline afterwards
-    cp serveslot-release.pub packaging/release-keys/
 
 Until a key is here, release drafts are unsigned (the release workflow warns).
 Storage, rehearsal, rotation and revocation: docs/RELEASING.md.

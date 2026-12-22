@@ -45,8 +45,16 @@ cp serveslot-release.pub packaging/release-keys/
 git add packaging/release-keys/ && git commit -m "Add release public key"
 ```
 
-Only GitHub Actions can read the secret; it is written to a 0600 file
-inside the build container and removed right after signing.
+Commit the `.pub` first or together with the secret: a run that finds the
+secret but not its public key (with `allow serveslotd`) in
+`packaging/release-keys/` stops without a draft.
+
+Only the `sign` job of `release.yml` gets the secret. That job installs
+nothing and runs nothing the build produced, neither a dependency's build
+script nor the new `serveslotd`: `scripts/sign_release.py` signs with Python
+and the runner's OpenSSL. The jobs that build and check the packages never
+see the key. Anyone who can push a workflow to this repository can still
+reach the secret, so keep write access narrow.
 
 ## 2. Rehearse
 
@@ -58,9 +66,10 @@ runs every check of a real release and makes **no** draft:
 gh workflow run release.yml -f tag=v0.1.0-rc.1 -f rehearse=true
 ```
 
-Each package job writes `meta/yayin-provasi-<arch>-<copy>.json` into its
-artifact; all checks must say `passed`. The same script also runs on every
-push in `linux.yml` with a CI key.
+The `verify` job writes `yayin-provasi-<arch>.json` into the artifact
+`release-verify`; all checks must say `passed`. On every push `linux.yml`
+runs the same checks with a CI key and compares the signature of
+`sign_release.py` with that of `serveslotd sign-sums`, byte for byte.
 
 ## 3. Release candidate
 
@@ -73,9 +82,10 @@ push in `linux.yml` with a CI key.
    ```
 
 4. With `SERVESLOT_RELEASE_KEY` set and the `.pub` in
-   `packaging/release-keys/`, each package job signs and runs
+   `packaging/release-keys/`, the `sign` job signs both checksum files once
+   the builds match and install, and the `verify` job runs
    `release_rehearsal.py` against the real public key
-   (`meta/yayin-imza-<arch>-<copy>.json`). Without the secret the run warns
+   (`yayin-imza-<arch>.json` in the artifact `release-verify`). Without the secret the run warns
    and the draft is unsigned: do not publish such a draft.
 5. The `gate` job installs the draft's packages on real runners
    (`scripts/gate_faz4.py`).

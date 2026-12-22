@@ -73,7 +73,8 @@ they were measured on are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
   `serveslotd` signs the runtime.
 - Releases: signed `SHA256SUMS-linux-<arch>`; every release run checks each
   package and refuses tampered packages, edited checksums, out-of-scope and
-  untrusted keys (`scripts/release_rehearsal.py`, docs/RELEASING.md).
+  untrusted keys (`scripts/release_rehearsal.py`, docs/RELEASING.md). The
+  release key is used in a job of its own that runs no build output.
 - Dependency audit (RUSTSEC) on every push, every `unsafe` with a reason,
   ASan/TSan, fuzzing of manifests, packages, signatures, messages and rings.
 
